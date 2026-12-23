@@ -46,7 +46,7 @@ jobs:
           git init -q lokma
           cd lokma
           git remote add origin https://github.com/AsenaJs/lokma.git
-          git sparse-checkout set --no-cone /src/quickjs/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /scripts/build/ /src/js/builtins.d.ts
+          git sparse-checkout set --no-cone /src/quickjs/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /src/jsc/bindings/js_classes.ts /src/runtime/napi/ /scripts/build/ /src/js/builtins.d.ts
           git fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
           git checkout -q FETCH_HEAD
           git log -1 --format='%h %s'
