@@ -65,8 +65,14 @@ jobs:
               echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
               ;;
             windows-x64)
-              choco install llvm --version=23.1.7 --allow-downgrade --yes --no-progress --limit-output
-              echo "C:\Program Files\LLVM\bin" >> "$GITHUB_PATH"
+              name=clang+llvm-23.1.7-x86_64-pc-windows-msvc
+              curl -sSfL -o llvm.tar.zst "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/${name/+/%2B}.tar.zst"
+              echo "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322 *llvm.tar.zst" | sha256sum -c
+              mkdir -p /c/llvm
+              zstd -dc llvm.tar.zst | tar -x -C /c/llvm --strip-components=1 --wildcards "$name/bin/clang*.exe" "$name/bin/*lld*.exe" "$name/bin/llvm-symbolizer.exe" "$name/lib/clang/*"
+              rm llvm.tar.zst
+              cygpath -w /c/llvm/bin >> "$GITHUB_PATH"
+              cygpath -w /c/llvm/lib/clang/23/lib/windows >> "$GITHUB_PATH"
               ;;
           esac
           npm install --global --no-fund --no-audit bun@1.5.0
