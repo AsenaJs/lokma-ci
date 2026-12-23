@@ -16,9 +16,9 @@ on:
         default: lokma
         required: true
       tests:
-        description: The JIT alone, every unit once (quick) or with every check (full)
+        description: The JIT alone, every unit once (quick) or with every check (full), test262 and random programs with and without the JIT (engine)
         type: choice
-        options: [jit, quick, full]
+        options: [jit, quick, full, engine]
         default: jit
         required: true
 
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   engine:
     runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","windows-x64":"windows-2025"}')[inputs.system] }}
-    timeout-minutes: ${{ inputs.tests == 'full' && 45 || 15 }}
+    timeout-minutes: ${{ (inputs.tests == 'full' || inputs.tests == 'engine') && 45 || 15 }}
     defaults:
       run:
         shell: bash
@@ -70,6 +70,17 @@ jobs:
               ;;
           esac
           npm install --global --no-fund --no-audit bun@1.5.0
+      - name: Tests of the engine and test262
+        if: inputs.tests == 'engine'
+        run: |
+          git config --global core.longpaths true
+          at() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+          }
+          at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
+          at quickjs-ng/test262 https://github.com/tc39/test262.git "$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')"
       - name: Tests
         working-directory: lokma
         run: |
@@ -80,4 +91,5 @@ jobs:
             jit) sh src/quickjs/tests/run.sh --quick jit ;;
             quick) sh src/quickjs/tests/run.sh --quick ;;
             full) sh src/quickjs/tests/run.sh ;;
+            engine) sh src/quickjs/tests/jit/engine.sh ../quickjs-ng ;;
           esac

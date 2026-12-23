@@ -6,6 +6,6 @@ There is one workflow, and nothing starts it by itself. In **Actions**, choose *
 
 - **system**: one system for each run.
 - **commit**: a branch or commit of `AsenaJs/lokma`.
-- **tests**: `jit` runs the tests of the JIT, `quick` every unit of the engine once, `full` every unit with address checks and forced collections.
+- **tests**: `jit` runs the tests of the JIT, `quick` every unit of the engine once, `full` every unit with address checks and forced collections, `engine` the engine's own tests, test262 and random programs, without the JIT and with it.
 
 The engine and its glue are in `src/quickjs` of the main repository, the tests in `src/quickjs/tests`.
