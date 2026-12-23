@@ -1,0 +1,83 @@
+name: Engine on another system
+
+run-name: ${{ inputs.system }}, ${{ inputs.tests }}, ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: One system for each run, Linux x64 is tested at home
+        type: choice
+        options: [linux-arm64, macos-arm64, windows-x64]
+        required: true
+      commit:
+        description: Branch or commit of AsenaJs/lokma
+        type: string
+        default: lokma
+        required: true
+      tests:
+        description: The JIT alone, every unit once (quick) or with every check (full)
+        type: choice
+        options: [jit, quick, full]
+        default: jit
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ${{ inputs.system }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","windows-x64":"windows-2025"}')[inputs.system] }}
+    timeout-minutes: ${{ inputs.tests == 'full' && 45 || 15 }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+      COMMIT: ${{ inputs.commit }}
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - name: Source
+        run: |
+          git config --global core.autocrlf false
+          git init -q lokma
+          cd lokma
+          git remote add origin https://github.com/AsenaJs/lokma.git
+          git sparse-checkout set --no-cone /src/quickjs/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /scripts/build/ /src/js/builtins.d.ts
+          git fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%h %s'
+      - name: Compiler and Bun
+        run: |
+          case $SYSTEM in
+            linux-arm64)
+              wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+              echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq clang-23 lld-23 llvm-23 libclang-rt-23-dev
+              echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+              ;;
+            macos-arm64)
+              brew install --quiet llvm
+              echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+              ;;
+            windows-x64)
+              choco install llvm --version=23.1.7 --allow-downgrade --yes --no-progress --limit-output
+              echo "C:\Program Files\LLVM\bin" >> "$GITHUB_PATH"
+              ;;
+          esac
+          npm install --global --no-fund --no-audit bun@1.5.0
+      - name: Tests
+        working-directory: lokma
+        run: |
+          uname -sm
+          clang --version
+          bun --version
+          case $TESTS in
+            jit) sh src/quickjs/tests/run.sh --quick jit ;;
+            quick) sh src/quickjs/tests/run.sh --quick ;;
+            full) sh src/quickjs/tests/run.sh ;;
+          esac
