@@ -36,6 +36,9 @@ rust() {
   surroundings
   local folder=$source/build/rust-macos nothing=$root/nothing.sdk name
   mkdir -p "$nothing/usr/include/sys" "$given"
+  ln -sf lld "$tools/llvm/bin/ld64.lld"
+  printf '#!/bin/sh\necho "there is no dsymutil here" >&2\nexit 1\n' > "$tools/llvm/bin/dsymutil"
+  chmod +x "$tools/llvm/bin/dsymutil"
   : > "$nothing/usr/include/sys/syscall.h"
   bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" "-j${JOBS:-4}" -k0 --target=bun-rust --timings
   bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" -t query bun-rust | sed -n 's/^    \([^ ]*\.rlib\)$/\1/p' > "$root/rlibs.txt"
