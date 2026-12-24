@@ -1,18 +1,22 @@
 name: Bun's test suite
 
-run-name: suite, ${{ inputs.commit }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
+run-name: suite, ${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
 
 on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Commit of AsenaJs/lokma whose tests run, in full
+        description: Commit of AsenaJs/lokma, in full; empty takes the one the program of run_id was built from. Whose tests run, in full
         type: string
-        required: true
+        default: ''
       binary:
         description: The release of this repository that holds the program, and the name of the file in it
         type: string
-        required: true
+        default: ''
+      run_id:
+        description: In place of binary, a run of the workflow Release here that built linux-x64
+        type: string
+        default: ''
       jit:
         description: The JIT of the program
         type: choice
@@ -39,6 +43,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: suite
@@ -47,6 +52,7 @@ concurrency:
 env:
   COMMIT: ${{ inputs.commit }}
   BINARY: ${{ inputs.binary }}
+  RUN_ID: ${{ inputs.run_id }}
   PARTS: ${{ inputs.parts }}
   PART: ${{ inputs.part }}
   FILES: ${{ inputs.files }}
@@ -93,27 +99,25 @@ jobs:
       NUMBER: ${{ matrix.part }}
       COUNT: ${{ needs.plan.outputs.count }}
     steps:
-      - name: This repository and the source of Lokma
+      - name: This repository and the files of this part
         run: |
           git init -q ci
           git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git -C ci checkout -q FETCH_HEAD
-          mkdir -p work/out work/binary
+          mkdir -p work/out
           python3 ci/suite/split.py list "$COUNT" "$NUMBER" "$FILES" > work/out/part.list
           wc -l < work/out/part.list
-          git init -q work/bun
-          git -C work/bun remote add origin https://github.com/AsenaJs/lokma.git
-          git -C work/bun fetch -q --depth 1 origin "$COMMIT"
-          git -C work/bun checkout -q FETCH_HEAD
-          git -C work/bun log -1 --format='%H %s'
       - name: Program
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash ci/suite/program.sh work/binary
+      - name: Source of Lokma
         run: |
-          sum=$(gh release view "$BINARY" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -oE '\b[0-9a-f]{64}\b' | head -1)
-          gh release download "$BINARY" --repo "$GITHUB_REPOSITORY" --pattern "$BINARY" --output work/binary/lokma-suite-release
-          echo "$sum  work/binary/lokma-suite-release" | sha256sum -c
-          chmod 755 work/binary/lokma-suite-release
+          git init -q work/bun
+          git -C work/bun remote add origin https://github.com/AsenaJs/lokma.git
+          git -C work/bun fetch -q --depth 1 origin "$LOKMA_COMMIT"
+          git -C work/bun checkout -q FETCH_HEAD
+          git -C work/bun log -1 --format='%H %s'
       - name: Databases
         run: |
           for pair in "$POSTGRES_IMAGE=postgres" "$REDIS_IMAGE=redis"; do
