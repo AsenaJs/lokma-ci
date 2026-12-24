@@ -32,11 +32,11 @@ rust() {
   . "$root/pins.sh"
   set +a
   export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
-  export CARGO_HOME=$tools/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+  export CARGO_HOME=$kept/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+  mkdir -p "$CARGO_HOME"
   surroundings
   local folder=$source/build/rust-macos nothing=$root/nothing.sdk name
   mkdir -p "$nothing/usr/include/sys" "$given"
-  if [ -d vendor/lolhtml ] && [ -d vendor/rust-argon2 ]; then cargo fetch --locked -q; fi
   ln -sf lld "$tools/llvm/bin/ld64.lld"
   printf '#!/bin/sh\necho "there is no dsymutil here" >&2\nexit 1\n' > "$tools/llvm/bin/dsymutil"
   chmod +x "$tools/llvm/bin/dsymutil"

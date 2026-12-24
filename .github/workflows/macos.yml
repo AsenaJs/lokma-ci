@@ -73,9 +73,10 @@ jobs:
             lokma/packages/bun-types/node_modules
             lokma/src/node-fallbacks/node_modules
             kept/downloads
+            kept/cargo
             kept/npm
-          key: parts-1-macos-rust-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: parts-1-macos-rust-
+          key: parts-2-macos-rust-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: parts-2-macos-rust-
       - name: Tools
         run: bash ci/release/linux.sh prepare
       - name: Rust
@@ -93,8 +94,9 @@ jobs:
             lokma/packages/bun-types/node_modules
             lokma/src/node-fallbacks/node_modules
             kept/downloads
+            kept/cargo
             kept/npm
-          key: parts-1-macos-rust-${{ github.run_id }}-${{ github.run_attempt }}
+          key: parts-2-macos-rust-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Hand it to the Mac
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
