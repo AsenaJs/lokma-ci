@@ -108,6 +108,10 @@ build_there() {
   if [ -f "$build/missing-functions.tsv" ]; then
     echo "functions without a counterpart: $(wc -l < "$build/missing-functions.tsv")"
     cat "$build/missing-functions.tsv"
+    if grep -v '^__ZN3JSC9CallFrame13describeFrameEv' "$build/missing-functions.tsv" > /dev/null; then
+      echo "a program with stubs is not finished" >&2
+      code=1
+    fi
   fi
   sysctl vm.swapusage
   [ "$code" = 0 ] || exit "$code"
@@ -116,6 +120,8 @@ build_there() {
   stat -f '%z bytes' "$out/lokma"
   shasum -a 256 "$out/lokma"
   otool -L "$out/lokma"
+  echo "taken from the system's ICU:"
+  nm -mu "$build/bun-profile" | grep -i icucore || echo nothing
   otool -l "$out/lokma" > "$root/commands.txt"
   grep -A 4 LC_BUILD_VERSION "$root/commands.txt"
   codesign --verify --strict "$out/lokma"
