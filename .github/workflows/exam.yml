@@ -1,0 +1,55 @@
+name: Exam
+
+run-name: ${{ inputs.system }}, package of run ${{ inputs.run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: The system whose package is asked
+        type: choice
+        options: [linux-x64, linux-arm64, macos-arm64]
+        required: true
+      run:
+        description: Number of the run that keeps the package
+        type: string
+        required: true
+      commit:
+        description: Branch or commit of AsenaJs/lokma that the README of the package is taken from
+        type: string
+        default: lokma
+        required: true
+
+permissions:
+  actions: read
+
+concurrency:
+  group: exam-${{ inputs.system }}
+  cancel-in-progress: false
+
+jobs:
+  exam:
+    name: exam ${{ inputs.system }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[inputs.system] }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-${{ inputs.system }}
+          path: packed
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Exam
+        run: bash ci/release/exam.sh "$SYSTEM" may
