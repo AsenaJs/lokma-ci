@@ -8,36 +8,122 @@ tools=$kept/tools
 out=$root/out
 build=$source/build/release
 
-build_there() {
-  [ "$(uname -s)" = Darwin ] || { echo "macOS is built on a Mac, with the SDK of its own Xcode: nothing is downloaded from Apple" >&2; exit 1; }
-  set -a
-  . "$root/pins.sh"
-  set +a
-  export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
-  export CARGO_HOME=$tools/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+given=$root/given
+llvm_version=23.1.1
+bun_version=1.5.0
+options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=off --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
+
+fetched() {
+  curl -sSfL --retry 5 --retry-all-errors --connect-timeout 30 -o "$3" "$1"
+  echo "$2  $3" | shasum -a 256 -c -
+}
+
+surroundings() {
   export BUN_TOOLCHAIN_LLVM=$tools/llvm BUN_INSTALL_CACHE_DIR=$kept/npm
   export BUN_ENABLE_CRASH_REPORTING=0 DO_NOT_TRACK=1
   cd "$source"
   GITHUB_SHA=$(git rev-parse HEAD)
   export GITHUB_SHA
+}
+
+rust() {
+  [ "$(uname -s)" = Linux ] || { echo "Rust is compiled on Linux" >&2; exit 1; }
+  set -a
+  . "$root/pins.sh"
+  set +a
+  export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
+  export CARGO_HOME=$tools/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+  surroundings
+  local folder=$source/build/rust-macos nothing=$root/nothing.sdk name
+  mkdir -p "$nothing/usr/include/sys" "$given"
+  : > "$nothing/usr/include/sys/syscall.h"
+  bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" "-j${JOBS:-4}" --target=bun-rust --timings
+  bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" -t query bun-rust | sed -n 's/^    \([^ ]*\.rlib\)$/\1/p' > "$root/rlibs.txt"
+  : > "$given/rlibs.txt"
+  while read -r name; do
+    cp "$folder/$name" "$given/"
+    basename "$name" >> "$given/rlibs.txt"
+  done < "$root/rlibs.txt"
+  git rev-parse HEAD > "$given/commit"
+  [ "$(wc -l < "$given/rlibs.txt")" -gt 100 ] || { echo "too few crates" >&2; exit 1; }
+  llvm-objdump -a "$given/$(grep '^libbun_runtime-' "$given/rlibs.txt")" 2> /dev/null | grep -c 'mach-o arm64' > /dev/null || { echo "not for macOS on arm64" >&2; exit 1; }
+  echo "$(wc -l < "$given/rlibs.txt") crates, $(du -sh "$given" | cut -f 1)"
+  tar -C "$root" -cf - given | zstd -T0 -3 -q -o "$root/rust.tar.zst"
+  ls -l "$root/rust.tar.zst"
+}
+
+prepare() {
+  [ "$(uname -sm)" = "Darwin arm64" ] || { echo "macOS is built on a Mac with an Apple chip" >&2; exit 1; }
+  sw_vers
+  xcodebuild -version
+  xcrun --sdk macosx --show-sdk-path
+  df -h / | tail -n 1
+  grep -q "version: \"$llvm_version\"" "$source/scripts/build/ci-images/spec.ts" || { echo "the source wants another LLVM" >&2; exit 1; }
+  mkdir -p "$tools" "$kept/npm" "$kept/downloads"
+  local work top=LLVM-$llvm_version-macOS-ARM64 name members=()
+  if [ ! -e "$tools/bun.done" ]; then
+    work=$(mktemp -d)
+    fetched "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/bun-darwin-aarch64.zip" f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 "$work/mac.zip"
+    fetched "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/bun-linux-x64.zip" a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e "$work/linux.zip"
+    unzip -q "$work/mac.zip" -d "$work"
+    unzip -q "$work/linux.zip" -d "$work"
+    mkdir -p "$tools/bun" "$tools/icu"
+    mv "$work/bun-darwin-aarch64/bun" "$tools/bun/bun"
+    mv "$work/bun-linux-x64/bun" "$tools/icu/bun-linux"
+    chmod -x "$tools/icu/bun-linux"
+    rm -rf "$work"
+    touch "$tools/bun.done"
+  fi
+  if [ ! -e "$tools/llvm.done" ]; then
+    work=$(mktemp -d)
+    fetched "https://github.com/llvm/llvm-project/releases/download/llvmorg-$llvm_version/$top.tar.xz" 64220f1c99132ef7e580447781b84f96fbba6862a43a8f6522b423052cd67502 "$work/llvm.tar.xz"
+    for name in clang-23 clang clang++ clang-cpp lld ld64.lld llvm-ar llvm-ranlib llvm-objcopy llvm-strip llvm-nm llvm-readobj llvm-readelf llvm-objdump llvm-otool llvm-cxxfilt llvm-symbolizer llvm-profdata llvm-lipo llvm-install-name-tool dsymutil; do
+      members+=("$top/bin/$name")
+    done
+    mkdir -p "$tools/llvm"
+    tar -xJf "$work/llvm.tar.xz" -C "$tools/llvm" --strip-components 1 "${members[@]}" "$top/lib/clang/23"
+    rm -rf "$work"
+    touch "$tools/llvm.done"
+  fi
+  "$tools/bun/bun" --version
+  "$tools/llvm/bin/clang" --version | head -n 1
+  "$tools/llvm/bin/ld64.lld" --version
+}
+
+build_there() {
+  [ "$(uname -sm)" = "Darwin arm64" ] || { echo "macOS is built on a Mac with an Apple chip, with the SDK of its own Xcode: nothing is downloaded from Apple" >&2; exit 1; }
   local code=0
-  bun scripts/build.ts --profile=release --engine=quickjs --os=darwin --arch=aarch64 \
-    --lto=off --trimmable=off --code-tools=on --build-type=MinSizeRel \
-    --cacheDir="$kept/downloads" "-j${JOBS:-4}" --build-dir="$build" --timings || code=$?
+  export PATH="$tools/bun:$tools/llvm/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  export CARGO_HOME=$root/no-cargo RUSTUP_HOME=$root/no-rustup
+  MACOS_SDK_PATH=$(xcrun --sdk macosx --show-sdk-path)
+  export MACOS_SDK_PATH SDKROOT=$MACOS_SDK_PATH
+  export LOKMA_RUST_FROM=$given LOKMA_ICU_FROM=$tools/icu/bun-linux
+  surroundings
+  [ "$(cat "$given/commit")" = "$GITHUB_SHA" ] || { echo "the Rust is of another commit" >&2; exit 1; }
+  bun scripts/build.ts "${options[@]}" --build-dir="$build" "-j${JOBS:-3}" --target=bun --timings || code=$?
   if [ -f "$build/missing-functions.tsv" ]; then
     echo "functions without a counterpart: $(wc -l < "$build/missing-functions.tsv")"
     cat "$build/missing-functions.tsv"
   fi
+  sysctl vm.swapusage
   [ "$code" = 0 ] || exit "$code"
   mkdir -p "$out"
   cp "$build/bun" "$out/lokma"
-  stat -c '%s bytes' "$out/lokma"
-  sha256sum "$out/lokma"
-  llvm-otool -L "$out/lokma"
-  llvm-otool -l "$out/lokma" > "$root/commands.txt"
+  stat -f '%z bytes' "$out/lokma"
+  shasum -a 256 "$out/lokma"
+  otool -L "$out/lokma"
+  otool -l "$out/lokma" > "$root/commands.txt"
   grep -A 4 LC_BUILD_VERSION "$root/commands.txt"
-  grep -q LC_CODE_SIGNATURE "$root/commands.txt" || { echo "not signed" >&2; exit 1; }
-  llvm-otool -hv "$out/lokma" | grep -q ARM64 || { echo "not for arm64" >&2; exit 1; }
+  codesign --verify --strict "$out/lokma"
+  file "$out/lokma" | grep arm64
+}
+
+pack() {
+  local packer=$source/packages/lokma/pack.ts packed=$root/packed
+  mkdir -p "$packed"
+  [ -f "$packer" ] || { echo "this source has no packages/lokma/pack.ts" >&2; exit 1; }
+  "$tools/bun/bun" "$packer" --system darwin-arm64 --binary "$out/lokma" --out "$packed"
+  shasum -a 256 "$packed"/*.tgz
 }
 
 failed=0
@@ -51,7 +137,7 @@ try() {
   else
     failed=$((failed + 1))
     echo "WRONG   $name: code $code"
-    echo "$got" | head -n 30
+    echo "$got" | sed -n 1,30p
   fi
 }
 
@@ -137,7 +223,10 @@ T
 }
 
 case ${1:-} in
+  rust) rust ;;
+  prepare) prepare ;;
   build) build_there ;;
+  pack) pack ;;
   proof) proof "${2:?the path of lokma}" ;;
-  *) echo "usage: macos.sh build | proof <path of lokma>" >&2; exit 2 ;;
+  *) echo "usage: macos.sh rust | prepare | build | pack | proof <path of lokma>" >&2; exit 2 ;;
 esac
