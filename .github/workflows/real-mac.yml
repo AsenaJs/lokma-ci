@@ -52,6 +52,11 @@ jobs:
         run: |
           cp -r folder/lokma-real-mac tried
           sh tried/run.sh
+      - name: Which functions stay with the interpreter where code lies far away
+        run: |
+          for program in engine engine-far; do cut -f 1,7 tried/work/checks.$program.1.log | sort | uniq -c | awk '{ print $2, $3, $1 }' | sort > $program.names; done
+          diff engine.names engine-far.names || true
+          for program in engine engine-far; do echo "$program: work was translated $(grep -c '^work' tried/work/checks.$program.1.log) times"; done
       - name: It has to say WRONG when something is
         run: |
           cp -r folder/lokma-real-mac still
