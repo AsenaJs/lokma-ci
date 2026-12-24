@@ -28,3 +28,7 @@ jobs:
           cc -O1 -w -o protect ci/probe/mac-protect.c && ./protect
           echo "--- with the address sanitizer"
           cc -O1 -fsanitize=address -o asan ci/probe/mac-memory.c && ./asan
+          echo "--- far addresses"
+          cc -O1 -o far ci/probe/mac-far.c && ./far
+          echo "--- far addresses with the address sanitizer"
+          cc -O1 -fsanitize=address -o far-asan ci/probe/mac-far.c && ./far-asan
