@@ -37,7 +37,7 @@ part() {
 case $system in macos-*) part bash ci/release/macos.sh proof "$program" ;; esac
 part bash ci/exam/run.sh "$program" "$system"
 case $system in linux-*) part bash ci/exam/containers.sh "$program" "$system" ;; esac
-part bash ci/exam/watch.sh "$program" "$system"
+part bash ci/exam/connections.sh "$program" "$system" "$(ls beside/*linux-arm64*.tgz 2> /dev/null || true)"
 source=source/src/lokma
 mkdir -p "$source/tests"
 from=https://raw.githubusercontent.com/AsenaJs/lokma/${COMMIT:-lokma}/src/lokma
@@ -57,7 +57,12 @@ elif [ -n "${COMMIT:-}" ]; then
   curl -sSfL -o main/package/README.md "https://raw.githubusercontent.com/AsenaJs/lokma/$COMMIT/packages/lokma/README.md" || true
 fi
 if [ -s main/package/README.md ]; then
+  counted=$worst
   part bash ci/exam/claims.sh "$program" "$system" main/package/README.md
+  if tr '\n' ' ' < main/package/README.md | grep -Eq 'not +published'; then
+    echo "this README says that Lokma is not published, so it is not the one of a release: its claims are reported above and not counted. publish/check.py refuses it"
+    worst=$counted
+  fi
 else
   echo "the README of the package is not there, its claims were not measured"
   [ "$worst" != 0 ] || worst=3

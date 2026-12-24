@@ -69,6 +69,8 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 `exam/watch.sh <path of lokma> <system>` watches what a finished program asks for by itself, in the environment of a stranger. On Linux it needs python3, `ip` and either a user who may make a network of its own or, at GitHub, `sudo`: everything runs in a network where every address leads back to the watcher, and nothing gets out. On macOS `tcpdump` watches the real network. Programs whose requests are known run first, and when one of them is not seen, the answer is "not run". The table names everything that was asked for. A command that asks for more than its user did is wrong. `install` may ask for the registry also when there is nothing to install: it looks the name up at its start, before it has read what is wanted.
 
+`exam/connections.sh` calls it. When the watcher sees nothing on macOS, the names and addresses in the finished file are compared with those in the Linux program of the same commit, which was watched (`hosts.ts`, run by the program itself). Nothing new, or only names that stand with a reason in `hosts-looked-at.tsv`, is "right by comparison", which is less than "right". A new name of Bun's makers is wrong, any other new name is "not run" until somebody has looked at it. The comparison does not see a name that a compiler has put into the machine code in pieces, nor what the libraries of macOS ask for.
+
 ## Claims
 
 `exam/claims.sh <path of lokma> <system> <README.md of the package>` measures again what the README of the package says. It needs python3. Every file and every console session is taken out of the text and run, so a new example is asked without a change here.
@@ -77,6 +79,7 @@ Which sentences it looks for stands in one place, `claims.tsv`: the systems, wha
 
 - **Add a claim:** one line in `claims.tsv`. A program that it needs goes to `claims/`; the files that the README shows are there by themselves.
 - **Take one out:** delete its line, in the same commit that says why. Never leave a line for a sentence that is gone: a sentence that is not found is named ("not found: …") and counts as "not run".
+- **Before a release:** while the README says that Lokma is not published, `release/exam.sh` reports its claims and does not count them.
 - **Try it:** `exam/claims.sh <lokma> <system> <README.md>` on any program.
 
 | What is measured | Right when |

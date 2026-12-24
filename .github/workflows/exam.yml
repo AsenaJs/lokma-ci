@@ -20,6 +20,10 @@ on:
         default: lokma
         required: true
 
+      beside:
+        description: For macOS, number of a run with the package of Linux arm64 from the same commit, to compare the names in it
+        type: string
+
 permissions:
   actions: read
 
@@ -50,6 +54,14 @@ jobs:
           name: package-${{ inputs.system }}
           path: packed
           run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: The Linux program of the same commit, to compare the names in it
+        if: ${{ inputs.beside != '' }}
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-linux-arm64
+          path: beside
+          run-id: ${{ inputs.beside }}
           github-token: ${{ github.token }}
       - name: Exam
         run: bash ci/release/exam.sh "$SYSTEM"

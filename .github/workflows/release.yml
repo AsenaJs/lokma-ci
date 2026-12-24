@@ -204,6 +204,12 @@ jobs:
         with:
           name: package-${{ matrix.system }}
           path: packed
+      - name: The Linux program of the same commit, to compare the names in it
+        if: ${{ inputs.system == 'all' && matrix.system == 'macos-arm64' }}
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-linux-arm64
+          path: beside
       - name: Exam
         run: bash ci/release/exam.sh "$SYSTEM"
 
