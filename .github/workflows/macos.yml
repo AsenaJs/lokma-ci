@@ -50,7 +50,12 @@ jobs:
       - name: Source
         id: source
         run: |
-          bash ci/release/source.sh "$COMMIT" "$PWD/lokma"
+          commit=$COMMIT
+          if [[ ! $commit =~ ^[0-9a-f]{40}$ ]]; then
+            commit=$(git ls-remote https://github.com/AsenaJs/lokma.git "refs/heads/$COMMIT" | cut -f 1)
+          fi
+          [ -n "$commit" ] || { echo "there is no branch $COMMIT" >&2; exit 1; }
+          bash ci/release/source.sh "$commit" "$PWD/lokma"
           echo "commit=$(git -C lokma rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Tools of an earlier run
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
