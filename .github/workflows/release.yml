@@ -1,0 +1,209 @@
+name: Release
+
+run-name: ${{ inputs.system }}, profile ${{ inputs.profile }}, ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: One system, or all three and the packages for npm
+        type: choice
+        options: [linux-x64, linux-arm64, macos-arm64, all]
+        required: true
+      commit:
+        description: Branch or commit of AsenaJs/lokma
+        type: string
+        default: lokma
+        required: true
+      profile:
+        description: Without a profile, record one first (a second build), or the last one that a run recorded
+        type: choice
+        options: [none, record, last]
+        default: none
+        required: true
+      fresh:
+        description: Compile everything, take no finished parts of an earlier run
+        type: boolean
+        default: false
+
+permissions: {}
+
+env:
+  COMMIT: ${{ inputs.commit }}
+  PROFILE: ${{ inputs.profile }}
+
+jobs:
+  build:
+    name: build ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
+    runs-on: ${{ matrix.system == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 355
+    concurrency:
+      group: release-${{ matrix.system }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Source
+        run: bash ci/release/source.sh "$COMMIT" "$PWD/lokma"
+      - name: Tools of an earlier run
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: kept/tools
+          key: tools-1-${{ matrix.system }}-${{ hashFiles('lokma/scripts/build/ci-images/spec.ts') }}
+        id: tools
+      - name: Finished parts of an earlier run
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            lokma/build
+            lokma/vendor
+            lokma/node_modules
+            lokma/packages/bun-error/node_modules
+            lokma/packages/bun-types/node_modules
+            lokma/src/node-fallbacks/node_modules
+            kept/downloads
+            kept/npm
+          key: parts-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: parts-1-${{ matrix.system }}-
+      - name: Last profile
+        if: ${{ inputs.profile == 'last' }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: kept/profile
+          key: profile-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: profile-1-${{ matrix.system }}-
+      - name: Tools
+        run: bash ci/release/linux.sh prepare
+      - name: Keep the tools
+        if: ${{ steps.tools.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: kept/tools
+          key: tools-1-${{ matrix.system }}-${{ hashFiles('lokma/scripts/build/ci-images/spec.ts') }}
+      - name: Build
+        id: build
+        timeout-minutes: 310
+        run: |
+          case $SYSTEM in
+            linux-*) bash ci/release/linux.sh build ;;
+            macos-*) bash ci/release/macos.sh build ;;
+          esac 2>&1 | tee log.txt
+      - name: Keep the finished parts
+        if: ${{ always() && steps.build.outcome != 'skipped' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            lokma/build
+            lokma/vendor
+            lokma/node_modules
+            lokma/packages/bun-error/node_modules
+            lokma/packages/bun-types/node_modules
+            lokma/src/node-fallbacks/node_modules
+            kept/downloads
+            kept/npm
+          key: parts-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep the profile
+        if: ${{ always() && inputs.profile == 'record' && hashFiles('kept/profile/commit') != '' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: kept/profile
+          key: profile-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: What a failed build leaves
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: failed-${{ matrix.system }}
+          path: |
+            log.txt
+            lokma/build/release/compile_commands.json
+            lokma/build/release/missing-functions.tsv
+            lokma/build/release/.build-log
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+      - name: Proof
+        if: ${{ startsWith(matrix.system, 'linux-') }}
+        run: bash ci/release/linux.sh proof
+      - name: Package
+        run: bash ci/release/linux.sh pack
+      - name: Keep the package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: package-${{ matrix.system }}
+          path: packed/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  exam:
+    name: exam ${{ matrix.system }}
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-${{ matrix.system }}
+          path: packed
+      - name: Exam
+        run: bash ci/release/exam.sh "$SYSTEM" "${{ inputs.system == 'all' && 'must' || 'may' }}"
+
+  packages:
+    name: packages
+    needs: [build, exam]
+    if: ${{ inputs.system == 'all' && success() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The packages of the systems
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          pattern: package-*
+          path: packed
+          merge-multiple: true
+      - name: Four files
+        working-directory: packed
+        run: |
+          ls -l
+          [ "$(ls | wc -l)" = 4 ] && [ "$(ls ./*.tgz | wc -l)" = 4 ]
+          sha256sum -- *.tgz | while read -r sum file; do echo "SHA256 $sum $file"; done
+      - name: Keep them together
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: packages
+          path: packed/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

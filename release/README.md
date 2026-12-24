@@ -1,0 +1,22 @@
+# The release
+
+`.github/workflows/release.yml` builds Lokma for Linux x64, Linux arm64 and macOS arm64 and packs what npm gets. Nothing starts it by itself.
+
+- **system**: one system, or `all`. Only `all` ends with the job `packages`: the four files for npm in one artifact, each with a line `SHA256 <sum> <file>` in the log. `publish.yml` takes them from there.
+- **commit**: a branch or commit of `AsenaJs/lokma`.
+- **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. `last` takes the profile that a run recorded last for the same system.
+- **fresh**: compiles everything. Otherwise a run goes on with the finished parts of the one before.
+
+| File | Does |
+|---|---|
+| `source.sh` | Fetches one commit of the source |
+| `stamp.py` | Gives every file of the source a time that depends on its content alone. The build decides by names, times and sizes, so finished parts of another run stay valid for files that did not change |
+| `pins.ts` | Addresses, versions and checksums of the tools, read from the source's own `scripts/build/ci-images/spec.ts` |
+| `linux.sh prepare` | Makes room on the machine, adds swap, puts Bun, LLVM, Rust and the files of Ubuntu 20.04 (glibc 2.31, libstdc++ of gcc 13) in place, each checked against its checksum |
+| `linux.sh build` | The build. The finished program is `out/lokma` |
+| `linux.sh proof` | Size, checksum, the versions of glibc that the program asks for (2.31 at most), and a server and a compiled program in containers of Ubuntu 20.04, Ubuntu 22.04 and Debian 12 |
+| `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
+| `macos.sh build` | The build for macOS, made on Linux with Apple's SDK |
+| `exam.sh` | Unpacks the package on a clean machine and starts `exam/run.sh` with the program in it |
+
+Bun 1.5.0 builds Lokma: the data for languages and dates come out of the Bun that builds, so another version is another Lokma.
