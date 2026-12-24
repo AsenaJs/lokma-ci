@@ -13,11 +13,8 @@ esac
 
 main=$(ls "$files"/lokma-[0-9]*.tgz) || exit 1
 version=$(tar -xzOf "$main" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version') || exit 1
-overrides=
 for other in linux-x64 linux-arm64 darwin-arm64; do
-  file="$files/lokma-$other-$version.tgz"
-  [ -f "$file" ] || { echo "not there: $file" >&2; exit 1; }
-  overrides="$overrides${overrides:+,}\"@lokma/$other\":\"file:$file\""
+  [ -f "$files/lokma-$other-$version.tgz" ] || { echo "not there: $files/lokma-$other-$version.tgz" >&2; exit 1; }
 done
 
 work=$(mktemp -d)
@@ -25,6 +22,17 @@ export HOME="$work/home" npm_config_cache="$work/npm-cache" npm_config_audit=fal
 export YARN_ENABLE_IMMUTABLE_INSTALLS=false YARN_ENABLE_TELEMETRY=0 YARN_ENABLE_GLOBAL_CACHE=false
 export PNPM_HOME="$work/pnpm-home" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 mkdir -p "$HOME"
+python3 -I "$here/npm-registry.py" "$files" "$work/port" &
+server=$!
+trap 'kill "$server" 2> /dev/null' EXIT
+for i in $(seq 100); do
+  [ -s "$work/port" ] && break
+  sleep 0.1
+done
+registry="http://127.0.0.1:$(cat "$work/port")/"
+unset NPM_CONFIG_REGISTRY
+export npm_config_registry="$registry" npm_config_offline=false
+export YARN_NPM_REGISTRY_SERVER="${registry%/}" YARN_UNSAFE_HTTP_WHITELIST=127.0.0.1
 table="$work/table.md"
 printf '| Node | installer | install scripts | start | hello | exit code | signal | --version | without the system package |\n|---|---|---|---|---|---|---|---|---|\n' > "$table"
 wrong=0
@@ -55,10 +63,10 @@ node_of() {
 
 install_with() {
   local installer=$1 scripts=$2 program flag=
-  local manifest="\"name\":\"try\",\"version\":\"1.0.0\",\"private\":true,\"dependencies\":{\"lokma\":\"file:$main\"}"
+  local manifest="\"name\":\"try\",\"version\":\"1.0.0\",\"private\":true,\"dependencies\":{\"lokma\":\"$version\"}"
   case $installer in
     npm)
-      echo "{$manifest,\"overrides\":{$overrides}}" > package.json
+      echo "{$manifest}" > package.json
       if [ "$scripts" = with ]; then
         npm install --ignore-scripts=false --dangerously-allow-all-scripts
       else
@@ -68,20 +76,20 @@ install_with() {
     pnpm9 | pnpm10)
       program=$(tool "$installer") || return 1
       local built=
-      if [ "$installer" = pnpm10 ] && [ "$scripts" = with ]; then built=",\"onlyBuiltDependencies\":[\"lokma\"]"; fi
-      echo "{$manifest,\"pnpm\":{\"overrides\":{$overrides}$built}}" > package.json
+      if [ "$installer" = pnpm10 ] && [ "$scripts" = with ]; then built=",\"pnpm\":{\"onlyBuiltDependencies\":[\"lokma\"]}"; fi
+      echo "{$manifest$built}" > package.json
       [ "$scripts" = with ] || flag=--ignore-scripts
-      node "$program" install --no-frozen-lockfile --store-dir "$work/pnpm-store-$installer" $flag
+      node "$program" install --no-frozen-lockfile --store-dir "$work/pnpm-store-$installer-$major-$scripts" $flag
       ;;
     yarn1)
       program=$(tool "$installer") || return 1
-      echo "{$manifest,\"resolutions\":{$overrides}}" > package.json
+      echo "{$manifest}" > package.json
       [ "$scripts" = with ] || flag=--ignore-scripts
-      node "$program" install --cache-folder "$work/yarn1-cache" $flag
+      node "$program" install --cache-folder "$work/yarn1-cache-$major-$scripts" $flag
       ;;
     yarn4)
       program=$(tool "$installer") || return 1
-      echo "{$manifest,\"resolutions\":{$overrides}}" > package.json
+      echo "{$manifest}" > package.json
       : > yarn.lock
       if [ "$scripts" = with ]; then YARN_ENABLE_SCRIPTS=true node "$program" install; else YARN_ENABLE_SCRIPTS=false node "$program" install; fi
       ;;
