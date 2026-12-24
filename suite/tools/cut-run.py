@@ -9,7 +9,8 @@ A verdict for each script, in cut.tsv:
 
   lost          the cut program ends with 134 or says that something was left out or removed, the whole one does not
   differs       the whole program passes and the cut one does not
-  output        both pass, and what they print differs, twice in a row
+  lost-both     the cut program says that something was left out, and the whole one fails too, in another way
+  output       both pass, and what they print differs, twice in a row
   no build      only the cut program cannot be built
   same          no difference
   compiled      the whole program fails too, or cannot be built: the script does not work in any compiled form
@@ -31,7 +32,7 @@ import threading
 CHECKOUT = pathlib.Path("/work/bun")
 CONFIG = "/work/tools/bunfig.node.toml"
 SECONDS = 30
-COUNTED = ("lost", "differs", "output", "no build")
+COUNTED = ("lost", "differs", "output", "no build", "lost-both")
 SAYS_GONE = re.compile(r"left out of this executable|was left out|were left out of|was removed|ERR_FEATURE_REMOVED")
 ALONE = shutil.which("unshare")
 
@@ -166,7 +167,7 @@ def check(program, name, serial):
             whole_text, cut_text = whole_out + "\n" + whole_err, cut_out + "\n" + cut_err
             gone = SAYS_GONE.search(cut_text) and not SAYS_GONE.search(whole_text)
             if gone or (cut_code == 134 and whole_code != 134):
-                return "lost"
+                return "lost" if whole_code == 0 else "lost-both"
             if whole_code != 0:
                 return "compiled"
             if cut_code != 0:
@@ -175,7 +176,7 @@ def check(program, name, serial):
 
         results = both()
         verdict = judge(results)
-        if verdict in COUNTED and verdict != "lost":
+        if verdict in COUNTED and not verdict.startswith("lost"):
             again = judge(both())
             if again != verdict:
                 verdict = "unsteady"

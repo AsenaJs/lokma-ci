@@ -8,7 +8,7 @@ import pathlib
 import shutil
 import sys
 
-COUNTED = ("lost", "differs", "output", "no build")
+COUNTED = ("lost", "differs", "output", "no build", "lost-both")
 
 
 def main(folder, parts, out):
@@ -37,7 +37,7 @@ def main(folder, parts, out):
     count = collections.Counter(row[1] for row in rows)
     print(f"{len(rows)} scripts, parts without a table: {gone or 'none'}")
     print(", ".join(f"{verdict}: {number}" for verdict, number in count.most_common()))
-    print(f"{sum(count[verdict] for verdict in COUNTED)} differ, {len(ordered)} kinds")
+    print(f"{sum(count[verdict] for verdict in COUNTED)} differ, {len(ordered)} kinds; in {count['lost-both']} of them the whole program fails too")
     sizes = [(int(row[6]), int(row[7])) for row in rows if len(row) > 7 and row[6] and row[7]]
     if sizes:
         middle = len(sizes) // 2
