@@ -1,0 +1,5 @@
+case $SYSTEM in
+  darwin-*) cc -O1 -Wall -bundle -undefined dynamic_lookup -o addon.node addon.c ;;
+  *) cc -O1 -Wall -shared -fPIC -o addon.node addon.c ;;
+esac
+"$LOKMA" main.ts

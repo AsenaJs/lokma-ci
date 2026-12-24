@@ -1,0 +1,45 @@
+{
+  journal_mode: "wal",
+}
+[ 1, 2 ]
+SQLiteError SQLITE_CONSTRAINT_UNIQUE UNIQUE constraint failed: people.name
+[
+  {
+    id: 1n,
+    name: "Ada",
+    age: 36.5,
+    photo: Uint8Array(3) [ 1, 2, 255 ],
+    big: 1n,
+  }, {
+    id: 2n,
+    name: "Işık",
+    age: null,
+    photo: null,
+    big: 9007199254740993n,
+  }
+]
+ADA
+[
+  [ 2n ]
+]
+[
+  {
+    value: 5n,
+  }, {
+    value: 6n,
+  }, {
+    value: 7n,
+  }
+]
+[
+  {
+    text: "small programs",
+  }
+]
+true number
+attempt to write a readonly database
+{
+  n: 2,
+}
+[ 1, "two" ]
+exit 0

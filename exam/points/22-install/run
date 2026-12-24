@@ -1,0 +1,11 @@
+"$LOKMA" install > log 2>&1
+echo "code $?"
+"$LOKMA" check.ts
+"$LOKMA" main.ts
+rm -rf node_modules
+"$LOKMA" install --frozen-lockfile > log 2>&1
+echo "code $?"
+"$LOKMA" main.ts
+"$LOKMA" remove ms > log 2>&1
+echo "code $?"
+"$LOKMA" -p 'JSON.stringify(require("./package.json").dependencies ?? {})'

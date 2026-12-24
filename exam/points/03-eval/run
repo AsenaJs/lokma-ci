@@ -1,0 +1,12 @@
+"$LOKMA" -e 'console.log("from -e", process.argv.slice(1))' one two
+"$LOKMA" -p '6 * 7'
+echo 'const n: number = 5; console.log("from standard input", n)' | "$LOKMA" -
+printf 'ığüşöç 🍩\nsecond' | "$LOKMA" -e 'console.log(JSON.stringify(await Bun.stdin.text()))'
+"$LOKMA" -e 'process.exitCode = 7'
+echo "code $?"
+"$LOKMA" -e 'setTimeout(() => process.exit(3), 5); setInterval(() => {}, 1000)'
+echo "code $?"
+"$LOKMA" run --silent say
+echo "code $?"
+"$LOKMA" run --silent fails
+echo "code $?"

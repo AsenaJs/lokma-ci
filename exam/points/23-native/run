@@ -1,0 +1,4 @@
+"$LOKMA" install > log 2>&1
+echo "code $?"
+"$LOKMA" check.ts
+"$LOKMA" main.ts

@@ -1,0 +1,9 @@
+"$LOKMA" test ./good.test.ts > all 2>&1
+echo "code $?"
+grep -E '^\((pass|fail|skip|todo)\)|^ *[0-9]+ (pass|fail|skip|todo|snapshots|expect)|^Ran' all | sed -E 's/ \[[0-9.]+m?s\]//'
+"$LOKMA" test ./bad.test.ts > all 2>&1
+echo "code $?"
+grep -E '^\((pass|fail|skip|todo)\)|^ *[0-9]+ (pass|fail|skip|todo|snapshots|expect)|^Ran|^Expected|^Received|^error' all | sed -E 's/ \[[0-9.]+m?s\]//'
+"$LOKMA" test ./good.test.ts -t adds > all 2>&1
+echo "code $?"
+grep -E '^ *[0-9]+ (pass|fail|filtered)' all

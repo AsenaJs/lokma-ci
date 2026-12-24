@@ -1,0 +1,10 @@
+"$LOKMA" build --compile --minify --sourcemap main.ts worker.ts --outfile made > log 2>&1
+echo "code $?"
+mkdir empty
+mv made empty/
+cd empty
+printf '%s\t%s\t%s\n' "$MODE" 'size of a compiled program, bytes' "$(wc -c < made | tr -d ' ')" >> "$NUMBERS"
+rm ../main.ts ../part.ts ../note.txt ../worker.ts
+env -i HOME="$HOME" ${LOKMA_JIT:+LOKMA_JIT=$LOKMA_JIT} ./made one two
+echo "code $?"
+[ "${SYSTEM%%-*}" != darwin ] || codesign --verify --strict ./made || echo 'the signature is wrong'

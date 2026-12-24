@@ -1,0 +1,11 @@
+code 0
+compiled main [ "one", "two" ] true
+a file inside the program
+{
+  n: 42,
+}
+served
+from the worker inside
+1.234,5 Ocak
+code 4
+exit 0

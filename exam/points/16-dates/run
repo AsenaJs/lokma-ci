@@ -1,0 +1,4 @@
+for zone in America/New_York Europe/Istanbul Asia/Kolkata Australia/Lord_Howe UTC; do
+  TZ=$zone "$LOKMA" zone.ts
+done
+"$LOKMA" -e 'process.env.TZ = "Asia/Tokyo"; console.log(new Date(0).toString())'

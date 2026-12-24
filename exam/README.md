@@ -1,0 +1,57 @@
+# The exam
+
+One script decides on each system whether a finished `lokma` may come out. It is started with the program out of the package, or with the package itself:
+
+```sh
+exam/run.sh <path of lokma, or a package with it (.tgz)> <linux-x64 | linux-arm64 | darwin-arm64> [point ...]
+exam/containers.sh <the same> <linux-x64 | linux-arm64> [point ...]
+exam/engine.sh <source of lokma> <quickjs-ng with test262, or a new folder for it> [random programs]
+```
+
+`run.sh` needs bash 3.2 and what Ubuntu, Debian and macOS bring along. `containers.sh` needs Docker, and `engine.sh` needs clang.
+
+| Ends with | Meaning |
+|---|---|
+| 0 | every point ran and is right |
+| 1 | something is wrong |
+| 2 | started in a wrong way |
+| 3 | nothing is wrong, but a point did not run. That is no pass |
+
+## Points
+
+Every folder in `points/` is one point. It is copied to a new folder, and there `run` is started with bash, or `main.*` with Lokma if there is no `run`. What it prints and its exit code have to be the same as `expected.txt`.
+
+| File | Meaning |
+|---|---|
+| `expected.txt` | The right answer. It comes from the stock Bun 1.5.0, never from Lokma |
+| `by-hand` | The right answer cannot come from Bun, and why |
+| `known.txt`, `known.md` | How Lokma differs on purpose, and why. The table says "known" |
+| `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run" |
+| `seconds` | The time limit, 60 when there is none |
+| `once` | Only as delivered, not with the other settings of the JIT |
+
+A program with the JIT takes the exam three times: as delivered, with the JIT off (`LOKMA_JIT=0`), and with every function translated at its first call (`LOKMA_JIT=1`).
+
+The program in `points/90-numbers` measures start, memory and speed. These numbers have no limit. The sizes come from the points that build something.
+
+To add a point, write its folder and record the answer with the stock Bun: `EXAM_RECORD=1 exam/run.sh <bun> linux-x64 <point>`. Read `expected.txt` before it is checked in.
+
+## Settings
+
+| Variable | Meaning |
+|---|---|
+| `EXAM_NETWORK` | 1: packages may be fetched from npm. That is the default at GitHub, elsewhere it is 0 |
+| `EXAM_MODULES` | A `node_modules` with the packages of `points/24-asena`, instead of the network |
+| `EXAM_SHA256` | The sum that the build printed. Another program is refused |
+| `EXAM_MODES` | Some of `delivered`, `off`, `all` |
+| `EXAM_SECONDS` | No time limit of a point is longer than this |
+| `EXAM_FOLDER` | Where the working folder is made |
+| `EXAM_JIT` | For `engine.sh`, 0: the engine is delivered without the JIT |
+
+## Packages
+
+The points with packages name exact versions and compare the sums in `bun.lock` with known ones. `points/24-asena` is a small server with [AsenaJS](https://github.com/AsenaJs), whose packages have the MIT license. They are fetched, not kept here.
+
+## Containers
+
+`images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` first. The containers have no network, so the points that need one, or a compiler, are asked outside of them.

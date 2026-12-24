@@ -1,0 +1,25 @@
+14 100000
+21 text/plain;charset=utf-8 true false
+4 1 100000
+{
+  deep: {
+    list: [ 1, null, "ğ" ],
+  },
+}
+../one.txt 21 true
+640 true 21 true
+[ "b", "b/c", "b/link", "b/ığüşöç 🍩.ts", "bytes.bin", "data.json", "one.txt" ]
+[ "b/ığüşöç 🍩.ts", "one.txt" ] true
+[ "a/data.json" ]
+99990
+6 LINE 1
+3890
+false 4
+ENOENT open
+EEXIST mkdir
+ENOTEMPTY rmdir
+ENOTDIR scandir
+watched new.txt
+watched by asking true
+false ../z/w b\c
+exit 0

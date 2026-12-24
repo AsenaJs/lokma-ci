@@ -1,0 +1,25 @@
+md5 right
+sha1 right
+sha256 right
+sha512 right
+sha3-256 right
+hmac right
+pbkdf2 right
+scrypt right
+hkdf right
+aes right
+gcm right
+web digest right
+web aes right
+rsa right
+ec right
+ed25519 right
+x25519 right
+password right
+bcrypt right
+wyhash right
+crc32 right
+xxhash right
+random right
+uuid right
+exit 0

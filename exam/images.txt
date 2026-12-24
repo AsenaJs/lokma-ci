@@ -1,0 +1,3 @@
+ubuntu:22.04 - as-it-is
+debian:12 - as-it-is
+debian:12-slim - without-tzdata

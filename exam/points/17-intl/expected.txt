@@ -1,0 +1,68 @@
+en-US
+  -€1,234,567.89
+  1.2M
+  88.5 km/h
+  26%
+  Sunday, March 9, 2025 at 4:04 PM
+  Sun, Mar 9
+  yesterday / in 3 months
+  A, B, and C / one other
+  Türkiye / French
+de-DE
+  -1.234.567,89 €
+  1,2 Mio.
+  88,5 km/h
+  26 %
+  Sonntag, 9. März 2025 um 16:04
+  So., 9. März
+  gestern / in 3 Monaten
+  A, B und C / one other
+  Türkei / Französisch
+tr-TR
+  -€1.234.567,89
+  1,2 Mn
+  88,5 km/sa
+  %26
+  9 Mart 2025 Pazar 16:04
+  9 Mar Paz
+  dün / 3 ay sonra
+  A, B ve C / one other
+  Türkiye / Fransızca
+ja-JP
+  -€1,234,567.89
+  123.5万
+  88.5 km/h
+  26%
+  2025年3月9日日曜日 16:04
+  3月9日(日)
+  昨日 / 3 か月後
+  A、B、C / other other
+  トルコ / フランス語
+ar-EG
+  ؜-‏١٬٢٣٤٬٥٦٧٫٨٩ €
+  ١٫٢ مليون
+  ٨٨٫٥ كم/س
+  ٢٦٪؜
+  الأحد، ٩ مارس ٢٠٢٥ في ٤:٠٤ م
+  الأحد، ٩ مارس
+  أمس / خلال ٣ أشهر
+  A وB وC / one few
+  تركيا / الفرنسية
+hi-IN
+  -€12,34,567.89
+  12.3 लाख
+  88.5 कि॰मी॰/घं॰
+  26%
+  रविवार, 9 मार्च 2025 को 4:04 pm बजे
+  रवि, 9 मार्च
+  कल / 3 माह में
+  A, B और C / one other
+  तुर्किये / फ़्रेंच
+aäoözZ aozäö
+cçıisşz a2,a10
+ısparta izmir İSTANBUL STRASSE
+3 3
+1 fi true false
+[ "en-US" ] tr true
+month,literal,day,literal,year,literal,timeZoneName
+exit 0

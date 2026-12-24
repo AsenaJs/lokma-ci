@@ -1,0 +1,16 @@
+if [ -n "$EXAM_MODULES" ]; then
+  ln -s "$EXAM_MODULES" node_modules
+else
+  "$LOKMA" install --omit=peer > log 2>&1 || { echo "install: code $?"; tail -20 log >&2; }
+  "$LOKMA" check.ts
+fi
+PORT=$("$LOKMA" -p 'const s = Bun.serve({ port: 0, fetch: () => new Response() }); const { port } = s; s.stop(true); port')
+export PORT
+"$LOKMA" main.ts | sed "s/:$PORT/:PORT/"
+echo "code ${PIPESTATUS[0]}"
+"$LOKMA" build --compile --minify main.ts --outfile made > log 2>&1
+echo "code $?"
+printf '%s\t%s\t%s\n' "$MODE" 'size of the AsenaJS example, bytes' "$(wc -c < made | tr -d ' ')" >> "$NUMBERS"
+rm -rf node_modules
+./made | sed "s/:$PORT/:PORT/"
+echo "code ${PIPESTATUS[0]}"

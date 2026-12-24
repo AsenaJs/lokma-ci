@@ -1,0 +1,10 @@
+{
+  "name": "exam-eval",
+  "private": true,
+  "scripts": {
+    "presay": "echo before",
+    "say": "echo \"script $npm_package_name\"",
+    "postsay": "echo after",
+    "fails": "exit 9"
+  }
+}

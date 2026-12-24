@@ -1,0 +1,18 @@
+for name in hello server open; do
+  "$LOKMA" build --compile --sealed --minify "$name.ts" --outfile "made-$name" > log 2>&1
+  echo "code $?"
+  printf '%s\t%s\t%s\n' "$MODE" "size of a sealed program ($name), bytes" "$(wc -c < "made-$name" | tr -d ' ')" >> "$NUMBERS"
+  mkdir -p empty
+  mv "made-$name" empty/
+  (cd empty && env -i HOME="$HOME" ${LOKMA_JIT:+LOKMA_JIT=$LOKMA_JIT} "./made-$name")
+  echo "code $?"
+  [ "${SYSTEM%%-*}" != darwin ] || codesign --verify --strict "empty/made-$name" || echo 'the signature is wrong'
+done
+"$LOKMA" build --compile --minify open.ts --outfile plain > log 2>&1
+plain=$(wc -c < plain | tr -d ' ')
+sealed=$(wc -c < empty/made-open | tr -d ' ')
+if [ "$sealed" -lt $((plain - 2000000)) ]; then
+  echo 'the sealed one is smaller'
+else
+  echo "sealed $sealed, not sealed $plain"
+fi

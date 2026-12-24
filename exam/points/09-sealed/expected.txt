@@ -1,0 +1,11 @@
+code 0
+hello
+code 0
+code 0
+{"part":[2,3],"body":"sealed"}
+code 0
+code 0
+42
+code 0
+the sealed one is smaller
+exit 0

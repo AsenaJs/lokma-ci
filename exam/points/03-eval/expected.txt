@@ -1,0 +1,12 @@
+from -e [ "one", "two" ]
+42
+from standard input 5
+"ığüşöç 🍩\nsecond"
+code 7
+code 3
+before
+script exam-eval
+after
+code 0
+code 9
+exit 0

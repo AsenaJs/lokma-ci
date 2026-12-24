@@ -1,0 +1,14 @@
+TypeError a message the cause true
+TypeError: a message | at inner (lines.ts:8:13)
+caught late
+exit 0
+code 0
+code 1
+1
+throws.ts:4:13
+code 1
+2
+code 1
+syntax.ts:2
+code 1
+exit 0

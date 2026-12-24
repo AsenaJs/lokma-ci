@@ -1,0 +1,5 @@
+{
+  "name": "exam-install",
+  "private": true,
+  "dependencies": { "ms": "2.1.3" }
+}

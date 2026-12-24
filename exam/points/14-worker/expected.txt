@@ -1,0 +1,14 @@
+[ "ready", undefined, "yes", false ]
+[ 0, true, "1,2" ]
+8 0
+shared 42 stored
+error true end number
+code 5 [ 6, 15, 0 ]
+{
+  message: {
+    now: true,
+  },
+} undefined
+[ 0, 4850, 9700, 14550, 19400, 24250, 29100, 33950 ]
+stopped 1
+exit 0

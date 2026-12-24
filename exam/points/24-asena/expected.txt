@@ -1,0 +1,54 @@
+[INFO]: [32m✓[0m Successfully registered [33mCONTROLLER[0m [34mUserController[0m [33m(3 routes)[0m
+[INFO]: 
+  [34mUserController[0m [33m(/users)[0m
+    [32mGET[0m /users/
+    [32mGET[0m /users/:id
+    [34mPOST[0m /users/
+
+[INFO]: Server ready → http://localhost:PORT
+/users 200 application/json [{"name":"Ada"}]
+/users 201 application/json {"created":"Grace","count":2}
+[INFO]: Request rejected: {
+  message: "Validation failed",
+  path: "/users",
+  method: "POST",
+  status: 400,
+}
+/users 400 application/json {"error":"Validation failed","details":{"formErrors":[],"fieldErrors":{"name":["Too small: expected string to have >=1 characters"],"age":["Invalid input: expected int, received number"]}},"target":"json"}
+/users 200 application/json [{"name":"Ada"},{"name":"Grace"}]
+/users/7 200 application/json {"id":"7"}
+[INFO]: Route not found: {
+  path: "/nowhere",
+  method: "GET",
+  status: 404,
+}
+/nowhere 404 application/json {"error":"Not Found"}
+code 0
+code 0
+[INFO]: [32m✓[0m Successfully registered [33mCONTROLLER[0m [34mpt[0m [33m(3 routes)[0m
+[INFO]: 
+  [34mpt[0m [33m(/users)[0m
+    [32mGET[0m /users/
+    [32mGET[0m /users/:id
+    [34mPOST[0m /users/
+
+[INFO]: Server ready → http://localhost:PORT
+/users 200 application/json [{"name":"Ada"}]
+/users 201 application/json {"created":"Grace","count":2}
+[INFO]: Request rejected: {
+  message: "Validation failed",
+  path: "/users",
+  method: "POST",
+  status: 400,
+}
+/users 400 application/json {"error":"Validation failed","details":{"formErrors":[],"fieldErrors":{"name":["Too small: expected string to have >=1 characters"],"age":["Invalid input: expected int, received number"]}},"target":"json"}
+/users 200 application/json [{"name":"Ada"},{"name":"Grace"}]
+/users/7 200 application/json {"id":"7"}
+[INFO]: Route not found: {
+  path: "/nowhere",
+  method: "GET",
+  status: 404,
+}
+/nowhere 404 application/json {"error":"Not Found"}
+code 0
+exit 0

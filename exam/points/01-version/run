@@ -1,0 +1,6 @@
+"$LOKMA" --version
+"$LOKMA" -p 'process.versions.lokma'
+"$LOKMA" -p '`${process.platform}-${process.arch}` === process.env.SYSTEM'
+"$LOKMA" -p '/^\d+\.\d+\.\d+$/.test(process.versions.bun) && Bun.version === process.versions.bun'
+size=$(wc -c < "$("$LOKMA" -p 'process.execPath')" | tr -d ' ')
+printf '%s\t%s\t%s\n' "$MODE" 'size of lokma, bytes' "$size" >> "$NUMBERS"

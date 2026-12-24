@@ -1,0 +1,9 @@
+"$LOKMA" build src/main.tsx --target=browser --minify --splitting --sourcemap=linked --outdir=out/browser > log 2>&1
+echo "code $?"
+"$LOKMA" build src/main.tsx --target=bun --minify --splitting --sourcemap=linked --outdir=out/own > log 2>&1
+echo "code $?"
+"$LOKMA" check.ts
+"$LOKMA" out/browser/main.js
+"$LOKMA" out/own/main.js
+"$LOKMA" build src/_nowhere.ts --outdir=out/none > log 2>&1
+echo "code $?"

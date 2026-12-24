@@ -1,0 +1,14 @@
+"$LOKMA" lines.ts
+echo "code $?"
+"$LOKMA" throws.ts 2> errors
+echo "code $?"
+grep -c 'error: thrown on purpose' errors
+grep -o 'throws.ts:[0-9]*:[0-9]*' errors | head -1
+"$LOKMA" rejects.ts 2> errors
+echo "code $?"
+grep -c 'rejected on purpose' errors
+"$LOKMA" syntax.ts 2> errors
+echo "code $?"
+grep -o 'syntax.ts:[0-9]*' errors | head -1
+"$LOKMA" _nowhere.ts 2> errors
+echo "code $?"

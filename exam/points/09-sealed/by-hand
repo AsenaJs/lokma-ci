@@ -1,0 +1,1 @@
+Only Lokma knows --sealed. The programs print what they would print without it, and one that builds code from text is at least 2 MB smaller with it.

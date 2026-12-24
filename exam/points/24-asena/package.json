@@ -1,0 +1,11 @@
+{
+  "name": "exam-asena",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@asenajs/asena": "0.13.2",
+    "@asenajs/ergenecore": "5.2.1",
+    "reflect-metadata": "0.2.2",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,15 @@
+gunzip right
+inflate right
+brotli right
+crc32 right
+gzip right
+deflate right
+raw right
+brotli right
+zstd right
+Bun.gzip right
+Bun.zstd right
+streams right
+node stream right
+wrong data right
+exit 0

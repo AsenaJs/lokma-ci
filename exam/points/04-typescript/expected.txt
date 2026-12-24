@@ -1,0 +1,16 @@
+6 2 6 Green name 42 1
+true 9 kept shape square false
+<section class="card"><h1>Hi</h1><b id="1">x</b><fragment>2</fragment></section>
+json 2 c
+Ada 9
+field object count undefined
+parameter object greet number
+method object greet object
+class function undefined undefined
+class design:paramtypes: Square
+count design:type: Number
+greet design:paramtypes: String,Date
+greet design:returntype: Promise
+greet design:type: Function
+9 true true
+exit 0

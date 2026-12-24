@@ -1,0 +1,19 @@
+code 0
+code 0
+browser lazy-HASH.js lazy-HASH.js.map main.css main.css.map main.js main.js.map
+dead code is gone: true minified: true map is named: true
+3 greet.ts main.tsx true
+the greeting comes from greet.ts line 5
+own lazy-HASH.js lazy-HASH.js.map main.css main.css.map main.js main.js.map
+dead code is gone: true minified: true map is named: true
+3 greet.ts main.tsx true
+the greeting comes from greet.ts line 5
+body{color:red}body .a{margin:0}
+true 1 entry-point text/javascript;charset=utf-8
+false 1
+hello bundle! a note production
+3
+hello bundle! a note production
+3
+code 1
+exit 0
