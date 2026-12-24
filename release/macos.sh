@@ -191,13 +191,22 @@ await Bun.secrets.set({ service, name, value: "zür", allowUnrestrictedAccess: t
 const value = await Bun.secrets.get({ service, name });
 console.log(value, await Bun.secrets.delete({ service, name }), await Bun.secrets.delete({ service, name }), await Bun.secrets.get({ service, name }));
 T
-  cat > orphans.ts <<'T'
-const child = Bun.spawn(["perl", "-MPOSIX", "-e", 'exit if fork; POSIX::setsid(); exit if fork; open F, ">", "orphan"; print F $$; close F; sleep 300']);
+  cat > child.ts <<'T'
+const child = Bun.spawn(["perl", "-e", "exit"], { stdout: "ignore", stderr: "ignore" });
 await child.exited;
-while (!(await Bun.file("orphan").exists()) || !(await Bun.file("orphan").text())) await Bun.sleep(20);
-await Bun.sleep(300);
-console.log("left");
+console.log("ended");
 T
+  cat > leave.pl <<'P'
+use POSIX;
+exit if fork;
+POSIX::setsid();
+exit if fork;
+open F, ">", "orphan";
+print F $$;
+close F;
+sleep 60;
+P
+  echo '{"name":"proof","version":"1.0.0","scripts":{"leave":"perl leave.pl > /dev/null 2>&1; sleep 1; echo left"}}' > package.json
   cat > memory.ts <<'T'
 let text = "";
 for (let i = 0; i < 200_000; i++) text += i;
@@ -221,12 +230,17 @@ T
   try sqlite 1 30 "$lokma" -e 'import { Database } from "bun:sqlite"; console.log(new Database(":memory:").query("select 1 as one").get().one)'
   try "backend webkit" "not available in Lokma yet" 30 "$lokma" -e 'try { new Bun.WebView({ backend: "webkit" }) } catch (error) { console.log(error.message) }'
   try secrets "zür true false null" 60 "$lokma" secrets.ts
-  try "no orphans" left 60 "$lokma" --no-orphans orphans.ts
-  if [ -s orphan ]; then
-    if kill -0 "$(cat orphan)" 2> /dev/null; then
-      failed=$((failed + 1))
-      echo "WRONG   no orphans: process $(cat orphan) lives on"
-    fi
+  try "no orphans, a file" ended 20 "$lokma" --no-orphans child.ts
+  try "no orphans, a script" left 20 "$lokma" run --no-orphans leave
+  if [ ! -s orphan ]; then
+    failed=$((failed + 1))
+    echo "WRONG   no orphans: the process that leaves was never there"
+  elif kill -0 "$(cat orphan)" 2> /dev/null; then
+    failed=$((failed + 1))
+    echo "WRONG   no orphans: process $(cat orphan) lives on"
+    kill -9 "$(cat orphan)"
+  else
+    echo "ok      no orphans: the process that left is gone"
   fi
   try compile "" 120 "$lokma" build --compile serve.ts --outfile served
   if [ -x served ]; then
