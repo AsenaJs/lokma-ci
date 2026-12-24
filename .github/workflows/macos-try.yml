@@ -1,0 +1,53 @@
+name: One question to a Mac
+
+run-name: ${{ inputs.script }}, package of run ${{ inputs.run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Name of a script in release/try, without .sh
+        type: string
+        required: true
+      run:
+        description: Number of the run that keeps the package
+        type: string
+        required: true
+      label:
+        type: choice
+        options: [macos-latest, macos-15]
+        default: macos-latest
+
+permissions:
+  actions: read
+
+jobs:
+  try:
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCRIPT: ${{ inputs.script }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-macos-arm64
+          path: packed
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Bun beside it
+        run: |
+          tar -xzf packed/*.tgz
+          curl -sSfL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aarch64.zip
+          echo "f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67  bun.zip" | shasum -a 256 -c -
+          unzip -q bun.zip
+      - name: The question
+        run: bash "ci/release/try/$SCRIPT.sh" "$PWD/package/bin/lokma" "$PWD/bun-darwin-aarch64/bun"
