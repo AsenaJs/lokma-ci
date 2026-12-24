@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ matrix.system == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15-intel"}')[matrix.system] }}
     timeout-minutes: 355
     concurrency:
       group: release-${{ matrix.system }}
@@ -106,7 +106,7 @@ jobs:
           key: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-
       - name: Tools
-        run: bash ci/release/linux.sh prepare
+        run: bash "ci/release/${SYSTEM%%-*}.sh" prepare
       - name: Keep the tools
         if: ${{ steps.tools.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
@@ -117,10 +117,7 @@ jobs:
         id: build
         timeout-minutes: 310
         run: |
-          case $SYSTEM in
-            linux-*) bash ci/release/linux.sh build ;;
-            macos-*) bash ci/release/macos.sh build ;;
-          esac 2>&1 | tee log.txt
+          bash "ci/release/${SYSTEM%%-*}.sh" build 2>&1 | tee log.txt
       - name: Keep the finished parts
         if: ${{ always() && steps.build.outcome != 'skipped' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
@@ -158,7 +155,7 @@ jobs:
         if: ${{ startsWith(matrix.system, 'linux-') }}
         run: bash ci/release/linux.sh proof
       - name: Package
-        run: bash ci/release/linux.sh pack
+        run: bash "ci/release/${SYSTEM%%-*}.sh" pack
       - name: Keep the package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

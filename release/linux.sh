@@ -9,7 +9,6 @@ tools=$kept/tools
 out=$root/out
 build=$source/build/release
 system=${SYSTEM:?}
-machine=${system/macos-arm64/linux-x64}
 bun_version=1.5.0
 
 fetched() {
@@ -33,7 +32,7 @@ room() {
 bun_there() {
   [ ! -x "$tools/bun/bun" ] || return 0
   local name sum work
-  case $machine in
+  case $system in
     linux-x64) name=bun-linux-x64 sum=a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e ;;
     linux-arm64) name=bun-linux-aarch64 sum=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159 ;;
   esac
@@ -64,7 +63,6 @@ llvm_there() {
   for name in "clang-$LLVM_MAJOR" clang clang++ clang-cpp lld ld.lld llvm-ar llvm-ranlib llvm-objcopy llvm-strip llvm-nm llvm-readobj llvm-readelf llvm-objdump llvm-cxxfilt llvm-symbolizer llvm-profdata; do
     members+=("$top/bin/$name")
   done
-  [ "$system" = "$machine" ] || members+=("$top/bin/ld64.lld" "$top/bin/dsymutil" "$top/bin/llvm-install-name-tool" "$top/bin/llvm-lipo" "$top/bin/llvm-otool")
   mkdir -p "$tools/llvm"
   tar -xJf "$work/llvm.tar.xz" -C "$tools/llvm" --strip-components=1 "${members[@]}" "$top/lib/clang/$LLVM_MAJOR"
   rm -rf "$work"
@@ -117,7 +115,7 @@ surroundings() {
   export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
   export CARGO_HOME=$tools/cargo RUSTUP_HOME=$tools/rustup
   export BUN_TOOLCHAIN_LLVM=$tools/llvm 
-  [ "$system" != "$machine" ] || export LINUX_GLIBC_SYSROOT=$tools/sysroot
+  export LINUX_GLIBC_SYSROOT=$tools/sysroot
   export BUN_INSTALL_CACHE_DIR=$kept/npm
   export BUN_ENABLE_CRASH_REPORTING=0 DO_NOT_TRACK=1
   [ -z "${RUST_CHANNEL:-}" ] || export RUSTUP_TOOLCHAIN=$RUST_CHANNEL
@@ -129,7 +127,7 @@ prepare() {
   bun_there
   surroundings
   bun --version
-  "$tools/bun/bun" "$here/pins.ts" "$source" "$machine" > "$root/pins.sh"
+  "$tools/bun/bun" "$here/pins.ts" "$source" "$system" > "$root/pins.sh"
   set -a
   . "$root/pins.sh"
   set +a
@@ -139,7 +137,7 @@ prepare() {
   local llvm=$!
   rust_there &
   local rust=$!
-  [ "$system" != "$machine" ] || sysroot_there
+  sysroot_there
   wait "$llvm"
   wait "$rust"
   surroundings
@@ -225,7 +223,7 @@ pack() {
   local packer=$source/packages/lokma/pack.ts packed=$root/packed
   mkdir -p "$packed"
   [ -f "$packer" ] || { echo "this source has no packages/lokma/pack.ts" >&2; exit 1; }
-  bun "$packer" --system "${system/macos/darwin}" --binary "$out/lokma" --out "$packed"
+  bun "$packer" --system "$system" --binary "$out/lokma" --out "$packed"
   [ "$system" != linux-x64 ] || bun "$packer" --out "$packed"
   sha256sum "$packed"/*.tgz
 }
