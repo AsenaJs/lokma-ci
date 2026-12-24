@@ -22,6 +22,12 @@ PERSONAL_ADDRESS = re.compile(rb"[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|
 
 
 INSTALL = f"npm install -g {MAIN}".encode()
+BARE_NAME = re.compile(rb"(?:(?:npm|pnpm|yarn|bun) +(?:global +)?(?:install|add|i|x)|npx|bunx)(?: +-[^ \n`]+)* +lokma(?![-\w/]|\.\w)")
+
+
+def no_bare_name(path, name, content):
+    found = BARE_NAME.search(content)
+    ready(path, not found, f"{name} says `{found.group().decode(errors='replace') if found else ''}`, and `lokma` is not our package")
 
 
 def require(holds, message):
@@ -89,6 +95,7 @@ def check(path, name, version, commit, files, manifest):
     nothing_private(path, files)
     if name == MAIN:
         readme = files["README.md"][2]
+        no_bare_name(path, "README.md", readme)
         ready(path, INSTALL in readme, f"README.md does not give the command {INSTALL.decode()}")
         ready(path, not re.search(rb"not\s+published", readme), "README.md still says that Lokma is not published")
         require(manifest.get("scripts") == {"postinstall": "node install.js"}, f"{path.name}: other scripts")
@@ -105,6 +112,7 @@ def check(path, name, version, commit, files, manifest):
             require(manifest.get(key) == system[key], f"{path.name}: {key} is {manifest.get(key)}")
         start = files["bin/lokma"][2]
         ready(path, INSTALL in files["bin/lokma"][2], f"bin/lokma does not hold the command {INSTALL.decode()}, which lokma upgrade has to give")
+        no_bare_name(path, "bin/lokma", files["bin/lokma"][2])
         offset, machine = system["machine"]
         require(start.startswith(system["magic"]) and start[offset : offset + len(machine)] == machine, f"{path.name}: bin/lokma is not a program for {name}")
 
