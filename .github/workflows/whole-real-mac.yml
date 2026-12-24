@@ -123,7 +123,7 @@ jobs:
           printf '%s\n' '#!/bin/sh' 'kill -9 $$' > dead/lokma/bin/lokma
           cp -R folder/lokma-real-mac still
           mv still/lokma/bin/lokma still/lokma/bin/real
-          printf '%s\n' '#!/bin/sh' 'unset LOKMA_JIT' 'exec "$(dirname "$0")/real" "$@"' > still/lokma/bin/lokma
+          printf '%s\n' '#!/bin/sh' 'LOKMA_JIT=0 exec "$(dirname "$0")/real" "$@"' > still/lokma/bin/lokma
           chmod +x still/lokma/bin/real
           for folder in dead still; do sh $folder/run.sh > $folder.txt 2>&1 && { echo "FAIL  $folder was not seen"; exit 1; }; tail -1 $folder.txt; done
           tail -1 dead.txt | grep -q "^WRONG: Lokma"

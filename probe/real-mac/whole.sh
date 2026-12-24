@@ -5,8 +5,8 @@ rm -rf work && mkdir -p work/home work/tmp || exit 1
 exec 3> result.txt
 say() { line=$(printf '%s\n' "$1" | sed "s|$here|.|g; s|/Users/[^/ :]*|/Users/-|g; s|/home/[^/ :]*|/home/-|g" | cut -c1-300); echo "$line"; echo "$line" >&3; }
 stop() { say "$1"; exit 1; }
-mac=
-[ "$(uname -s)" != Darwin ] || mac=1
+mac= itself=on
+[ "$(uname -s)" != Darwin ] || mac=1 itself=off
 
 say "Lokma on a real Mac: $(cat commit.txt)"
 if [ -n "$mac" ]; then
@@ -58,7 +58,7 @@ try 1 "it makes a program" "" 60 "$program" build --compile programs/server.mjs 
 try 1 "that program runs" "served 20100" 60 work/served
 
 say "2. Lokma with the JIT"
-try 2 "off by itself" "off" 20 "$program" -e "console.log(process.versions.jit)"
+try 2 "$itself without LOKMA_JIT, as it should be here" "$itself" 20 "$program" -e "console.log(process.versions.jit)"
 clean 60 "$program" build --compile programs/alone.mjs --outfile work/alone > /dev/null 2>&1
 for name in alone workers; do clean 60 env LOKMA_JIT=0 "$program" programs/$name.mjs > work/$name.0 2>&1; done
 for calls in 40 1; do
