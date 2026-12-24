@@ -17,6 +17,7 @@
 | `linux.sh proof` | Size, checksum, the versions of glibc that the program asks for (2.31 at most), and a server and a compiled program in containers of Ubuntu 20.04, Ubuntu 22.04 and Debian 12 |
 | `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
 | `profile_for.py` | Makes a profile of one system fit the build of another one: the build gives every crate a hash that names the system, and it stands in every symbol of Rust. macOS is built on an Intel Mac, where the program cannot run and record, so it takes the last profile of Linux arm64 |
+| `macos.yml` | The build for macOS as a workflow of its own: Rust in a job on Linux, the rest on a Mac with an Apple chip. `release.yml` calls it |
 | `macos.sh prepare`, `build`, `pack` | The build for macOS arm64, made on a Mac with an Intel processor and its own Xcode. `prepare` and `pack` as on Linux |
 | `exam.sh` | Unpacks the package on a clean machine and starts `exam/run.sh` with the program in it |
 

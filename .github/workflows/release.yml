@@ -53,12 +53,13 @@ jobs:
 
   build:
     needs: source
+    if: ${{ inputs.system != 'macos-arm64' }}
     name: build ${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:
-        system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15-intel"}')[matrix.system] }}
+        system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64"]' || format('["{0}"]', inputs.system)) }}
+    runs-on: ${{ matrix.system == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 355
     concurrency:
       group: release-${{ matrix.system }}
@@ -103,10 +104,10 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: kept/profile
-          key: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-
+          key: profile-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: profile-1-${{ matrix.system }}-
       - name: Tools
-        run: bash "ci/release/${SYSTEM%%-*}.sh" prepare
+        run: bash ci/release/linux.sh prepare
       - name: Keep the tools
         if: ${{ steps.tools.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
@@ -117,7 +118,7 @@ jobs:
         id: build
         timeout-minutes: 310
         run: |
-          bash "ci/release/${SYSTEM%%-*}.sh" build 2>&1 | tee log.txt
+          bash ci/release/linux.sh build 2>&1 | tee log.txt
       - name: Keep the finished parts
         if: ${{ always() && steps.build.outcome != 'skipped' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
@@ -152,10 +153,9 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - name: Proof
-        if: ${{ startsWith(matrix.system, 'linux-') }}
         run: bash ci/release/linux.sh proof
       - name: Package
-        run: bash "ci/release/${SYSTEM%%-*}.sh" pack
+        run: bash ci/release/linux.sh pack
       - name: Keep the package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -165,9 +165,21 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+  macos:
+    name: macos
+    needs: source
+    if: ${{ inputs.system == 'macos-arm64' || inputs.system == 'all' }}
+    concurrency:
+      group: release-macos-arm64
+      cancel-in-progress: false
+    uses: ./.github/workflows/macos.yml
+    with:
+      commit: ${{ needs.source.outputs.commit }}
+      label: macos-latest
+
   exam:
     name: exam ${{ matrix.system }}
-    needs: [source, build]
+    needs: [source, build, macos]
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
@@ -197,7 +209,7 @@ jobs:
 
   npm:
     name: npm ${{ matrix.system }}
-    needs: build
+    needs: [build, macos]
     if: ${{ inputs.system == 'all' && !cancelled() }}
     strategy:
       fail-fast: false
@@ -243,7 +255,7 @@ jobs:
 
   packages:
     name: packages
-    needs: [source, build, exam, npm]
+    needs: [source, build, macos, exam, npm]
     if: ${{ inputs.system == 'all' && success() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
