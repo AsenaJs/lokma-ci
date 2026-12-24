@@ -14,9 +14,9 @@ on:
         type: string
         default: ''
       tier:
-        description: "short: every unit quickly, test262, random programs, headers, on four machines. long: every unit with the sanitizers and a collection at each birth, and the units with machine code and test262 on arm64, on seven. macos: the same on a Mac, the Macs are few. some: only the units named below, in all five ways, on one machine"
+        description: "short: every unit quickly, test262, random programs, headers, on four machines. long: every unit with the sanitizers and a collection at each birth, and the units with machine code and test262 on arm64, on seven. macos: the same on a Mac, the Macs are few. some: only the units named below, in all five ways, on one machine. depth: how deep a call through the host can go in the unit promise, on three systems"
         type: choice
-        options: [short, long, macos, some]
+        options: [short, long, macos, some, depth]
         default: short
         required: true
       names:
@@ -62,6 +62,7 @@ jobs:
             long) ways=full count=6 engine='[]' other='["ubuntu-24.04-arm"]' ;;
             macos) ways=full count=0 engine='[]' other='["macos-15"]' ;;
             some) ways=both count=0 engine='[]' other='["ubuntu-24.04"]' ;;
+            depth) ways=both count=0 engine='[]' other='["macos-15","ubuntu-24.04-arm","ubuntu-24.04"]' ;;
           esac
           {
             echo "commit=$commit"
@@ -147,12 +148,16 @@ jobs:
       - *this
       - *source
       - *compiler
+      - name: How deep a call through the host can go
+        if: inputs.tier == 'depth'
+        run: bash ci/patch/depth.sh lokma
       - name: Units that hold machine code, or those that were named
+        if: inputs.tier != 'depth'
         env:
           NAMES: ${{ inputs.tier == 'some' && inputs.names || 'jit engine core promise captured calls' }}
         run: bash ci/patch/units.sh lokma both 1 "$NAMES"
       - name: test262 as the engine is delivered
-        if: always() && inputs.tier != 'some'
+        if: always() && inputs.tier != 'some' && inputs.tier != 'depth'
         run: bash ci/patch/engine.sh lokma quickjs-ng 1
 
   verdict:
