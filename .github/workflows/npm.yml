@@ -64,6 +64,8 @@ jobs:
           if [ -n "$RUN" ]; then
             gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "package-$SYSTEM" --dir packed
             rm -f packed/lokma-[0-9]*.tgz
+            stem=$(tr -d '@' < ci/package-prefix | tr / -)
+            ls packed/"$stem$SYSTEM"-*.tgz || { echo "run $RUN has no package of $SYSTEM under today's name, the trial would test a stand-in" >&2; exit 1; }
           fi
           bash ci/exam/npm-stand-in.sh "$SYSTEM" "$PWD/packed" "$PWD/lokma"
           ls -l packed
