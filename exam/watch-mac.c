@@ -153,10 +153,38 @@ static DNSServiceErrorType our_get_addr_info(DNSServiceRef *service, DNSServiceF
 }
 INSTEAD(our_get_addr_info, DNSServiceGetAddrInfo);
 
+typedef struct Question {
+    DNSServiceQueryRecordReply callback;
+    void *context;
+} Question;
+
+/// Writes down which address belongs to a name, and hands the answer on. A question can be answered many times, so it is
+/// never freed.
+static void DNSSD_API our_reply(DNSServiceRef service, DNSServiceFlags flags, uint32_t interface, DNSServiceErrorType error, const char *name, uint16_t type, uint16_t class, uint16_t size, const void *data, uint32_t ttl, void *context)
+{
+    const Question *question = context;
+    char text[INET6_ADDRSTRLEN], line[1100];
+    int family = type == 1 && size == 4 ? AF_INET : type == 28 && size == 16 ? AF_INET6 : 0;
+    if (!error && family && inet_ntop(family, data, text, sizeof(text))) {
+        snprintf(line, sizeof(line), "%s %.1000s", text, name);
+        note("answer", line);
+    }
+    question->callback(service, flags, interface, error, name, type, class, size, data, ttl, question->context);
+}
+
+static Question *question_of(DNSServiceQueryRecordReply callback, void *context)
+{
+    Question *question = malloc(sizeof(*question));
+    if (!question)
+        abort();
+    *question = (Question) { callback, context };
+    return question;
+}
+
 static DNSServiceErrorType our_query_record(DNSServiceRef *service, DNSServiceFlags flags, uint32_t interface, const char *name, uint16_t type, uint16_t class, DNSServiceQueryRecordReply callback, void *context)
 {
     note("name", name);
-    return DNSServiceQueryRecord(service, flags, interface, name, type, class, callback, context);
+    return DNSServiceQueryRecord(service, flags, interface, name, type, class, our_reply, question_of(callback, context));
 }
 INSTEAD(our_query_record, DNSServiceQueryRecord);
 
@@ -167,7 +195,7 @@ static QueryWithAttribute *query_with_attribute;
 static DNSServiceErrorType our_query_with_attribute(DNSServiceRef *service, DNSServiceFlags flags, uint32_t interface, const char *name, uint16_t type, uint16_t class, const void *attribute, DNSServiceQueryRecordReply callback, void *context)
 {
     note("name", name);
-    return query_with_attribute(service, flags, interface, name, type, class, attribute, callback, context);
+    return query_with_attribute(service, flags, interface, name, type, class, attribute, our_reply, question_of(callback, context));
 }
 
 /// A function that a program looks up by its name goes past the table of dyld, so it gets ours here.

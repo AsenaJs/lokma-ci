@@ -101,13 +101,25 @@ def lines(process):
             seen.append(f"{address} port {port}")
 
 
+names = {}
+
+
+def named(asked):
+    """An address by the name that was answered with it, in this run or an earlier one."""
+    address, port, _ = asked.partition(" port ")
+    return names.get(address, asked) if port else asked
+
+
 def asked_on_mac(text):
     """What the library has written down, as names and addresses. What a program is started with counts as asked for when
     it names a host, and a program that is made for the network counts by itself."""
     found = []
     for line in text.splitlines():
         what, which, _ = (line.split("\t") + ["", ""])[:3]
-        if what == "name" and which not in ("", "localhost", "0.0.0.0", "::", "127.0.0.1", "::1"):
+        if what == "answer":
+            address, _, name = which.partition(" ")
+            names[address] = name.rstrip(".")
+        elif what == "name" and which not in ("", "localhost", "0.0.0.0", "::", "127.0.0.1", "::1"):
             found.append(which.rstrip("."))
         elif what == "address" and not re.match(r"127\.|::1 |::ffff:127\.|0\.0\.0\.0 |:: ", which):
             found.append(which)
@@ -170,7 +182,7 @@ def run(command, seconds=20, stop=None, where=None, **more):
     time.sleep(2 if mac else 0.7)
     if mac and (folder / "log").exists():
         seen.extend(asked_on_mac((folder / "log").read_text("utf-8", "replace")))
-    return list(dict.fromkeys(seen)), code, out.decode("utf-8", "replace")
+    return list(dict.fromkeys(named(one) for one in seen)), code, out.decode("utf-8", "replace")
 
 
 helper = None
@@ -239,7 +251,7 @@ try:
         (place / "near").mkdir()
         (place / "near" / "package.json").write_text('{ "name": "near", "version": "1.0.0" }\n')
         watched = [("init --yes", [lokma, "init", "--yes"], npm, {"where": place / "i"}) if one[0] == "init --yes" else one for one in watched]
-        watched.append(("install of a package beside it", [lokma, "install", "./near"], (), {}))
+        watched.append(("install of a package beside it", [lokma, "install", "./near"], npm, {}))
     for what, command, allowed, more in watched:
         found, code, out = run(command, **more)
         bad = [one for one in found if one not in allowed]
