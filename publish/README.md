@@ -10,7 +10,7 @@ Only what was built from a commit of the branch `lokma` is published: the job `p
 
 Every package must link Lokma's source at that commit in its `LICENSES.md`, the page must open, and no file of a package may hold a home folder of a computer that is not the runner, or a personal mail address.
 
-`check` refuses to publish while the README of `lokma` says that Lokma is not published: write the install command into it first. A rehearsal goes on and says so.
+`check` refuses to publish unless the README of `lokma` and the program in each package of a system hold `npm install -g lokma`, and while the README says that Lokma is not published. The program gives the command in the message of `lokma upgrade`, so the command goes back into the source before the release is built. A rehearsal goes on and says what is missing.
 
 The empty package `lokma` that holds the name must have a lower version than the first release, such as `0.0.1`. A version can be used only once: with `0.1.0` taken, the run would put out the three system packages and stop at `lokma`. The tag `latest` moves by itself when the first real version is published.
 
