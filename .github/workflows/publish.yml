@@ -1,0 +1,89 @@
+name: Publish to npm
+
+run-name: ${{ inputs.dry_run && 'Rehearsal' || 'Publish' }} of the packages of run ${{ inputs.run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of one finished run of release.yml (the number in its address)
+        type: string
+        required: true
+      dry_run:
+        description: Rehearsal, nothing is published
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.packages.outputs.version }}
+      sums: ${{ steps.packages.outputs.sums }}
+    env:
+      RUN: ${{ inputs.run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: The run that made the packages
+        run: bash ci/publish/run.sh
+      - name: The four packages
+        id: packages
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name packages --dir packages
+          python3 -I ci/publish/check.py packages log.txt
+      - name: Rehearsal of the publication
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.packages.outputs.version }}
+        run: bash ci/publish/publish.sh "$PWD/packages" "$VERSION" rehearsal
+
+  publish:
+    needs: check
+    if: ${{ inputs.dry_run == false && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: npm
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RUN: ${{ inputs.run }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: The same four packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMS: ${{ needs.check.outputs.sums }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name packages --dir packages
+          cd packages
+          printf '%s\n' "$SUMS" | sha256sum --check --strict -
+          test "$(ls -A | wc -l)" = 4
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$RUNNER_TEMP/npmrc"
+          NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc" bash ci/publish/publish.sh "$PWD/packages" "$VERSION" publish
+      - name: Install from the registry
+        run: bash ci/publish/install.sh "$VERSION"
