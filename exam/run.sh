@@ -79,6 +79,7 @@ missing() {
       network) [ "$EXAM_NETWORK" = 1 ] || { echo 'no network (EXAM_NETWORK=1)'; return; } ;;
       modules) [ "$EXAM_NETWORK" = 1 ] || [ -n "$EXAM_MODULES" ] || { echo 'no network (EXAM_NETWORK=1)'; return; } ;;
       compiler) command -v cc > /dev/null 2>&1 || { echo 'no C compiler'; return; } ;;
+      no-localtime) [ ! -e /etc/localtime ] && [ ! -L /etc/localtime ] || { echo 'only for a system without /etc/localtime'; return; } ;;
       linux | darwin) [ "${SYSTEM%%-*}" = "$need" ] || { echo "only for $need"; return; } ;;
     esac
   done

@@ -1,0 +1,5 @@
+unset TZ
+"$LOKMA" zone.ts 2> said
+echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
+TZ=UTC "$LOKMA" zone.ts 2> said
+echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"

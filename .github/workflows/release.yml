@@ -167,7 +167,7 @@ jobs:
 
   exam:
     name: exam ${{ matrix.system }}
-    needs: build
+    needs: [source, build]
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
@@ -180,6 +180,7 @@ jobs:
         shell: bash
     env:
       SYSTEM: ${{ matrix.system }}
+      COMMIT: ${{ needs.source.outputs.commit }}
     steps:
       - name: Scripts of this workflow
         run: |

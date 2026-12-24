@@ -36,4 +36,62 @@ TZ=America/New_York
     Intl, Asia/Tokyo: 7/15/2025, 9:00:00 PM
     Temporal, Europe/Istanbul: 2025-07-15T15:00:00+03:00[Europe/Istanbul]
 code 0, said on stderr: nothing
+TZ=Europe/Berlin
+  own zone: Europe/Berlin
+  2010-01-15, 12:00 UTC, Date: Fri Jan 15 2010 13:00:00 GMT+0100 (Central European Standard Time)
+    from local time: 2010-01-15T11:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-01-15T14:00:00+02:00[Europe/Istanbul]
+  2010-07-15, 12:00 UTC, Date: Thu Jul 15 2010 14:00:00 GMT+0200 (Central European Summer Time)
+    from local time: 2010-07-15T10:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-07-15T15:00:00+03:00[Europe/Istanbul]
+  2025-01-15, 12:00 UTC, Date: Wed Jan 15 2025 13:00:00 GMT+0100 (Central European Standard Time)
+    from local time: 2025-01-15T11:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-01-15T15:00:00+03:00[Europe/Istanbul]
+  2025-07-15, 12:00 UTC, Date: Tue Jul 15 2025 14:00:00 GMT+0200 (Central European Summer Time)
+    from local time: 2025-07-15T10:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-07-15T15:00:00+03:00[Europe/Istanbul]
+code 0, said on stderr: nothing
+TZ=UTC
+  own zone: UTC
+  2010-01-15, 12:00 UTC, Date: Fri Jan 15 2010 12:00:00 GMT+0000 (Coordinated Universal Time)
+    from local time: 2010-01-15T12:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-01-15T14:00:00+02:00[Europe/Istanbul]
+  2010-07-15, 12:00 UTC, Date: Thu Jul 15 2010 12:00:00 GMT+0000 (Coordinated Universal Time)
+    from local time: 2010-07-15T12:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-07-15T15:00:00+03:00[Europe/Istanbul]
+  2025-01-15, 12:00 UTC, Date: Wed Jan 15 2025 12:00:00 GMT+0000 (Coordinated Universal Time)
+    from local time: 2025-01-15T12:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-01-15T15:00:00+03:00[Europe/Istanbul]
+  2025-07-15, 12:00 UTC, Date: Tue Jul 15 2025 12:00:00 GMT+0000 (Coordinated Universal Time)
+    from local time: 2025-07-15T12:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-07-15T15:00:00+03:00[Europe/Istanbul]
+code 0, said on stderr: nothing
+compiled, code 0
+TZ=Europe/Berlin
+  own zone: Europe/Berlin
+  2010-01-15, 12:00 UTC, Date: Fri Jan 15 2010 13:00:00 GMT+0100 (Central European Standard Time)
+    from local time: 2010-01-15T11:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-01-15T14:00:00+02:00[Europe/Istanbul]
+  2010-07-15, 12:00 UTC, Date: Thu Jul 15 2010 14:00:00 GMT+0200 (Central European Summer Time)
+    from local time: 2010-07-15T10:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2010, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2010-07-15T15:00:00+03:00[Europe/Istanbul]
+  2025-01-15, 12:00 UTC, Date: Wed Jan 15 2025 13:00:00 GMT+0100 (Central European Standard Time)
+    from local time: 2025-01-15T11:00:00.000Z
+    Intl, Asia/Tokyo: 1/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-01-15T15:00:00+03:00[Europe/Istanbul]
+  2025-07-15, 12:00 UTC, Date: Tue Jul 15 2025 14:00:00 GMT+0200 (Central European Summer Time)
+    from local time: 2025-07-15T10:00:00.000Z
+    Intl, Asia/Tokyo: 7/15/2025, 9:00:00 PM
+    Temporal, Europe/Istanbul: 2025-07-15T15:00:00+03:00[Europe/Istanbul]
+code 0, said on stderr: nothing
 exit 0

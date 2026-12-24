@@ -26,7 +26,7 @@ Every folder in `points/` is one point. It is copied to a new folder, and there 
 | `expected.txt` | The right answer. It comes from the stock Bun 1.5.0, never from Lokma |
 | `by-hand` | The right answer cannot come from Bun, and why |
 | `known.txt`, `known-<system>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known". When the program gives the right answer again, the row is "right" by itself |
-| `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run" |
+| `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run". With `no-localtime` it is asked only on a system without `/etc/localtime`, elsewhere it "does not apply" |
 | `seconds` | The time limit, 60 when there is none |
 | `once` | Only as delivered, not with the other settings of the JIT |
 
@@ -54,7 +54,7 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 ## Containers
 
-`images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` first: every time zone has to be right there too, and `points/29-zones` shows what a program does when it is not. The containers have no network, so the points that need one, or a compiler, are asked outside of them.
+`images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` and `/etc/localtime` first: every time zone has to be right there too, and `points/29-zones` shows what a program does when it is not. The containers have no network, so the points that need one, or a compiler, are asked outside of them.
 
 ## Engine
 

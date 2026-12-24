@@ -13,7 +13,9 @@ case $program in *.tgz) inside=/given/lokma.tgz ;; esac
 shift 2
 if [ $# = 0 ]; then
   for point in $(cd "$here/points" && ls); do
-    [ -f "$here/points/$point/needs" ] || set -- "$@" "$point"
+    case $(cat "$here/points/$point/needs" 2> /dev/null) in
+      '' | no-localtime) set -- "$@" "$point" ;;
+    esac
   done
 fi
 table=$(mktemp)
@@ -40,7 +42,7 @@ while read -r image digest how <&3; do
   pinned=$digest
   [ "$digest" != - ] || pinned="$(docker image inspect --format '{{index .RepoDigests 0}}' "$name" | sed 's/.*@//'), not pinned"
   before='true'
-  [ "$how" != without-tzdata ] || before='rm -rf /usr/share/zoneinfo && [ ! -e /usr/share/zoneinfo ]'
+  [ "$how" != without-tzdata ] || before='rm -rf /usr/share/zoneinfo /etc/localtime && [ ! -e /usr/share/zoneinfo ] && [ ! -L /etc/localtime ]'
   docker run --rm --init --network none -v "$here:/exam:ro" -v "$program:$inside:ro" -e EXAM_SHA256 -e EXAM_MODES "$name" \
     bash -c "$before && exec bash /exam/run.sh \"\$@\"" exam "$inside" "$system" "$@" < /dev/null 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}

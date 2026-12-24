@@ -1,4 +1,8 @@
-for zone in Europe/Istanbul America/New_York; do
+for zone in Europe/Istanbul America/New_York Europe/Berlin UTC; do
   TZ=$zone "$LOKMA" zone.ts 2> said
   echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
 done
+"$LOKMA" build --compile zone.ts --outfile made > log 2>&1
+echo "compiled, code $?"
+TZ=Europe/Berlin ./made 2> said
+echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
