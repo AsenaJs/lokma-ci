@@ -195,9 +195,39 @@ jobs:
       - name: Exam
         run: bash ci/release/exam.sh "$SYSTEM" "${{ inputs.system == 'all' && 'must' || 'may' }}"
 
+  npm:
+    name: npm ${{ matrix.system }}
+    needs: build
+    if: ${{ inputs.system == 'all' && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: The packages of the systems
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          pattern: package-*
+          path: packed
+          merge-multiple: true
+      - name: Install and start as a user does
+        run: bash ci/exam/npm.sh "$PWD/packed" "$SYSTEM"
+
   packages:
     name: packages
-    needs: [source, build, exam]
+    needs: [source, build, exam, npm]
     if: ${{ inputs.system == 'all' && success() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
