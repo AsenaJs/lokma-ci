@@ -1,6 +1,6 @@
 name: What the cut loses
 
-run-name: cut, ${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, ${{ inputs.files }}${{ inputs.limit && format(', the first {0}', inputs.limit) || '' }}
+run-name: cut, ${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, ${{ inputs.files }}${{ inputs.limit && format(', the first {0}', inputs.limit) || '' }}
 
 on:
   workflow_dispatch:
@@ -35,13 +35,17 @@ on:
         description: Run the cut and the whole program of every named script this many times and keep each run
         type: string
         default: ''
+      asked_by:
+        description: Who asked for the run, a role or a task, never the name of a person
+        type: string
+        default: ''
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: cut
+  group: ${{ fromJSON(inputs.parts) > 4 && 'large' || format('small-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -64,6 +68,7 @@ jobs:
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
       count: ${{ steps.plan.outputs.count }}
+      parallel: ${{ steps.plan.outputs.parallel }}
     steps:
       - name: This repository
         run: |
@@ -72,7 +77,14 @@ jobs:
           git -C ci checkout -q FETCH_HEAD
       - name: Parts
         id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow patch.yml --limit 50 --json status --jq '[.[] | select(.status != "completed")] | length')
+          parallel=16
+          [ "$busy" = 0 ] || parallel=6
+          echo "parallel=$parallel" >> "$GITHUB_OUTPUT"
+          echo "$busy runs of the patches wait or run, so $parallel parts at a time"
           all=$(python3 ci/suite/split.py plan "$PARTS" "$FILES")
           echo "parts=$all" >> "$GITHUB_OUTPUT"
           echo "count=$(jq length <<< "$all")" >> "$GITHUB_OUTPUT"
@@ -83,7 +95,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:

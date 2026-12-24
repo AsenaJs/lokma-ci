@@ -19,5 +19,8 @@ The engine and its glue are in `src/quickjs` of the main repository, the tests i
 - **jit**: the JIT of the program, on or off.
 - **parts** and **part**: how many machines, and one of them alone for a trial.
 - **files**: test files or beginnings of their paths, for a small run.
+- **asked_by**: who asked for the run, a role or a task.
+
+GitHub gives the account 20 machines at a time, and the runs of `patch.yml` go first: this workflow and *What the cut loses* take 6 at a time when one of those waits or runs, and 16 otherwise. Large runs of both share one queue, so they never run side by side; GitHub keeps only one run waiting in such a queue, a third start cancels the one that waits.
 
 The job summary names how many cases pass. The artifact `result` holds them file by file (`result.tsv`), what did not pass (`failures.tsv`), the seconds of each file (`times.tsv`) and the files without a result (`missing.list`). `suite/inventory/test-cases.tsv` is the list of files and their cases; `suite/inventory/times.tsv`, when it is there, makes the parts equal in time.

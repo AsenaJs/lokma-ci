@@ -1,6 +1,6 @@
 name: Bun's test suite
 
-run-name: suite, ${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
+run-name: suite, ${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
 
 on:
   workflow_dispatch:
@@ -40,13 +40,17 @@ on:
         description: Print what each file with a failing case printed, for a small run
         type: boolean
         default: false
+      asked_by:
+        description: Who asked for the run, a role or a task, never the name of a person
+        type: string
+        default: ''
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: suite
+  group: ${{ inputs.part == '' && fromJSON(inputs.parts) > 4 && 'large' || format('small-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -70,6 +74,7 @@ jobs:
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
       count: ${{ steps.plan.outputs.count }}
+      parallel: ${{ steps.plan.outputs.parallel }}
     steps:
       - name: This repository
         run: |
@@ -78,7 +83,14 @@ jobs:
           git -C ci checkout -q FETCH_HEAD
       - name: Parts
         id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow patch.yml --limit 50 --json status --jq '[.[] | select(.status != "completed")] | length')
+          parallel=16
+          [ "$busy" = 0 ] || parallel=6
+          echo "parallel=$parallel" >> "$GITHUB_OUTPUT"
+          echo "$busy runs of the patches wait or run, so $parallel parts at a time"
           all=$(python3 ci/suite/split.py plan "$PARTS" "$FILES")
           count=$(jq length <<< "$all")
           [ -z "$PART" ] || all=$(jq -c --argjson part "$PART" '[.[] | select(. == $part)]' <<< "$all")
@@ -92,7 +104,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
