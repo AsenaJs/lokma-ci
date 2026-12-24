@@ -155,6 +155,11 @@ try:
     jit = out.strip().split("\n")[-1]
     without = r"On macOS(?: 0\.1)?[^.]*(?:without the JIT|JIT[^.]* off\b)"
     row("the JIT", "right", f"{jit}, the README {'says' if says(without) else 'does not say'} that macOS runs without it", (jit == "on") != (system.startswith("darwin") and says(without)))
+    switch = re.search(r"`LOKMA_JIT=(\w+)` turns it on", flat)
+    if switch and jit != "none":
+        environment["LOKMA_JIT"] = switch[1]
+        turned = run([str(lokma), "-p", "process.versions.jit"])[1].strip().split("\n")[-1]
+        row(f"`{switch[0][1:-13]}` turns the JIT on", "right", turned, turned == "on")
 finally:
     shutil.rmtree(folder, ignore_errors=True)
 
