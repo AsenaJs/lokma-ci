@@ -5,6 +5,8 @@ version=$2
 mode=$3
 registry=https://registry.npmjs.org/
 systems=(linux-x64 linux-arm64 darwin-arm64)
+prefix=$(cat "$(dirname "$0")/../package-prefix")
+stem=$(tr / - <<< "${prefix#@}")
 flags=()
 case $mode in
   publish) ;;
@@ -39,17 +41,17 @@ put() {
 }
 
 for system in "${systems[@]}"; do
-  put "@lokma/$system" "$folder/lokma-$system-$version.tgz"
+  put "$prefix$system" "$folder/$stem$system-$version.tgz"
 done
 
 if [ "$mode" = publish ]; then
   for system in "${systems[@]}"; do
     for try in $(seq 60); do
-      [ -z "$(published "@lokma/$system")" ] || break
-      [ "$try" != 60 ] || { echo "@lokma/$system@$version cannot be seen at the registry, lokma is not published. Run this again later."; exit 1; }
+      [ -z "$(published "$prefix$system")" ] || break
+      [ "$try" != 60 ] || { echo "$prefix$system@$version cannot be seen at the registry, lokma is not published. Run this again later."; exit 1; }
       sleep 10
     done
-    echo "@lokma/$system@$version is at the registry"
+    echo "$prefix$system@$version is at the registry"
   done
 fi
 

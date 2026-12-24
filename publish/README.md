@@ -4,7 +4,7 @@ The workflow *Publish to npm* (`.github/workflows/publish.yml`) takes the four p
 
 1. Run *Release* for all systems. Note the number of the run.
 2. Run *Publish to npm* with that number and *dry_run* on (the default). The summary of the job `check` lists name, version, size, sum and files of every package, and the job ends with `npm publish --dry-run`.
-3. Run it again with *dry_run* off. The job `publish` waits for the approval of the environment `npm`, then publishes `@lokma/linux-x64`, `@lokma/linux-arm64`, `@lokma/darwin-arm64` and, when the three can be seen at the registry, `lokma`.
+3. Run it again with *dry_run* off. The job `publish` waits for the approval of the environment `npm`, then publishes the three packages of the systems (their names begin with what `package-prefix` at the top of this repository says) and, when the three can be seen at the registry, `lokma`.
 
 Only what was built from a commit of the branch `lokma` is published: the job `packages` of the release prints `SOURCE <commit>`, and `check` compares it with that branch. A rehearsal goes on with another commit and says that it could not be published.
 

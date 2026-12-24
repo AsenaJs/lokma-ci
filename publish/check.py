@@ -7,10 +7,11 @@ import sys
 import tarfile
 
 MAIN = "lokma"
+PREFIX = (pathlib.Path(__file__).resolve().parent.parent / "package-prefix").read_text().strip()
 SYSTEMS = {
-    "@lokma/linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
-    "@lokma/linux-arm64": {"os": ["linux"], "cpu": ["arm64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\xb7\x00")},
-    "@lokma/darwin-arm64": {"os": ["darwin"], "cpu": ["arm64"], "libc": None, "magic": b"\xcf\xfa\xed\xfe", "machine": (4, b"\x0c\x00\x00\x01")},
+    PREFIX + "linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
+    PREFIX + "linux-arm64": {"os": ["linux"], "cpu": ["arm64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\xb7\x00")},
+    PREFIX + "darwin-arm64": {"os": ["darwin"], "cpu": ["arm64"], "libc": None, "magic": b"\xcf\xfa\xed\xfe", "machine": (4, b"\x0c\x00\x00\x01")},
 }
 MAIN_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma", "lib/find.js", "install.js"}
 SYSTEM_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma"}
