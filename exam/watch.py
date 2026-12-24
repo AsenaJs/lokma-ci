@@ -184,7 +184,7 @@ try:
         ("run, a script", [lokma, "run", "say"], (), {}),
         ("run, a script that calls bun", [lokma, "run", "again"], (), {}),
         ("repl", [lokma, "repl"], (), {}),
-        ("install without packages", [lokma, "install"], (), {}),
+        ("install without packages", [lokma, "install"], npm, {}),
         ("build", [lokma, "build", "hello.ts", "--outdir", "out"], (), {}),
         ("build --compile", [lokma, "build", "--compile", "hello.ts", "--outfile", "made"], (), {}),
         ("the compiled program", ["./made"], (), {}),

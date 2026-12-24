@@ -52,4 +52,4 @@ jobs:
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
       - name: Exam
-        run: bash ci/release/exam.sh "$SYSTEM" may
+        run: bash ci/release/exam.sh "$SYSTEM"

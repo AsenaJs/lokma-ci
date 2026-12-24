@@ -193,7 +193,7 @@ jobs:
           name: package-${{ matrix.system }}
           path: packed
       - name: Exam
-        run: bash ci/release/exam.sh "$SYSTEM" "${{ inputs.system == 'all' && 'must' || 'may' }}"
+        run: bash ci/release/exam.sh "$SYSTEM"
 
   npm:
     name: npm ${{ matrix.system }}

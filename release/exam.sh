@@ -2,7 +2,6 @@
 set -euo pipefail
 
 system=$1
-need=$2
 unpack() {
   mkdir -p "$2"
   tar -xzf "$1" -C "$2"
@@ -59,7 +58,7 @@ elif [ -n "${COMMIT:-}" ]; then
 fi
 if [ -s main/package/README.md ]; then
   part bash ci/exam/claims.sh "$program" "$system" main/package/README.md
-elif [ "$need" = must ]; then
+else
   echo "the README of the package is not there, its claims were not measured"
   [ "$worst" != 0 ] || worst=3
 fi
