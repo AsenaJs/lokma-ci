@@ -165,6 +165,13 @@ jobs:
         run: |
           docker network disconnect bridge tests
           docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
+          sudo nsenter -t "$(docker inspect -f '{{.State.Pid}}' tests)" -n sh -ec '
+            ip link add dummy0 type dummy
+            ip link set dummy0 multicast on up
+            ip addr add 10.255.0.1/24 dev dummy0
+            ip -6 addr add fd00::1/64 dev dummy0 nodad
+            ip route add default via 10.255.0.2 dev dummy0
+            ip -6 route add default via fd00::2 dev dummy0'
           if docker exec tests curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null; then
             echo "the machine of the tests still reaches the network"
             exit 1
