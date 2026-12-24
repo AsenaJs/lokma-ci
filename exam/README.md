@@ -30,7 +30,7 @@ Every folder in `points/` is one point. It is copied to a new folder, and there 
 | `seconds` | The time limit, 60 when there is none |
 | `once` | Only as delivered, not with the other settings of the JIT |
 
-A program with the JIT takes the exam three times: as delivered, with the JIT off (`LOKMA_JIT=0`), and with every function translated at its first call (`LOKMA_JIT=1`).
+A program with the JIT takes the exam three times: as delivered, with the other setting, and with every function translated at its first call (`LOKMA_JIT=1`). The other setting is off (`LOKMA_JIT=0`) where the JIT is on by default, and on (`LOKMA_JIT=40`, the usual number of calls) where it is off by default. The program itself says which of the two it is (`process.versions.jit`), nothing here has to change when the default does. A setting that does not take effect is "not run".
 
 The program in `points/90-numbers` measures start, memory and speed. These numbers have no limit. The sizes come from the points that build something.
 
@@ -43,7 +43,7 @@ To add a point, write its folder and record the answer with the stock Bun: `EXAM
 | `EXAM_NETWORK` | 1: packages may be fetched from npm. That is the default at GitHub, elsewhere it is 0 |
 | `EXAM_MODULES` | A `node_modules` with the packages of `points/24-asena`, instead of the network |
 | `EXAM_SHA256` | The sum that the build printed. Another program is refused |
-| `EXAM_MODES` | Some of `delivered`, `off`, `all` |
+| `EXAM_MODES` | Some of `delivered`, `off`, `usual`, `all` |
 | `EXAM_SECONDS` | No time limit of a point is longer than this |
 | `EXAM_FOLDER` | Where the working folder is made |
 | `EXAM_JIT` | For `engine.sh`, 0: the engine is delivered without the JIT |

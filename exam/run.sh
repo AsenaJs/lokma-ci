@@ -159,11 +159,29 @@ ask() {
   rm -rf "$place"
 }
 
-within 20 "$work/out" "$work/err" "$LOKMA" -p 'process.versions.jit ?? "none"'
-jit=$(tail -1 "$work/out")
-[ "$code" = 0 ] || jit="unknown, exit $code"
+setting() {
+  case $1 in
+    delivered) unset LOKMA_JIT ;;
+    off) export LOKMA_JIT=0 ;;
+    usual) export LOKMA_JIT=40 ;;
+    all) export LOKMA_JIT=1 ;;
+  esac
+}
+
+jit_there() {
+  within 20 "$work/out" "$work/err" "$LOKMA" -p 'process.versions.jit ?? "none"'
+  if [ "$code" = 0 ]; then tail -1 "$work/out"; else echo "unknown, exit $code"; fi
+}
+
+setting delivered
+jit=$(jit_there)
+says=$jit
 case $jit in
   on) modes='delivered off all' ;;
+  off)
+    modes='delivered usual all'
+    says='off by default, LOKMA_JIT turns it on'
+    ;;
   *) modes=delivered ;;
 esac
 modes=${EXAM_MODES:-$modes}
@@ -172,20 +190,32 @@ if [ -n "${EXAM_SHA256:-}" ] && [ "$sum" != "$EXAM_SHA256" ]; then
   echo "exam: this is not the program that was built, its sha256 is $sum and not $EXAM_SHA256" >&2
   exit 1
 fi
-echo "exam of $SYSTEM on $(uname -sm), JIT: $jit"
+dead=
+for mode in $modes; do
+  setting "$mode"
+  there=$(jit_there)
+  case $mode:$there in
+    delivered:* | off:off | off:none | usual:on | all:on) ;;
+    *)
+      dead="$dead $mode "
+      echo "the setting of the JIT '$mode' does not work: $there" | tee -a "$notes"
+      ;;
+  esac
+done
+[ "$jit" != off ] || [ -z "$dead" ] || says='off, and LOKMA_JIT does not turn it on'
+echo "exam of $SYSTEM on $(uname -sm), JIT: $says"
 
 [ $# -gt 0 ] || set -- $(cd "$here/points" && ls)
 for point in "$@"; do
   [ -d "$here/points/$point" ] || { echo "exam: no point $point" >&2; exit 2; }
   row="| $point"
   for mode in $modes; do
-    case $mode in
-      delivered) unset LOKMA_JIT ;;
-      off) export LOKMA_JIT=0 ;;
-      all) export LOKMA_JIT=1 ;;
-    esac
+    setting "$mode"
     if [ "$mode" != delivered ] && [ -f "$here/points/$point/once" ]; then
       answer='not asked again'
+    elif [ "$dead" != "${dead#* $mode }" ]; then
+      answer='**not run**'
+      absent=$((absent + 1))
     else
       ask "$point" "$mode"
     fi
@@ -198,7 +228,7 @@ done
   echo
   echo "## Exam of $SYSTEM"
   echo
-  echo "JIT: $jit. $(wc -c < "$LOKMA" | tr -d ' ') bytes, sha256 \`$sum\`, $(uname -srm)."
+  echo "JIT: $says. $(wc -c < "$LOKMA" | tr -d ' ') bytes, sha256 \`$sum\`, $(uname -srm)."
   echo
   header='| point'
   line='|---'
@@ -206,6 +236,7 @@ done
     case $mode in
       delivered) header="$header | as delivered" ;;
       off) header="$header | JIT off" ;;
+      usual) header="$header | JIT turned on" ;;
       all) header="$header | JIT, every function translated" ;;
     esac
     line="$line|---"

@@ -11,11 +11,22 @@ unpack "$(ls packed/*"${system/macos/darwin}"*.tgz)" unpacked
 program=$PWD/unpacked/package/bin/lokma
 ls -l "$program"
 "$program" --revision
+sum_of() {
+  { sha256sum "$1" 2> /dev/null || shasum -a 256 "$1"; } | cut -d ' ' -f 1
+}
+before=$(sum_of "$program")
 worst=0
+kept=$PWD/kept-lokma
+cp "$program" "$kept"
 part() {
   local code=0
   echo "::group::$*"
   "$@" || code=$?
+  if [ "$(sum_of "$program")" != "$before" ]; then
+    echo "$2 has left another program in the place of lokma"
+    cp "$kept" "$program"
+    code=1
+  fi
   echo "::endgroup::"
   echo "exit $code: $2"
   case $code in
@@ -32,7 +43,9 @@ source=source/src/lokma
 mkdir -p "$source/tests"
 from=https://raw.githubusercontent.com/AsenaJs/lokma/${COMMIT:-lokma}/src/lokma
 if curl -sSfL -o "$source/tests/stranger.sh" "$from/tests/stranger.sh" && curl -sSfL -o "$source/version.json" "$from/version.json"; then
-  part bash "$source/tests/stranger.sh" "$program"
+  mkdir -p stranger
+  cp "$program" stranger/lokma
+  part bash "$source/tests/stranger.sh" "$PWD/stranger/lokma"
 else
   echo "stranger.sh is not in this source"
   [ "$worst" != 0 ] || worst=3

@@ -153,8 +153,8 @@ try:
         row("the oldest glibc", "right", f"needs {newest[0]}.{newest[1]}, the README says {stated and '.'.join(stated.groups())}", bool(stated) and newest <= tuple(map(int, stated.groups())))
     code, out = run([str(lokma), "-p", "process.versions.jit ?? 'none'"])
     jit = out.strip().split("\n")[-1]
-    without = "On macOS 0.1 runs without the JIT"
-    row("the JIT", "right", f"{jit}, the README {'says' if says(without) else 'does not say'} \"{without}\"", (jit == "on") != (system.startswith("darwin") and says(without)))
+    without = r"On macOS(?: 0\.1)?[^.]*(?:without the JIT|JIT[^.]* off\b)"
+    row("the JIT", "right", f"{jit}, the README {'says' if says(without) else 'does not say'} that macOS runs without it", (jit == "on") != (system.startswith("darwin") and says(without)))
 finally:
     shutil.rmtree(folder, ignore_errors=True)
 
