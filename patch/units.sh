@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-[ $# = 3 ] || { echo 'usage: patch/units.sh <source of lokma> <parts> <part, from 0, or names of units>   each unit with the address and undefined behaviour sanitizers, with a collection at each birth and quickly, without and with the JIT' >&2; exit 2; }
+[ $# = 3 ] || { echo 'usage: patch/units.sh <source of lokma> <parts> <part, from 0, or names of units, those that this commit has>   each unit with the address and undefined behaviour sanitizers, with a collection at each birth and quickly, without and with the JIT' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$1" && pwd)
 commit=$(git -C "$source" rev-parse HEAD)
@@ -12,7 +12,8 @@ if [[ $3 =~ ^[0-9]+$ ]]; then
   mapfile -t mine < <(python3 "$here/split.py" "$tests" "$here/took.tsv" "$2" "$3")
   part="units $(($3 + 1))/$2"
 else
-  read -r -a mine <<< "$3"
+  mine=()
+  for unit in $3; do [ ! -f "$tests/$unit.c" ] || mine+=("$unit"); done
   part="some units"
 fi
 [ ${#mine[@]} -gt 0 ] || { say "$part none"; exit 1; }
