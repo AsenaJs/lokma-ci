@@ -32,7 +32,7 @@ else
   LC_ALL=C sort -u "$here/../exam/engine-known.txt" > "$work/known"
   for part in own test262; do
     options=(-c tests.conf)
-    [ $part = own ] || options=(-m -c test262.conf -t "$(nproc)" -a)
+    [ $part = own ] || options=(-m -c test262.conf -t "$(getconf _NPROCESSORS_ONLN)" -a)
     (cd "$upstream" && "$work/run-test262" "${options[@]}") > "$work/$part.log" 2>&1
     case $part in
       own) grep -a -E '^tests/[^ ]*\.js:[0-9]+: ' "$work/own.log" ;;

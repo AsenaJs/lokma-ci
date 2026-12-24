@@ -14,7 +14,7 @@ on:
         type: string
         default: ''
       tier:
-        description: "short: every unit quickly, test262, random programs, headers, on four machines. long: every unit with the sanitizers and a collection at each birth, and arm64, on seven. macos: the units with machine code on a Mac, the Macs are few"
+        description: "short: every unit quickly, test262, random programs, headers, on four machines. long: every unit with the sanitizers and a collection at each birth, and the units with machine code and test262 on arm64, on seven. macos: the same on a Mac, the Macs are few"
         type: choice
         options: [short, long, macos]
         default: short
@@ -144,6 +144,9 @@ jobs:
       - *compiler
       - name: Units that hold machine code
         run: bash ci/patch/units.sh lokma both 1 "jit engine core promise captured calls"
+      - name: test262 as the engine is delivered
+        if: always()
+        run: bash ci/patch/engine.sh lokma quickjs-ng 1
 
   verdict:
     needs: [plan, units, engine, other]
