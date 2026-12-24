@@ -27,6 +27,16 @@ exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all env -i $(e
 START
 chmod 755 /start.sh
 
+headers=$(grep -m1 'NODE_HEADERS_VERSION = ' /work/bun/test/napi/node-napi-tests/harness.ts | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+curl -sSfL --retry 3 -o /var/tmp/SHASUMS256.txt "https://nodejs.org/dist/v$headers/SHASUMS256.txt"
+curl -sSfL --retry 3 -o "/var/tmp/node-v$headers-headers.tar.gz" "https://nodejs.org/dist/v$headers/node-v$headers-headers.tar.gz"
+(cd /var/tmp && grep " node-v$headers-headers.tar.gz\$" SHASUMS256.txt | sha256sum -c)
+mkdir -p "/home/tester/.cache/node-gyp/$headers"
+tar -xzf "/var/tmp/node-v$headers-headers.tar.gz" -C "/home/tester/.cache/node-gyp/$headers" --strip-components=1
+echo 11 > "/home/tester/.cache/node-gyp/$headers/installVersion"
+chown -R 1000:1000 /home/tester/.cache
+rm "/var/tmp/node-v$headers-headers.tar.gz" /var/tmp/SHASUMS256.txt
+
 mkdir -p /var/tmp/install
 chown -R 1000:1000 /var/tmp/install /work/bun /work/out
 

@@ -32,6 +32,10 @@ on:
         description: Test files or beginnings of their paths, separated by spaces, for a small run
         type: string
         default: ''
+      show:
+        description: Print what each file with a failing case printed, for a small run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -152,6 +156,7 @@ jobs:
       - name: Tests
         env:
           JIT: ${{ inputs.jit }}
+          SHOW: ${{ inputs.show }}
         run: |
           docker network disconnect bridge tests
           docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
@@ -161,7 +166,9 @@ jobs:
           fi
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
-          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release
+          more=()
+          [ "$SHOW" != true ] || more=(--show)
+          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release "${more[@]}"
       - name: What did not pass
         if: always()
         run: |

@@ -1,8 +1,9 @@
 #!/bin/bash
 set -u
 binary=$1
+shift
 for attempt in 1 2 3; do
-  bun /work/tools/run-tests.ts "$binary" --resume --width "$WIDTH" --only /work/out/part.list --out /work/out/part.tsv --failures /work/out/failures.tsv
+  bun /work/tools/run-tests.ts "$binary" --resume --width "$WIDTH" --only /work/out/part.list --out /work/out/part.tsv --failures /work/out/failures.tsv "$@"
   if [ -s /work/out/part.tsv.done ]; then
     missing=$(grep -vxFf /work/out/part.tsv.done /work/out/part.list | grep -c .)
   else
