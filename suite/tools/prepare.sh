@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "Server = https://archive.archlinux.org/repos/$SNAPSHOT/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
+pacman --disable-sandbox --noconfirm --noprogressbar -Syyuu --needed \
+  clang llvm lld cmake ninja meson nodejs npm node-gyp python python-setuptools git openssh openssl sqlite curl wget jq \
+  ripgrep fd unzip zip zstd brotli lsof gdb rust zig perl procps-ng psmisc iproute2 openbsd-netcat socat which \
+  util-linux inetutils > /var/log/pacman-run.log 2>&1 || { tail -40 /var/log/pacman-run.log; exit 1; }
+
+echo 'tester:x:1000:1000::/home/tester:/bin/bash' >> /etc/passwd
+echo 'tester:x:1000:' >> /etc/group
+
+curl -sSfL --retry 3 -o /var/tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-linux-x64.zip"
+echo "$BUN_SHA256  /var/tmp/bun.zip" | sha256sum -c
+mkdir -p /opt/bun
+unzip -q -j /var/tmp/bun.zip bun-linux-x64/bun -d /opt/bun
+chmod 755 /opt/bun/bun
+rm /var/tmp/bun.zip
+
+echo "Bun's tests may run here" > /etc/lokma-test-machine
+cat > /start.sh <<'START'
+#!/bin/bash
+set -eu
+ulimit -c 0
+exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all env -i $(env | grep '^BUN_TEST_SERVICE_\|^LOKMA_JIT=' || true) \
+  HOME=/home/tester USER=tester PATH=/opt/bun:/usr/bin LANG=C.UTF-8 TERM=xterm-256color TMPDIR=/tmp WIDTH="$(nproc)" "$@"
+START
+chmod 755 /start.sh
+
+mkdir -p /var/tmp/install
+chown -R 1000:1000 /var/tmp/install /work/bun /work/out
+
+uname -r
+nproc
+node --version
+python --version
+clang --version | head -1
+/opt/bun/bun --revision

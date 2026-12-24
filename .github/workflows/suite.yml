@@ -1,0 +1,211 @@
+name: Bun's test suite
+
+run-name: suite, ${{ inputs.commit }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit of AsenaJs/lokma whose tests run, in full
+        type: string
+        required: true
+      binary:
+        description: The release of this repository that holds the program, and the name of the file in it
+        type: string
+        required: true
+      jit:
+        description: The JIT of the program
+        type: choice
+        options: ['on', 'off']
+        default: 'on'
+        required: true
+      parts:
+        description: How many machines the files are spread over
+        type: string
+        default: '16'
+        required: true
+      part:
+        description: Run only this one of the parts, counted from 0
+        type: string
+        default: ''
+      files:
+        description: Test files or beginnings of their paths, separated by spaces, for a small run
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suite
+  cancel-in-progress: false
+
+env:
+  COMMIT: ${{ inputs.commit }}
+  BINARY: ${{ inputs.binary }}
+  PARTS: ${{ inputs.parts }}
+  PART: ${{ inputs.part }}
+  FILES: ${{ inputs.files }}
+  SNAPSHOT: 2026/12/16
+  ARCH_IMAGE: archlinux@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
+  POSTGRES_IMAGE: postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
+  REDIS_IMAGE: redis@sha256:a8f08480e1f88f2647fed492d1178c06abb0d0c1fbf02c682a61e2f483fb3954
+  BUN_VERSION: 1.5.0
+  BUN_SHA256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Parts
+        id: plan
+        run: |
+          all=$(python3 ci/suite/split.py plan "$PARTS" "$FILES")
+          count=$(jq length <<< "$all")
+          [ -z "$PART" ] || all=$(jq -c --argjson part "$PART" '[.[] | select(. == $part)]' <<< "$all")
+          echo "parts=$all" >> "$GITHUB_OUTPUT"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "$count parts, run now: $all"
+
+  test:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      NUMBER: ${{ matrix.part }}
+      COUNT: ${{ needs.plan.outputs.count }}
+    steps:
+      - name: This repository and the source of Lokma
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+          mkdir -p work/out work/binary
+          python3 ci/suite/split.py list "$COUNT" "$NUMBER" "$FILES" > work/out/part.list
+          wc -l < work/out/part.list
+          git init -q work/bun
+          git -C work/bun remote add origin https://github.com/AsenaJs/lokma.git
+          git -C work/bun fetch -q --depth 1 origin "$COMMIT"
+          git -C work/bun checkout -q FETCH_HEAD
+          git -C work/bun log -1 --format='%H %s'
+      - name: Program
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(gh release view "$BINARY" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -oE '\b[0-9a-f]{64}\b' | head -1)
+          gh release download "$BINARY" --repo "$GITHUB_REPOSITORY" --pattern "$BINARY" --output work/binary/lokma-suite-release
+          echo "$sum  work/binary/lokma-suite-release" | sha256sum -c
+          chmod 755 work/binary/lokma-suite-release
+      - name: Databases
+        run: |
+          for pair in "$POSTGRES_IMAGE=postgres" "$REDIS_IMAGE=redis"; do
+            name=${pair##*=}
+            to=$PWD/work/services/$name
+            mkdir -p "$to"
+            id=$(docker create "${pair%=*}")
+            docker export "$id" | tar -x -C "$to" --no-same-owner --exclude='usr/share/doc' --exclude='usr/share/man' --exclude='dev/*' --exclude='var/cache' --exclude='var/lib/apt'
+            docker rm "$id" > /dev/null
+            mkdir -p "$to/dev" "$to/tmp"
+            touch "$to/dev/null" "$to/dev/zero" "$to/dev/random" "$to/dev/urandom"
+            echo 'tester:x:1000:1000::/tmp:/bin/sh' >> "$to/etc/passwd"
+            echo 'tester:x:1000:' >> "$to/etc/group"
+            printf '127.0.0.1 localhost\n::1 localhost\n' > "$to/etc/hosts"
+          done
+      - name: Machine
+        run: |
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          mounts=()
+          for name in postgres redis; do
+            mounts+=(-v "$PWD/work/services/$name:/services/$name:ro" --tmpfs "/services/$name/tmp:rw,exec,size=1g,mode=1777")
+            for device in null zero random urandom; do
+              mounts+=(-v "/dev/$device:/services/$name/dev/$device")
+            done
+          done
+          docker run -d --name tests --init --hostname tests \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined --cap-add SYS_PTRACE \
+            --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.lo.disable_ipv6=0 \
+            --shm-size 2g --memory 14g --memory-swap 14g \
+            --tmpfs /tmp:rw,exec,size=3g,mode=1777 --tmpfs /home/tester:rw,exec,size=1g,mode=1777 \
+            -v "$PWD/work/bun:/work/bun" -v "$PWD/work/out:/work/out" -v "$PWD/work/binary:/work/binary:ro" \
+            -v "$PWD/ci/suite/tools:/work/tools:ro" -v "$PWD/ci/suite/inventory:/work/inventory:ro" \
+            "${mounts[@]}" "$ARCH_IMAGE" sleep infinity
+          docker exec -e SNAPSHOT -e BUN_VERSION -e BUN_SHA256 tests /work/tools/prepare.sh
+      - name: Packages of the tests
+        run: |
+          docker exec tests setpriv --reuid=1000 --regid=1000 --clear-groups env -i HOME=/var/tmp/install PATH=/opt/bun:/usr/bin \
+            bash -ec 'cd /work/bun; bun install --frozen-lockfile; cd test; bun install --frozen-lockfile'
+          df -h / | tail -1
+      - name: Tests
+        env:
+          JIT: ${{ inputs.jit }}
+        run: |
+          docker network disconnect bridge tests
+          docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
+          if docker exec tests curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null; then
+            echo "the machine of the tests still reaches the network"
+            exit 1
+          fi
+          switch=()
+          [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
+          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release
+      - name: What did not pass
+        if: always()
+        run: |
+          [ ! -s work/out/failures.tsv ] || cut -c1-300 work/out/failures.tsv
+      - name: Results of this part
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: part-${{ matrix.part }}
+          path: |
+            work/out/part.list
+            work/out/part.tsv
+            work/out/part.tsv.done
+            work/out/part.tsv.times
+            work/out/failures.tsv
+          retention-days: 3
+          if-no-files-found: ignore
+
+  total:
+    needs: [plan, test]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Parts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          pattern: part-*
+          path: parts
+      - name: Sum
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          python3 ci/suite/total.py parts "$COUNT" result | tee summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp summary.txt result/
+      - name: Result
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: result
+          path: result/*
+          retention-days: 30
