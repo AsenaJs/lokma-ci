@@ -190,6 +190,8 @@ lokma_build() {
     options+=(--pgo-use="$profile")
   fi
   bun scripts/build.ts --profile=release --engine=quickjs "${options[@]}" --build-dir="$build" --timings
+  echo "functions without a counterpart:"
+  cut -f 1 "$build/missing-functions.tsv"
   mkdir -p "$out"
   cp "$build/bun" "$out/lokma"
 }
