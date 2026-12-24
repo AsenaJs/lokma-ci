@@ -1,0 +1,23 @@
+name: Which machines answer
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  machine:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-14, macos-15, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
+    steps:
+      - run: |
+          uname -m
+          sw_vers -productVersion
+          sysctl -n hw.ncpu hw.memsize
+          df -h /
+          xcode-select -p
+          xcrun --show-sdk-version
