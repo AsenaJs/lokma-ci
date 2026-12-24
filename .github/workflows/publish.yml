@@ -40,6 +40,8 @@ jobs:
           git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git -C ci checkout -q FETCH_HEAD
       - name: The run that made the packages
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         run: bash ci/publish/run.sh
       - name: The four packages
         id: packages
