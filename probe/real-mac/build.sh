@@ -11,10 +11,19 @@ cp "$lokma"/src/quickjs/engine/*.[ch] "$made/engine/"
 cp -r "$lokma/src/quickjs/jit" "$made/jit"
 oldest=
 [ "$(uname -s)" != Darwin ] || oldest=-mmacosx-version-min=13.0
-clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD -DLOKMA_JIT $oldest \
-  -DJS_KEEPS_SHAPES=true -DJS_YOUNG_STEP=4096 -I"$made/engine" -o "$out/engine" \
-  "$made/engine/qjs.c" "$made/engine/gen/repl.c" "$made/engine/gen/standalone.c" \
-  "$made/engine/quickjs.c" "$made/engine/quickjs-libc.c" "$made/engine/libregexp.c" "$made/engine/libunicode.c" "$made/engine/dtoa.c" -lm -lpthread
+build() {
+  clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD -DLOKMA_JIT $oldest \
+    -DJS_KEEPS_SHAPES=true -DJS_YOUNG_STEP=4096 -I"$made/engine" -o "$out/$1" \
+    "$made/engine/qjs.c" "$made/engine/gen/repl.c" "$made/engine/gen/standalone.c" \
+    "$made/engine/quickjs.c" "$made/engine/quickjs-libc.c" "$made/engine/libregexp.c" "$made/engine/libunicode.c" "$made/engine/dtoa.c" -lm -lpthread
+}
+build engine
+near='t2_reserve_near(region, (uintptr_t)t2_reserve);'
+[ "$(grep -cF "$near" "$made/jit/t2_native.h")" = 1 ]
+sed 's/t2_reserve_near(region, (uintptr_t)t2_reserve);/t2_reserve_near(region, (uintptr_t)1 << 46) \&\& region->has_ways;/' "$made/jit/t2_native.h" > "$made/far.h"
+mv "$made/far.h" "$made/jit/t2_native.h"
+grep -qF '(uintptr_t)1 << 46) && region->has_ways;' "$made/jit/t2_native.h"
+build engine-far
 cp "$out/engine" "$out/engine-entitled"
 if [ "$(uname -s)" = Darwin ]; then
   codesign --force --sign - --entitlements "$lokma/entitlements.plist" "$out/engine-entitled"

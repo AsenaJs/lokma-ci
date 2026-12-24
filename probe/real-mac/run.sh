@@ -6,7 +6,7 @@ say() { echo "$1"; echo "$1" >&3; }
 wrong=
 bad() { say "  WRONG  $1"; wrong=1; }
 
-chmod +x engine engine-entitled
+chmod +x engine engine-entitled engine-far
 [ "$(uname -s)" != Darwin ] || xattr -dr com.apple.quarantine . 2> /dev/null
 
 virtual=$(sysctl -n kern.hv_vmm_present 2> /dev/null || echo "?")
@@ -33,7 +33,7 @@ start() {
 }
 ready() { for pid in $pids; do wait "$pid"; done; pids=; }
 
-for program in engine engine-entitled; do
+for program in engine engine-entitled engine-far; do
   for calls in 0 1 40; do start "checks.$program.$calls" $calls ./$program checks.mjs; done
   ready
 done
@@ -57,6 +57,7 @@ compare() {
 }
 compare checks.engine "loops, many functions, threads" 9
 compare checks.engine-entitled "the same, signed like lokma" 9
+compare checks.engine-far "the same, code far from the engine" 9
 compare random.engine "1,500 random programs" 1500
 [ ! -s work/checks.engine.0.log ] || bad "LOKMA_JIT=0 made machine code"
 say "  time   $(awk -F '\t' 'NF >= 8 { n++; t += $NF } END { if (n) printf "%d functions translated, %.1f microseconds each", n, t / n / 1000 }' work/checks.engine.40.log)"
