@@ -48,7 +48,7 @@ NPM = {
     "git-hooks-list": "^4",
     "jest-docblock": "prettier",
     "@babel/generator": "prettier",
-    "micromark": "prettier",
+    "micromark": "^4",
     "editorconfig-without-wasm": "prettier",
     "narrow-emojis": "prettier",
     "@trivago/prettier-plugin-sort-imports": "^5",
@@ -95,7 +95,7 @@ def read(url):
     request = urllib.request.Request(url, headers={"User-Agent": "license-texts"})
     try:
         with urllib.request.urlopen(request, timeout=60) as answer:
-            return answer.read(4_000_000)
+            return answer.read(200_000_000)
     except (urllib.error.URLError, TimeoutError):
         return None
 
@@ -184,7 +184,14 @@ def pinned_by_prettier():
     return {**package.get("devDependencies", {}), **package.get("dependencies", {})}
 
 
+TOOLS = [("pnpm", "9.15.9"), ("pnpm", "10.18.0"), ("yarn", "1.22.22"), ("@yarnpkg/cli-dist", "4.9.2")]
+
+
 def main():
+    for name, version in TOOLS:
+        document = metadata(name)
+        entry = document["versions"].get(version) if document else None
+        print(f"TOOL {name} {version} {entry['dist']['integrity'] if entry else 'not at the registry'}")
     prettier = pinned_by_prettier()
     eslint = metadata("eslint")["versions"][ESLINT]["dependencies"]
     for name, wanted in NPM.items():
