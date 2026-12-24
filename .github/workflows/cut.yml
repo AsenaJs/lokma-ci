@@ -1,0 +1,172 @@
+name: What the cut loses
+
+run-name: cut, ${{ inputs.binary }}, ${{ inputs.files }}${{ inputs.limit && format(', the first {0}', inputs.limit) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit of AsenaJs/lokma whose scripts run, in full
+        type: string
+        required: true
+      binary:
+        description: The release of this repository that holds the program, and the name of the file in it
+        type: string
+        required: true
+      files:
+        description: Scripts or beginnings of their paths, separated by spaces
+        type: string
+        default: test/js/node/test/parallel/ test/js/node/test/sequential/
+        required: true
+      parts:
+        description: How many machines the scripts are spread over
+        type: string
+        default: '16'
+        required: true
+      limit:
+        description: Only so many of the scripts of each part, for a first look
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cut
+  cancel-in-progress: false
+
+env:
+  COMMIT: ${{ inputs.commit }}
+  BINARY: ${{ inputs.binary }}
+  PARTS: ${{ inputs.parts }}
+  FILES: ${{ inputs.files }}
+  LIMIT: ${{ inputs.limit }}
+  SNAPSHOT: 2026/12/16
+  ARCH_IMAGE: archlinux@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
+  BUN_VERSION: 1.5.0
+  BUN_SHA256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Parts
+        id: plan
+        run: |
+          all=$(python3 ci/suite/split.py plan "$PARTS" "$FILES")
+          echo "parts=$all" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq length <<< "$all")" >> "$GITHUB_OUTPUT"
+
+  cut:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      NUMBER: ${{ matrix.part }}
+      COUNT: ${{ needs.plan.outputs.count }}
+    steps:
+      - name: This repository and the source of Lokma
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+          mkdir -p work/out work/binary
+          python3 ci/suite/split.py list "$COUNT" "$NUMBER" "$FILES" > work/out/part.list
+          [ -z "$LIMIT" ] || { head -n "$LIMIT" work/out/part.list > work/out/first.list; mv work/out/first.list work/out/part.list; }
+          wc -l < work/out/part.list
+          git init -q work/bun
+          git -C work/bun remote add origin https://github.com/AsenaJs/lokma.git
+          git -C work/bun fetch -q --depth 1 origin "$COMMIT"
+          git -C work/bun checkout -q FETCH_HEAD
+      - name: Program
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(gh release view "$BINARY" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -oE '\b[0-9a-f]{64}\b' | head -1)
+          gh release download "$BINARY" --repo "$GITHUB_REPOSITORY" --pattern "$BINARY" --output work/binary/lokma-suite-release
+          echo "$sum  work/binary/lokma-suite-release" | sha256sum -c
+          chmod 755 work/binary/lokma-suite-release
+      - name: Machine
+        run: |
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          docker run -d --name tests --init --hostname tests \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined --cap-add SYS_PTRACE \
+            --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.lo.disable_ipv6=0 \
+            --sysctl net.ipv4.ip_unprivileged_port_start=1024 \
+            --shm-size 2g --memory 14g --memory-swap 14g --pids-limit 4000 \
+            --tmpfs /tmp:rw,exec,size=6g,mode=1777 --tmpfs /home/tester:rw,exec,size=1g,mode=1777 \
+            -v "$PWD/work/bun:/work/bun" -v "$PWD/work/out:/work/out" -v "$PWD/work/binary:/work/binary:ro" \
+            -v "$PWD/ci/suite/tools:/work/tools:ro" "$ARCH_IMAGE" sleep infinity
+          docker exec -e SNAPSHOT -e BUN_VERSION -e BUN_SHA256 tests /work/tools/prepare.sh
+      - name: Packages of the tests
+        run: |
+          docker exec tests setpriv --reuid=1000 --regid=1000 --clear-groups env -i HOME=/var/tmp/install PATH=/opt/bun:/usr/bin \
+            bash -ec 'cd /work/bun; bun install --frozen-lockfile; cd test; bun install --frozen-lockfile'
+      - name: Scripts
+        run: |
+          docker network disconnect bridge tests
+          docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
+          if docker exec tests curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null; then
+            echo "the machine of the scripts still reaches the network"
+            exit 1
+          fi
+          timeout 80m docker exec tests /start.sh python3 -I /work/tools/cut-run.py /work/binary/lokma-suite-release /work/out/part.list /work/out
+      - name: Files of this part
+        if: always()
+        run: |
+          mkdir -p "work/result/part-$NUMBER"
+          [ ! -e work/out/cut.tsv ] || cp work/out/cut.tsv "work/result/part-$NUMBER/"
+          [ ! -d work/out/details ] || cp -r work/out/details "work/result/part-$NUMBER/"
+      - name: Results of this part
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: part-${{ matrix.part }}
+          path: work/result
+          retention-days: 3
+          if-no-files-found: ignore
+
+  total:
+    needs: [plan, cut]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Parts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - name: Table
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          python3 ci/suite/cut-total.py parts "$COUNT" result | tee summary.txt
+          { echo '```'; head -c 60000 summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp summary.txt result/
+      - name: Result
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: result
+          path: result
+          retention-days: 30
