@@ -6,7 +6,7 @@ git config --global advice.detachedHead false
 git init -q "$2"
 cd "$2"
 git remote add origin https://github.com/AsenaJs/lokma.git
-git sparse-checkout set --no-cone /src/quickjs/ /src/lokma/ /src/runtime/napi/ '/src/**/*.ts' '/src/**/*.txt' /scripts/build/ /test/v8/v8-module/
+git sparse-checkout set --no-cone /src/ /scripts/ /package.json /test/internal/ /test/v8/ '/test/*.ts' /test/js/third_party/wpt-testharness-shim.ts
 git fetch -q --depth 1 --filter=blob:none origin "$1"
 git checkout -q FETCH_HEAD
 head=$(git rev-parse HEAD)
