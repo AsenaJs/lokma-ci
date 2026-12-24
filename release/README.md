@@ -4,8 +4,8 @@
 
 - **system**: one system, or `all`. Only `all` ends with the job `packages`: the four files for npm in one artifact, each with a line `SHA256 <sum> <file>` in the log, and a line `SOURCE <commit>`: the first job resolves the branch once, and all systems build that commit. `publish.yml` takes them from there.
 - **commit**: a branch or commit of `AsenaJs/lokma`.
-- **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. `last` takes the profile that a run recorded last for the same system, macOS that of Linux arm64.
-- **fresh**: compiles everything. Otherwise a run goes on with the finished parts of the one before.
+- **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. GitHub deletes it when nobody has used it for 7 days, `last` then ends within minutes and says so. `last` takes the profile that a run recorded last for the same system, macOS that of Linux arm64.
+- **fresh**: compiles everything. Otherwise a run goes on with the finished parts of the one before. Parts are kept for `all` and for the branch `lokma` alone: GitHub keeps 10 GB, and the tools and profiles have to stay.
 
 | File | Does |
 |---|---|
@@ -13,7 +13,7 @@
 | `stamp.py` | Gives every file of the source a time that depends on its content alone. The build decides by names, times and sizes, so finished parts of another run stay valid for files that did not change |
 | `pins.ts` | Addresses, versions and checksums of the tools, read from the source's own `scripts/build/ci-images/spec.ts` |
 | `linux.sh prepare` | Makes room on the machine, adds swap, puts Bun, LLVM, Rust and the files of Ubuntu 20.04 (glibc 2.31, libstdc++ of gcc 13) in place, each checked against its checksum |
-| `linux.sh build` | The build. The finished program is `out/lokma`. Its two large links share a cache of compiled Rust, so the second does not compile it again |
+| `linux.sh build` | The build. The finished program is `out/lokma`. Its two large links share a cache of compiled Rust, so the second does not compile it again. With the kept parts comes a finished plan of the Rust crates, and nobody would ask cargo for their sources, so they are fetched first |
 | `linux.sh proof` | Size, checksum, the versions of glibc that the program asks for (2.31 at most), and a server and a compiled program in containers of Ubuntu 20.04, Ubuntu 22.04 and Debian 12 |
 | `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
 | `profile_for.py` | Makes a profile of one system fit the build of another one: the build gives every crate a hash that names the system, and it stands in every symbol of Rust. macOS is built on an Intel Mac, where the program cannot run and record, so it takes the last profile of Linux arm64 |
