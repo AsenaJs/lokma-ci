@@ -15,8 +15,15 @@ def main(folder, parts, out):
     folder, out = pathlib.Path(folder), pathlib.Path(out)
     (out / "details").mkdir(parents=True, exist_ok=True)
     head, rows, gone = None, [], []
+    repeated = []
     for part in range(int(parts)):
         where = folder / f"part-{part}"
+        if (where / "again.tsv").exists():
+            lines = (where / "again.tsv").read_text().splitlines()
+            repeated += lines[1:] if repeated else lines
+            for detail in sorted((where / "details").glob("*.txt")):
+                shutil.copyfile(detail, out / "details" / detail.name)
+            continue
         table = where / "cut.tsv"
         if not table.exists():
             gone.append(part)
@@ -26,6 +33,11 @@ def main(folder, parts, out):
         rows += [line.split("\t") for line in lines[1:]]
         for detail in sorted((where / "details").glob("*.txt")):
             shutil.copyfile(detail, out / "details" / detail.name)
+    if repeated:
+        (out / "again.tsv").write_text("\n".join(repeated) + "\n")
+        print(f"{len(repeated) - 1} runs, parts without a table: {gone or 'none'}")
+        print("\n".join("\t".join(line.split("\t")[:7]) for line in repeated))
+        return
     rows.sort(key=lambda row: (row[1] not in COUNTED, row[1], row[2], row[0]))
     (out / "cut.tsv").write_text("\n".join([head or "script"] + ["\t".join(row) for row in rows]) + "\n")
     kinds = collections.defaultdict(list)

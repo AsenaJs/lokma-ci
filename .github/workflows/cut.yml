@@ -31,6 +31,10 @@ on:
         description: Only so many of the scripts of each part, for a first look
         type: string
         default: ''
+      repeat:
+        description: Run the cut and the whole program of every named script this many times and keep each run
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -47,6 +51,7 @@ env:
   PARTS: ${{ inputs.parts }}
   FILES: ${{ inputs.files }}
   LIMIT: ${{ inputs.limit }}
+  REPEAT: ${{ inputs.repeat }}
   SNAPSHOT: 2026/12/16
   ARCH_IMAGE: archlinux@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
   BUN_VERSION: 1.5.0
@@ -129,12 +134,16 @@ jobs:
             echo "the machine of the scripts still reaches the network"
             exit 1
           fi
-          timeout 80m docker exec tests /start.sh python3 -I /work/tools/cut-run.py /work/binary/lokma-suite-release /work/out/part.list /work/out
+          script=(/work/tools/cut-run.py /work/binary/lokma-suite-release /work/out/part.list /work/out)
+          [ -z "$REPEAT" ] || script=(/work/tools/cut-again.py "${script[@]:1}" "$REPEAT")
+          timeout 80m docker exec tests /start.sh python3 -I "${script[@]}"
       - name: Files of this part
         if: always()
         run: |
           mkdir -p "work/result/part-$NUMBER"
-          [ ! -e work/out/cut.tsv ] || cp work/out/cut.tsv "work/result/part-$NUMBER/"
+          for name in cut.tsv again.tsv; do
+            [ ! -e "work/out/$name" ] || cp "work/out/$name" "work/result/part-$NUMBER/"
+          done
           [ ! -d work/out/details ] || cp -r work/out/details "work/result/part-$NUMBER/"
       - name: Results of this part
         if: always()
