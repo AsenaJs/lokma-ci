@@ -9,6 +9,7 @@ out=$root/out
 build=$source/build/release
 
 build_there() {
+  [ "$(uname -s)" = Darwin ] || { echo "macOS is built on a Mac, with the SDK of its own Xcode: nothing is downloaded from Apple" >&2; exit 1; }
   set -a
   . "$root/pins.sh"
   set +a
