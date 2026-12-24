@@ -52,7 +52,7 @@ jobs:
           else
             mkdir -p given package/bin
             (cd given && npm init -y > /dev/null && npm install --no-fund --no-audit bun@1.5.0)
-            cp "$(find given/node_modules/@oven -path '*bin/bun' | head -1)" package/bin/lokma
+            cp -L given/node_modules/.bin/bun package/bin/lokma
           fi
           chmod +x package/bin/lokma
           package/bin/lokma --version
@@ -61,7 +61,7 @@ jobs:
         run: |
           mkdir npm && cd npm && npm init -y > /dev/null && npm install --no-fund --no-audit --silent bun@1.5.0
           echo "files with the mark of quarantine after npm install: $(xattr -r . | grep -c com.apple.quarantine || true)"
-          "$(find node_modules/@oven -path '*bin/bun' | head -1)" --version
+          node_modules/.bin/bun --version
       - name: Compiler
         run: |
           if [ "$(uname -s)" = Darwin ]; then
