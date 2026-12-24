@@ -1,0 +1,26 @@
+systems	what is measured	the sentence in the README, a pattern
+all	session	`lokma hello.ts npm`
+all	session	`lokma server.ts`
+all	session	`lokma db.ts`
+all	session	`lokma test`
+all	session	`lokma build --compile hello.ts --outfile hello`
+linux-x64	session	`LOKMA_CUT=mark lokma build --compile --sealed hello.ts --outfile hello`
+linux-x64	session	`LOKMA_CUT=mark lokma build --compile --sealed hidden.ts --outfile hidden`
+linux-x64	size plain	On Linux(?: x64(?: and arm64)?)? `hello` is about ([\d.]+) MB
+linux-arm64	size plain	On Linux(?: x64 and arm64)? `hello` is about ([\d.]+) MB
+linux-x64 linux-arm64	more speaks than plain	it carries all of them and is about ([\d.]+) MB larger
+linux-x64 linux-arm64	keeps plain --keep=locale:de	`--keep=locale:de` keeps them
+linux-x64 linux-arm64	whole plain --no-trim	`--no-trim` keeps everything
+linux-x64	size plain LOKMA_CUT=mark --sealed	This `hello` is ([\d.]+) MB
+linux-x64	runs hidden LOKMA_CUT=mark --sealed --keep=p:Bun.gzipSync	With that `--keep` it runs
+darwin-arm64	whole plain	On macOS,? a compiled program is as large as the whole runtime
+darwin-arm64	refuses plain --sealed	`--sealed` and `--trim` end with a message there
+darwin-arm64	refuses plain --trim	`--sealed` and `--trim` end with a message there
+linux-x64 linux-arm64	glibc	glibc (\d+\.\d+) or newer
+darwin-arm64	jit off	On macOS(?: 0\.1)?[^.]*(?:without the JIT|JIT[^.]* off\b)
+all	jit switch	`LOKMA_JIT=(\w+)` turns it on
+all	elsewhere	\*\*Memory\*\*, an \[AsenaJS\]
+all	elsewhere	The same server, requests a second
+all	elsewhere	Lokma is \d+ to \d+ times slower
+all	elsewhere	Bun, `bun build --compile` \| [\d.]+ MB
+all	elsewhere	each start takes \d+ to \d+ ms longer

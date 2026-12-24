@@ -120,7 +120,7 @@ jobs:
         run: |
           bash ci/release/linux.sh build 2>&1 | tee log.txt
       - name: Keep the finished parts
-        if: ${{ always() && steps.build.outcome != 'skipped' }}
+        if: ${{ always() && steps.build.outcome != 'skipped' && (inputs.system == 'all' || inputs.commit == 'lokma') }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: |

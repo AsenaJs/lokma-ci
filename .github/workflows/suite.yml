@@ -32,6 +32,10 @@ on:
         description: Test files or beginnings of their paths, separated by spaces, for a small run
         type: string
         default: ''
+      show:
+        description: Print what each file with a failing case printed, for a small run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,7 +86,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
@@ -138,6 +142,7 @@ jobs:
           docker run -d --name tests --init --hostname tests \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined --cap-add SYS_PTRACE \
             --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.lo.disable_ipv6=0 \
+            --sysctl net.ipv4.ip_unprivileged_port_start=1024 \
             --shm-size 2g --memory 14g --memory-swap 14g \
             --tmpfs /tmp:rw,exec,size=3g,mode=1777 --tmpfs /home/tester:rw,exec,size=1g,mode=1777 \
             -v "$PWD/work/bun:/work/bun" -v "$PWD/work/out:/work/out" -v "$PWD/work/binary:/work/binary:ro" \
@@ -152,6 +157,7 @@ jobs:
       - name: Tests
         env:
           JIT: ${{ inputs.jit }}
+          SHOW: ${{ inputs.show }}
         run: |
           docker network disconnect bridge tests
           docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
@@ -161,22 +167,26 @@ jobs:
           fi
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
-          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release
+          more=()
+          [ "$SHOW" != true ] || more=(--show)
+          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release "${more[@]}"
       - name: What did not pass
         if: always()
         run: |
           [ ! -s work/out/failures.tsv ] || cut -c1-300 work/out/failures.tsv
+      - name: Files of this part
+        if: always()
+        run: |
+          mkdir -p "work/result/part-$NUMBER"
+          for name in part.list part.tsv part.tsv.done part.tsv.times failures.tsv; do
+            [ ! -e "work/out/$name" ] || cp "work/out/$name" "work/result/part-$NUMBER/"
+          done
       - name: Results of this part
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: part-${{ matrix.part }}
-          path: |
-            work/out/part.list
-            work/out/part.tsv
-            work/out/part.tsv.done
-            work/out/part.tsv.times
-            work/out/failures.tsv
+          path: work/result
           retention-days: 3
           if-no-files-found: ignore
 
@@ -196,6 +206,7 @@ jobs:
         with:
           pattern: part-*
           path: parts
+          merge-multiple: true
       - name: Sum
         env:
           COUNT: ${{ needs.plan.outputs.count }}

@@ -25,7 +25,7 @@ Every folder in `points/` is one point. It is copied to a new folder, and there 
 |---|---|
 | `expected.txt` | The right answer. It comes from the stock Bun 1.5.0, never from Lokma |
 | `by-hand` | The right answer cannot come from Bun, and why |
-| `known.txt`, `known-<system>.txt`, `known-<system>-<word>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known". When the program gives the right answer again, the row is "right" by itself |
+| `known.txt`, `known-<system>.txt`, `known-<system>-<word>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known". When the program gives the right answer again, the row is "right" by itself, and `known…` is deleted, so that the fault cannot come back as "known". The lead of a release decides what is known, never the exam |
 | `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run". With `no-localtime` it is asked only on a system without `/etc/localtime`, elsewhere it "does not apply" |
 | `seconds` | The time limit, 60 when there is none |
 | `once` | Only as delivered, not with the other settings of the JIT |
@@ -71,4 +71,23 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 ## Claims
 
-`exam/claims.sh <path of lokma> <system> <README.md of the package>` measures again what the README of the package says. It needs python3. Every file and every console session is taken out of the text and run, so a new example is asked without a change here. Sizes have to round to the number in the README. A claim that `claims.py` looks for and does not find is named ("not found: …") and counts as "not run"; one that is meant to be gone is taken out there. What needs a quiet computer (memory of a server, requests a second) stands in the table as "not measured here".
+`exam/claims.sh <path of lokma> <system> <README.md of the package>` measures again what the README of the package says. It needs python3. Every file and every console session is taken out of the text and run, so a new example is asked without a change here.
+
+Which sentences it looks for stands in one place, `claims.tsv`: the systems, what is measured, and the sentence as a pattern, with a tab between them. Line breaks in the README count as spaces. The group in the pattern is the number that is compared.
+
+- **Add a claim:** one line in `claims.tsv`. A program that it needs goes to `claims/`; the files that the README shows are there by themselves.
+- **Take one out:** delete its line, in the same commit that says why. Never leave a line for a sentence that is gone: a sentence that is not found is named ("not found: …") and counts as "not run".
+- **Try it:** `exam/claims.sh <lokma> <system> <README.md>` on any program.
+
+| What is measured | Right when |
+|---|---|
+| `session` | the command stands in a console session of the README (it is run there) |
+| `size <program> [variables and flags]` | the compiled program rounds to the megabytes of the sentence |
+| `more <program> than <other>` | the difference of the two does |
+| `keeps <program> <flags>` | with the flags it is at least 1 MB larger |
+| `whole <program> [flags]` | it is about as large as lokma |
+| `refuses <program> <flags>` | the build ends with the message that this is not there yet |
+| `runs <program> <variables and flags>` | it is built, starts and ends with 0 |
+| `glibc` | the program asks for no newer C library |
+| `jit off`, `jit switch` | the JIT is off, or on with the value of the sentence |
+| `elsewhere` | the sentence is there. The table says "not measured here" |

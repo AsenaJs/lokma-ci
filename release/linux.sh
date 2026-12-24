@@ -121,7 +121,16 @@ surroundings() {
   [ -z "${RUST_CHANNEL:-}" ] || export RUSTUP_TOOLCHAIN=$RUST_CHANNEL
 }
 
+profile_there() {
+  [ "${PROFILE:-none}" = last ] || return 0
+  if [ ! -f "$kept/profile/lokma.profdata" ]; then
+    echo "::error::no recorded profile is kept for $system: start with profile = record"
+    exit 1
+  fi
+}
+
 prepare() {
+  profile_there
   room
   mkdir -p "$tools"
   bun_there
@@ -157,6 +166,10 @@ lokma_build() {
   GITHUB_SHA=$(git rev-parse HEAD)
   export GITHUB_SHA
   export CCC_OVERRIDE_OPTIONS="# s/-Wl,--icf=safe/-Wl,--icf=safe,--thinlto-cache-dir=${kept//\//\\/}\/downloads\/thinlto,--thinlto-cache-policy=cache_size_bytes=1g/"
+  if [ -f "$build/rust-target/plan.json" ]; then
+    cargo fetch --locked -q
+    cargo fetch --locked -q --manifest-path "$(rustc --print sysroot)/lib/rustlib/src/rust/library/Cargo.toml"
+  fi
   local options=(--lto=off --trimmable=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads" "-j${JOBS:-4}")
   local profile
   case ${PROFILE:-none} in
@@ -169,7 +182,7 @@ lokma_build() {
       git rev-parse HEAD > "$kept/profile/commit"
       rm -rf "$build-record"
       ;;
-    last) [ -f "$kept/profile/lokma.profdata" ] || { echo "no profile is kept" >&2; exit 1; } ;;
+    last) profile_there ;;
     none) ;;
   esac
   if [ "${PROFILE:-none}" != none ]; then
