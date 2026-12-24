@@ -74,6 +74,13 @@ def check(path, name, version, commit, files, manifest):
     require(f"<https://github.com/AsenaJs/lokma/tree/{commit}>".encode() in licenses and b"__LOKMA_COMMIT__" not in licenses, f"{path.name}: LICENSES.md does not link Lokma's source at {commit}")
     nothing_private(path, files)
     if name == MAIN:
+        if re.search(rb"not\s+published", files["README.md"][2]):
+            require(os.environ.get("DRY_RUN") == "true", f"{path.name}: README.md still says that Lokma is not published, write the install command into it first")
+            message = "The README of the main package still says that Lokma is not published. These packages cannot be published."
+            print(f"::warning::{message}")
+            if "GITHUB_STEP_SUMMARY" in os.environ:
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                    summary.write(f"## {message}\n\n")
         require(manifest.get("scripts") == {"postinstall": "node install.js"}, f"{path.name}: other scripts")
         require(manifest.get("bin") == {"lokma": "bin/lokma"}, f"{path.name}: another bin")
         require("publishConfig" not in manifest, f"{path.name}: has publishConfig")
