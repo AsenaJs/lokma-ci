@@ -28,7 +28,21 @@ for program in "$lokma" "$bun"; do
   ask "fetch of a child" "$program" -e "Bun.spawnSync([process.execPath, '-e', $(printf '%s' "$fetching" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')])"
   ask "curl of a child" "$program" -e 'Bun.spawnSync(["/usr/bin/curl", "-s", "-m", "2", "http://curl.lokma-exam.example/"])'
 done
+echo "#### scripts of package.json"
+which -a bash sh zsh
+echo '{"name":"asks","scripts":{"say":"\"$ASKER\" ask.ts"}}' > package.json
+echo "$fetching" > ask.ts
+export ASKER=$lokma
+ask "a script through Apple's shell" "$lokma" run say
+other=$(brew --prefix)/bin
+ls -l "$other/bash" "$other/zsh" 2>&1
+mkdir -p shells
+for shell in bash sh; do ln -sf "$other/bash" shells/$shell; done
+ask "a script through another shell" env "PATH=$work/shells:$PATH" "$lokma" run say
+ask "a script through another shell, env not Apple's" "$lokma" -e "Bun.spawnSync([process.execPath, 'run', 'say'], { env: { ...process.env, PATH: '$work/shells:' + process.env.PATH } })"
 echo "#### tcpdump"
+bash "$here/release/try/watch.sh" "$lokma"
+echo "#### tcpdump, all"
 sudo -n tcpdump -i pktap,all -k NPE -n -l > raw.txt 2> raw-errors.txt &
 sleep 3
 /usr/bin/curl -s -m 3 http://curl.lokma-exam.example/ > /dev/null

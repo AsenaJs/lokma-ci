@@ -42,6 +42,19 @@ static void note(const char *what, const char *which)
     close(out);
 }
 
+/// The arguments stand behind the program: what a curl was asked for can only be seen there.
+static void note_program(const char *path, char *const arguments[])
+{
+    char line[1000];
+    int length = snprintf(line, sizeof(line), "%s", path ? path : "");
+    for (int i = 1; arguments && arguments[0] && arguments[i] && length >= 0 && length < (int)sizeof(line); i++)
+        length += snprintf(line + length, sizeof(line) - length, " %s", arguments[i]);
+    for (char *at = line; *at; at++)
+        if (*at == '\n' || *at == '\t' || *at == '\r')
+            *at = ' ';
+    note("program", line);
+}
+
 static void note_address(const struct sockaddr *address)
 {
     char text[INET6_ADDRSTRLEN], line[INET6_ADDRSTRLEN + 16];
@@ -148,21 +161,21 @@ INSTEAD(our_query_record, DNSServiceQueryRecord);
 
 static int our_posix_spawn(pid_t *pid, const char *path, const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes, char *const arguments[], char *const environment[])
 {
-    note("program", path);
+    note_program(path, arguments);
     return posix_spawn(pid, path, actions, attributes, arguments, environment);
 }
 INSTEAD(our_posix_spawn, posix_spawn);
 
 static int our_posix_spawnp(pid_t *pid, const char *file, const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes, char *const arguments[], char *const environment[])
 {
-    note("program", file);
+    note_program(file, arguments);
     return posix_spawnp(pid, file, actions, attributes, arguments, environment);
 }
 INSTEAD(our_posix_spawnp, posix_spawnp);
 
 static int our_execve(const char *path, char *const arguments[], char *const environment[])
 {
-    note("program", path);
+    note_program(path, arguments);
     return execve(path, arguments, environment);
 }
 INSTEAD(our_execve, execve);
