@@ -11,7 +11,8 @@ case $system in
   *) echo "no system: $system" >&2; exit 2 ;;
 esac
 
-main=$(ls "$files"/lokma-[0-9]*.tgz) || exit 1
+name=$(cat "$here/../package-name")
+main=$(ls "$files/$(echo "${name#@}" | tr / -)"-[0-9]*.tgz) || exit 1
 version=$(tar -xzOf "$main" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version') || exit 1
 prefix=$(cat "$here/../package-prefix")
 stem=$(echo "${prefix#@}" | tr / -)
@@ -65,7 +66,7 @@ node_of() {
 
 install_with() {
   local installer=$1 scripts=$2 program flag=
-  local manifest="\"name\":\"try\",\"version\":\"1.0.0\",\"private\":true,\"dependencies\":{\"lokma\":\"$version\"}"
+  local manifest="\"name\":\"try\",\"version\":\"1.0.0\",\"private\":true,\"dependencies\":{\"$name\":\"$version\"}"
   case $installer in
     npm)
       echo "{$manifest}" > package.json
@@ -78,7 +79,7 @@ install_with() {
     pnpm9 | pnpm10)
       program=$(tool "$installer") || return 1
       local built=
-      if [ "$installer" = pnpm10 ] && [ "$scripts" = with ]; then built=",\"pnpm\":{\"onlyBuiltDependencies\":[\"lokma\"]}"; fi
+      if [ "$installer" = pnpm10 ] && [ "$scripts" = with ]; then built=",\"pnpm\":{\"onlyBuiltDependencies\":[\"$name\"]}"; fi
       echo "{$manifest$built}" > package.json
       [ "$scripts" = with ] || flag=--ignore-scripts
       node "$program" install --no-frozen-lockfile --store-dir "$work/pnpm-store-$installer-$major-$scripts" $flag
@@ -144,7 +145,7 @@ one() {
     cd "$work" && return
   fi
   tail -5 install.log
-  if [ "$installer" != yarn4 ] && [ "$(head -c 2 node_modules/lokma/bin/lokma)" != '#!' ]; then kind=direct; fi
+  if [ "$installer" != yarn4 ] && [ "$(head -c 2 node_modules/$name/bin/lokma)" != '#!' ]; then kind=direct; fi
   [ "$installer" = npm ] && [ "$scripts" = with ] && expected=direct
   [ "$kind" = "$expected" ] || { echo "the start is $kind, expected $expected" >&2; kind="$kind WRONG"; }
   got=$(start -e 'console.log("hello")' 2> start.log)

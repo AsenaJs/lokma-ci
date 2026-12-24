@@ -6,7 +6,7 @@ import re
 import sys
 import tarfile
 
-MAIN = "lokma"
+MAIN = (pathlib.Path(__file__).resolve().parent.parent / "package-name").read_text().strip()
 PREFIX = (pathlib.Path(__file__).resolve().parent.parent / "package-prefix").read_text().strip()
 SYSTEMS = {
     PREFIX + "linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
@@ -17,9 +17,11 @@ MAIN_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma", "lib/find
 SYSTEM_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma"}
 DEPENDENCIES = ["dependencies", "devDependencies", "peerDependencies", "bundleDependencies", "bundledDependencies"]
 REPOSITORY = "git+https://github.com/AsenaJs/lokma.git"
-INSTALL = b"npm install -g lokma"
 HOME_PATH = re.compile(rb"(?:/home/|/Users/|[A-Z]:\\Users\\)(?!(?:runner|user|username|me|you)\b)[A-Za-z0-9_][A-Za-z0-9_.-]*[/\\]")
 PERSONAL_ADDRESS = re.compile(rb"[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton|protonmail)\.[a-z]{2,4}")
+
+
+INSTALL = f"npm install -g {MAIN}".encode()
 
 
 def require(holds, message):
@@ -111,8 +113,8 @@ def main():
     folder = pathlib.Path(sys.argv[1])
     log = pathlib.Path(sys.argv[2]).read_text(errors="replace")
     present = sorted(entry.name for entry in folder.iterdir())
-    versions = {found.group(1) for name in present if (found := re.fullmatch(r"lokma-(\d+\.\d+\.\d+)\.tgz", name))}
-    require(len(versions) == 1, f"no single lokma-<version>.tgz among {present}")
+    versions = {found.group(1) for name in present if (found := re.fullmatch(re.escape(file_name(MAIN, "")[: -len("-.tgz")]) + r"-(\d+\.\d+\.\d+)\.tgz", name))}
+    require(len(versions) == 1, f"no single {file_name(MAIN, '<version>')} among {present}")
     version = versions.pop()
     names = [*SYSTEMS, MAIN]
     expected = sorted(file_name(name, version) for name in names)

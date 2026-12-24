@@ -10,6 +10,7 @@ extra=()
 if grep -q -- 'commit:' "$pack"; then extra=(--commit "$commit"); fi
 version=$(tr -d '"\n' < "$source/src/lokma/version.json")
 stem=$(tr -d '@' < "$(dirname "$0")/../package-prefix" | tr / -)
+main_stem=$(tr -d '@' < "$(dirname "$0")/../package-name" | tr / -)
 made=$(mktemp -d)
 mkdir -p "$out"
 cat > "$made/stand-in.c" <<C
@@ -30,4 +31,4 @@ for name in linux-x64 linux-arm64 darwin-arm64; do
   [ "$name" != "$system" ] || program=$made/stand-in
   ls "$out"/"$stem$name"-"$version".tgz > /dev/null 2>&1 || node "$pack" ${extra[@]+"${extra[@]}"} --system "$name" --binary "$program" --out "$out"
 done
-[ -f "$out/lokma-$version.tgz" ] || node "$pack" ${extra[@]+"${extra[@]}"} --out "$out"
+[ -f "$out/$main_stem-$version.tgz" ] || node "$pack" ${extra[@]+"${extra[@]}"} --out "$out"
