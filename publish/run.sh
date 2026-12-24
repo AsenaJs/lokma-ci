@@ -38,3 +38,10 @@ case $status in
     echo "::warning::$message The rehearsal goes on."
     ;;
 esac
+
+if ! curl -sSfL --retry 3 -o /dev/null "https://github.com/AsenaJs/lokma/tree/$commit"; then
+  message="The source of Lokma at $commit, which LICENSES.md links, does not open."
+  echo "## $message" >> "$GITHUB_STEP_SUMMARY"
+  [ "$DRY_RUN" = true ] || { echo "::error::$message"; exit 1; }
+  echo "::warning::$message"
+fi

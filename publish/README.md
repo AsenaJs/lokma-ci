@@ -8,6 +8,8 @@ The workflow *Publish to npm* (`.github/workflows/publish.yml`) takes the four p
 
 Only what was built from a commit of the branch `lokma` is published: the job `packages` of the release prints `SOURCE <commit>`, and `check` compares it with that branch. A rehearsal goes on with another commit and says that it could not be published.
 
+Every package must link Lokma's source at that commit in its `LICENSES.md`, the page must open, and no file of a package may hold a home folder of a computer that is not the runner, or a personal mail address.
+
 A version that is out already with the same content is skipped, so a run that stopped half way can be started again. A version that is out with other content stops the run.
 
 The token is the secret `NPM_TOKEN` of the environment `npm`. Only the step that publishes gets it. The packages are published without provenance: npm asks for the `repository` of a package to be the repository of the workflow, and `repository` here names the source, `AsenaJs/lokma`.
