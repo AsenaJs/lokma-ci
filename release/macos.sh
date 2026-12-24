@@ -37,7 +37,7 @@ rust() {
   local folder=$source/build/rust-macos nothing=$root/nothing.sdk name
   mkdir -p "$nothing/usr/include/sys" "$given"
   : > "$nothing/usr/include/sys/syscall.h"
-  bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" "-j${JOBS:-4}" --target=bun-rust --timings
+  bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" "-j${JOBS:-4}" -k0 --target=bun-rust --timings
   bun scripts/build.ts "${options[@]}" --macos-sdk="$nothing" --build-dir="$folder" -t query bun-rust | sed -n 's/^    \([^ ]*\.rlib\)$/\1/p' > "$root/rlibs.txt"
   : > "$given/rlibs.txt"
   while read -r name; do
@@ -100,7 +100,7 @@ build_there() {
   export LOKMA_RUST_FROM=$given LOKMA_ICU_FROM=$tools/icu/bun-linux
   surroundings
   [ "$(cat "$given/commit")" = "$GITHUB_SHA" ] || { echo "the Rust is of another commit" >&2; exit 1; }
-  bun scripts/build.ts "${options[@]}" --build-dir="$build" "-j${JOBS:-3}" --target=bun --timings || code=$?
+  bun scripts/build.ts "${options[@]}" --build-dir="$build" "-j${JOBS:-3}" -k0 --target=bun --timings || code=$?
   if [ -f "$build/missing-functions.tsv" ]; then
     echo "functions without a counterpart: $(wc -l < "$build/missing-functions.tsv")"
     cat "$build/missing-functions.tsv"
