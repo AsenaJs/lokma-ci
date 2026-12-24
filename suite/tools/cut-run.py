@@ -80,8 +80,10 @@ def even(text, room):
     text = re.sub(r"\b(pid|PID)([ :=]+)\d+", r"\1\2PID", text)
     text = re.sub(r"\b\d+(\.\d+)?\s?(ns|µs|ms|s)\b", "TIME", text)
     text = re.sub(r"0x[0-9a-fA-F]+", "ADDRESS", text)
+    text = re.sub(r"\b((?:node|bun|internal):[\w/.-]+):\d+:\d+", r"\1:POSITION", text)
+    text = re.sub(r"(::1|::|127\.0\.0\.1):\d{4,5}\b", r"\1:PORT", text)
     text = re.sub(r"(127\.0\.0\.1|localhost|\[::1?\]|0\.0\.0\.0)(:|, port: )\d+", r"\1\2PORT", text)
-    text = re.sub(r"\bport(['\"]?[ :=]+)\d{4,5}\b", r"port\1PORT", text)
+    text = re.sub(r"port(['\"]?[ :=]+)\d{4,5}\b", r"port\1PORT", text)
     return text
 
 
