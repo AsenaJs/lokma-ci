@@ -63,6 +63,10 @@ jobs:
             macos-arm64*)
               brew install --quiet llvm
               echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+              mkdir -p "$RUNNER_TEMP/bin"
+              printf '%s\n' '#!/bin/sh' 'exec perl -e "alarm shift; exec @ARGV or exit 127" "$@"' > "$RUNNER_TEMP/bin/timeout"
+              chmod +x "$RUNNER_TEMP/bin/timeout"
+              echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
               ;;
             windows-x64)
               name=clang+llvm-23.1.7-x86_64-pc-windows-msvc
