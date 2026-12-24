@@ -8,7 +8,7 @@ on:
       system:
         description: One system for each run, Linux x64 is tested at home
         type: choice
-        options: [linux-arm64, macos-arm64, windows-x64]
+        options: [linux-arm64, macos-arm64, macos-arm64-latest, windows-x64]
         required: true
       commit:
         description: Branch or commit of AsenaJs/lokma
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   engine:
-    runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","windows-x64":"windows-2025"}')[inputs.system] }}
+    runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","macos-arm64-latest":"macos-latest","windows-x64":"windows-2025"}')[inputs.system] }}
     timeout-minutes: ${{ inputs.tests == 'jit' && 15 || 45 }}
     defaults:
       run:
@@ -60,7 +60,7 @@ jobs:
               sudo apt-get install -y -qq clang-23 lld-23 llvm-23 libclang-rt-23-dev
               echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
               ;;
-            macos-arm64)
+            macos-arm64*)
               brew install --quiet llvm
               echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
               ;;
