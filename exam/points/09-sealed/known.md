@@ -1,1 +1,1 @@
---sealed leaves nothing out on this system yet, the build writes the tables for it on Linux x64 alone. The program runs
+0.1.0 leaves out unused parts on Linux x64 alone, and says so here ("Not there yet" in the README of the package)

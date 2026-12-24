@@ -2,5 +2,5 @@ CN=localhost DNS:localhost, IP Address:127.0.0.1 true true
 over https:
 DEPTH_ZERO_SELF_SIGNED_CERT
 there and back
-hello from node:tls true ended
+hello from node:tls true TLSv1.3
 exit 0

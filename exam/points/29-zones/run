@@ -1,0 +1,4 @@
+for zone in Europe/Istanbul America/New_York; do
+  TZ=$zone "$LOKMA" zone.ts 2> said
+  echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
+done

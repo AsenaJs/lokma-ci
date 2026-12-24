@@ -25,7 +25,7 @@ Every folder in `points/` is one point. It is copied to a new folder, and there 
 |---|---|
 | `expected.txt` | The right answer. It comes from the stock Bun 1.5.0, never from Lokma |
 | `by-hand` | The right answer cannot come from Bun, and why |
-| `known.txt`, `known-<system>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known" |
+| `known.txt`, `known-<system>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known". When the program gives the right answer again, the row is "right" by itself |
 | `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run" |
 | `seconds` | The time limit, 60 when there is none |
 | `once` | Only as delivered, not with the other settings of the JIT |
@@ -54,7 +54,7 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 ## Containers
 
-`images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` first. The containers have no network, so the points that need one, or a compiler, are asked outside of them.
+`images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` first: every time zone has to be right there too, and `points/29-zones` shows what a program does when it is not. The containers have no network, so the points that need one, or a compiler, are asked outside of them.
 
 ## Engine
 
@@ -64,3 +64,7 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 - The files of test262: the stock Bun fails the same ones.
 - The files of quickjs-ng: they ask for the texts of its errors, and Lokma gives those of Bun, or they ask for something that Lokma does as Bun, such as the order after a comparison that answers `false`. A file ends at its first difference, what comes after it is not asked. The number of errors that quickjs-ng prints does not count them.
+
+## Claims
+
+`exam/claims.sh <path of lokma> <system> <README.md of the package>` measures again what the README of the package says. It needs python3. Every file and every console session is taken out of the text and run, so a new example is asked without a change here. Sizes have to round to the number in the README. What needs a quiet computer (memory of a server, requests a second) stands in the table as "not measured here".

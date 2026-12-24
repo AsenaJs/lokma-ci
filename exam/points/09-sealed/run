@@ -1,6 +1,10 @@
 for name in hello server open; do
   "$LOKMA" build --compile --sealed --minify "$name.ts" --outfile "made-$name" > log 2>&1
   echo "code $?"
+  if [ ! -f "made-$name" ]; then
+    grep -o -e '--sealed is not there yet for this system: .*' log || cat log
+    exit
+  fi
   printf '%s\t%s\t%s\n' "$MODE" "size of a sealed program ($name), bytes" "$(wc -c < "made-$name" | tr -d ' ')" >> "$NUMBERS"
   mkdir -p empty
   mv "made-$name" empty/
@@ -14,6 +18,5 @@ sealed=$(wc -c < empty/made-open | tr -d ' ')
 if [ "$sealed" -lt $((plain - 2000000)) ]; then
   echo 'the sealed one is smaller'
 else
-  echo 'the sealed one is not smaller'
-  printf '%s\t%s\t%s\n' "$MODE" 'size of the same program (open), not sealed, bytes' "$plain" >> "$NUMBERS"
+  echo "the sealed one has $sealed bytes, the other $plain"
 fi

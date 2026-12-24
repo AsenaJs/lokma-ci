@@ -1,0 +1,1 @@
+`Date` keeps the offset of a zone in whole minutes, so local times from before the time zones are off by the seconds of local mean time. For midnight on 1 June 1880 in Istanbul Lokma says 22:04:00 UTC and Bun 22:03:04, in Kolkata 18:39:00 and 18:38:50, in New York 04:56:00 and 04:56:02. `toLocaleString` has the seconds

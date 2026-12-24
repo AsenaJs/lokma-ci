@@ -227,7 +227,12 @@ done
   elif [ "$absent" -gt 0 ]; then
     echo "**Not decided: nothing wrong, but $absent not run.**"
   else
-    echo '**Passed: every point ran and is right.**'
+    differ=$(grep -c '| known' "$rows")
+    if [ "$differ" = 0 ]; then
+      echo '**Passed: every point ran and is right.**'
+    else
+      echo "**Passed: every point ran, $differ of them with a known difference, the others are right.**"
+    fi
   fi
 } > "$work/table"
 cat "$work/table"
