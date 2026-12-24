@@ -142,6 +142,7 @@ jobs:
           docker run -d --name tests --init --hostname tests \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined --cap-add SYS_PTRACE \
             --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.lo.disable_ipv6=0 \
+            --sysctl net.ipv4.ip_unprivileged_port_start=1024 \
             --shm-size 2g --memory 14g --memory-swap 14g \
             --tmpfs /tmp:rw,exec,size=3g,mode=1777 --tmpfs /home/tester:rw,exec,size=1g,mode=1777 \
             -v "$PWD/work/bun:/work/bun" -v "$PWD/work/out:/work/out" -v "$PWD/work/binary:/work/binary:ro" \
