@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   engine:
-    runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-26","windows-x64":"windows-2025"}')[inputs.system] }}
+    runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","windows-x64":"windows-2025"}')[inputs.system] }}
     timeout-minutes: ${{ inputs.tests == 'jit' && 15 || 45 }}
     defaults:
       run:
