@@ -165,7 +165,6 @@ lokma_build() {
   cd "$source"
   GITHUB_SHA=$(git rev-parse HEAD)
   export GITHUB_SHA
-  export CCC_OVERRIDE_OPTIONS="# s/-Wl,--icf=safe/-Wl,--icf=safe,--thinlto-cache-dir=${kept//\//\\/}\/downloads\/thinlto,--thinlto-cache-policy=cache_size_bytes=1g/"
   if [ -f "$build/rust-target/plan.json" ]; then
     cargo fetch --locked -q
     cargo fetch --locked -q --manifest-path "$(rustc --print sysroot)/lib/rustlib/src/rust/library/Cargo.toml"
