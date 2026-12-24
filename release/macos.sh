@@ -125,7 +125,9 @@ pack() {
   local packer=$source/packages/lokma/pack.ts packed=$root/packed
   mkdir -p "$packed"
   [ -f "$packer" ] || { echo "this source has no packages/lokma/pack.ts" >&2; exit 1; }
-  "$tools/bun/bun" "$packer" --system darwin-arm64 --binary "$out/lokma" --out "$packed"
+  local words=(--system darwin-arm64 --binary "$out/lokma" --out "$packed")
+  if grep -q -- 'commit:' "$packer"; then words+=(--commit "$(git -C "$source" rev-parse HEAD)"); fi
+  "$tools/bun/bun" "$packer" "${words[@]}"
   shasum -a 256 "$packed"/*.tgz
 }
 
