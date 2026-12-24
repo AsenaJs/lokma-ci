@@ -99,6 +99,14 @@ seconds_of() {
   echo "$seconds"
 }
 
+is_known() {
+  local file
+  for file in "$1/known.txt" "$1/known-$SYSTEM.txt" "$1/known-$SYSTEM"-*.txt; do
+    [ ! -f "$file" ] || ! cmp -s "$file" "$work/answer" || return 0
+  done
+  return 1
+}
+
 ask() {
   local point=$1 mode=$2 from=$here/points/$1 place=$work/$2/$1 lack began
   lack=$(missing "$from")
@@ -137,7 +145,7 @@ ask() {
     answer="**WRONG**, stopped after its time limit ($began s)"
   elif cmp -s "$from/expected.txt" "$work/answer"; then
     answer=right
-  elif { [ -f "$from/known.txt" ] && cmp -s "$from/known.txt" "$work/answer"; } || { [ -f "$from/known-$SYSTEM.txt" ] && cmp -s "$from/known-$SYSTEM.txt" "$work/answer"; }; then
+  elif is_known "$from"; then
     answer=known
     grep -q "^$point: " "$notes" || echo "$point: known difference, $(content "$from/known.md")" >> "$notes"
   else
