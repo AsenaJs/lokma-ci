@@ -204,7 +204,12 @@ T
   try hello "hello 42" 20 "$lokma" hello.js
   try server "served 5 darwin arm64" 30 "$lokma" serve.ts
   try languages "24 Aralık 21:00:00 12,34,567.5 aäz" 30 "$lokma" languages.ts
-  try load "load " 60 "$lokma" load.ts
+  try load "load 936082" 60 "$lokma" load.ts
+  try "load with LOKMA_JIT=40" "load 936082" 60 env LOKMA_JIT=40 "$lokma" load.ts
+  try "memory with LOKMA_JIT=40" "1088890 200000 true" 60 env LOKMA_JIT=40 "$lokma" memory.ts
+  echo "jit by itself: $("$lokma" -p process.versions.jit 2>&1 || true), with LOKMA_JIT=40: $(LOKMA_JIT=40 "$lokma" -p process.versions.jit 2>&1 || true)"
+  "$lokma" load.ts || true
+  LOKMA_JIT=40 "$lokma" load.ts || true
   try memory "1088890 200000 true" 60 "$lokma" memory.ts
   try sqlite 1 30 "$lokma" -e 'import { Database } from "bun:sqlite"; console.log(new Database(":memory:").query("select 1 as one").get().one)'
   try "backend webkit" "not available in Lokma yet" 30 "$lokma" -e 'try { new Bun.WebView({ backend: "webkit" }) } catch (error) { console.log(error.message) }'
@@ -220,6 +225,7 @@ T
   if [ -x served ]; then
     try "signature of the compiled program" "" 60 codesign --verify --strict served
     try "compiled program" "served 5 darwin arm64" 30 ./served
+    try "compiled program with LOKMA_JIT=1" "served 5 darwin arm64" 60 env LOKMA_JIT=1 ./served
     stat -f '%z bytes, compiled' served
   fi
   stat -f '%z bytes, lokma' "$lokma"
