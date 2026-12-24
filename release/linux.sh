@@ -209,7 +209,12 @@ T
       ./lokma hello.ts
       ./lokma build --compile hello.ts --outfile hello > /dev/null
       ./hello
-      rm hello'
+      for way in --no-trim --trim --sealed; do
+        ./lokma build --compile "$way" hello.ts --outfile hello > told 2>&1 || { cat told; exit 1; }
+        echo "$way $(stat -c %s hello) bytes: $(grep -i -E "trim|sealed|cut" told | head -n 1)"
+        ./hello
+      done
+      rm hello told'
   done
   sudo rm -rf "$work"
 }
