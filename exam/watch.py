@@ -3,7 +3,9 @@
 Linux: everything runs in a network of its own, where every address of the world leads back to it. A small name server
 answers every question and writes the name down, and a packet socket sees every other address. Nothing gets out.
 Where the environment names a proxy on this machine, one that writes down and refuses stands in its place.
-macOS: tcpdump writes down the packets with the name of their process. The network is the real one.
+macOS: a library that dyld loads into the program (watch-mac.c) writes down the names it asks for, the addresses, and the
+programs it starts, with their arguments. Beside it tcpdump writes down the packets with the name of their process, where
+that is allowed. The network is the real one.
 
 First the watcher is watched: programs ask for names and for an address. When they are not seen, nothing else is
 believed and the point is "not run".
@@ -99,9 +101,48 @@ def lines(process):
             seen.append(f"{address} port {port}")
 
 
+names = {}
+
+
+def named(asked):
+    """An address by the name that was answered with it, in this run or an earlier one."""
+    address, port, _ = asked.partition(" port ")
+    return names.get(address, asked) if port else asked
+
+
+def asked_on_mac(text):
+    """What the library has written down, as names and addresses. What a program is started with counts as asked for when
+    it names a host, and a program that is made for the network counts by itself."""
+    found = []
+    for line in text.splitlines():
+        what, which, _ = (line.split("\t") + ["", ""])[:3]
+        if what == "answer":
+            address, _, name = which.partition(" ")
+            names[address] = name.rstrip(".")
+        elif what == "name" and which not in ("", "localhost", "0.0.0.0", "::", "127.0.0.1", "::1"):
+            found.append(which.rstrip("."))
+        elif what == "address" and not re.match(r"127\.|::1 |::ffff:127\.|0\.0\.0\.0 |:: ", which):
+            found.append(which)
+        elif what == "program":
+            path, _, arguments = which.partition(" ")
+            if pathlib.Path(path).name in own - {"curl"} or pathlib.Path(path).name in ("sh", "bash", "zsh"):
+                continue
+            hosts = re.findall(r"\w+://([^/\s:'\"]+)", arguments)
+            found += hosts or ([which[:120]] if pathlib.Path(path).name in ("curl", "wget", "git", "ssh", "nc", "open") else [])
+    return found
+
+
 def prepare():
     if mac:
-        process = subprocess.Popen(["sudo", "-n", "tcpdump", "-i", "pktap,all", "-k", "NPE", "-n", "-l", "tcp[tcpflags] & tcp-syn != 0 or udp or ip6"],
+        built = subprocess.run(["xcrun", "clang", "-arch", "arm64", "-arch", "arm64e", "-O1", "-dynamiclib", "-o", str(folder / "watch.dylib"),
+                                str(pathlib.Path(__file__).resolve().with_name("watch-mac.c"))], capture_output=True, text=True)
+        if built.returncode:
+            print(f"watch: not run, the library for macOS does not compile: {built.stderr[:300]}")
+            sys.exit(3)
+        environment.update(DYLD_INSERT_LIBRARIES=str(folder / "watch.dylib"), WATCH_LOG=str(folder / "log"))
+        if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
+            return None
+        process = subprocess.Popen(["sudo", "-n", "tcpdump", "-i", "pktap,all", "-n", "-l", "-k", "tcp[tcpflags] & tcp-syn != 0 or udp or ip6"],
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
         threading.Thread(target=lines, args=(process,), daemon=True).start()
         time.sleep(3)
@@ -123,10 +164,11 @@ def prepare():
     threading.Thread(target=packets, args=(wire,), daemon=True).start()
 
 
-def run(command, seconds=20, stop=None, **more):
+def run(command, seconds=20, stop=None, where=None, **more):
     """Runs a command, waits for what it leaves behind, and gives what was asked for meanwhile and how it ended."""
     del seen[:]
-    process = subprocess.Popen(command, cwd=place, env={**environment, **more}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    (folder / "log").unlink(missing_ok=True)
+    process = subprocess.Popen(command, cwd=where or place, env={**environment, **more}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, start_new_session=True)
     if stop:
         time.sleep(1.5)
@@ -138,7 +180,9 @@ def run(command, seconds=20, stop=None, **more):
         os.killpg(process.pid, signal.SIGKILL)
         out, code = process.communicate()[0], "stopped"
     time.sleep(2 if mac else 0.7)
-    return list(dict.fromkeys(seen)), code, out.decode("utf-8", "replace")
+    if mac and (folder / "log").exists():
+        seen.extend(asked_on_mac((folder / "log").read_text("utf-8", "replace")))
+    return list(dict.fromkeys(named(one) for one in seen)), code, out.decode("utf-8", "replace")
 
 
 helper = None
@@ -154,7 +198,7 @@ try:
     (place / "hello.ts").write_text('console.log("hello");\n')
     (place / "one.test.ts").write_text('import { expect, test } from "bun:test";\ntest("one", () => expect(1).toBe(1));\n')
     (place / "server.ts").write_text('Bun.serve({ port: 0, fetch: () => new Response("") });\n')
-    (place / "package.json").write_text('{ "name": "watched", "scripts": { "say": "lokma hello.ts || echo no", "again": "bun -p 1" } }\n')
+    (place / "package.json").write_text('{ "name": "watched", "scripts": { "say": "lokma hello.ts || echo no", "again": "bun -p 1", "ask": "lokma ask.ts" } }\n')
     helper = prepare()
     print(subprocess.run([lokma, "--revision"], env=environment, capture_output=True, text=True).stdout.strip())
     controls = {
@@ -163,7 +207,12 @@ try:
     }
     controls = {what: (run([lokma, "-e", code])[0], wanted) for what, (code, wanted) in controls.items()}
     controls["a name asked by fetch"] = (run([lokma, "-e", 'await fetch("http://fetch.lokma-exam.example/").catch(() => {})'])[0], "fetch.lokma-exam.example")
-    controls["a name asked by curl"] = (run(["curl", "-s", "-m", "2", "http://curl.lokma-exam.example/"])[0], "curl.lokma-exam.example")
+    by_curl = ["curl", "-s", "-m", "2", "http://curl.lokma-exam.example/"]
+    if mac:
+        by_curl = [lokma, "-e", f"Bun.spawnSync({by_curl!r})"]
+        (place / "ask.ts").write_text('await fetch("http://script.lokma-exam.example/").catch(() => {});\n')
+        controls["a name asked by a script of package.json"] = (run([lokma, "run", "ask"])[0], "script.lokma-exam.example")
+    controls["a name asked by curl"] = (run(by_curl)[0], "curl.lokma-exam.example")
     blind = [what for what, (found, wanted) in controls.items() if wanted not in found]
     if blind:
         print(f"watch: not run, the watcher does not see {', '.join(blind)}: {controls}")
@@ -197,6 +246,12 @@ try:
         ("init --yes", ["bash", "-c", 'mkdir i && cd i && "$0" init --yes', lokma], npm, {}),
         ("create with a template that npm does not have", [lokma, "create", "_nowhere", "c"], npm, {}),
     ]
+    if mac:
+        (place / "i").mkdir()
+        (place / "near").mkdir()
+        (place / "near" / "package.json").write_text('{ "name": "near", "version": "1.0.0" }\n')
+        watched = [("init --yes", [lokma, "init", "--yes"], npm, {"where": place / "i"}) if one[0] == "init --yes" else one for one in watched]
+        watched.append(("install of a package beside it", [lokma, "install", "./near"], npm, {}))
     for what, command, allowed, more in watched:
         found, code, out = run(command, **more)
         bad = [one for one in found if one not in allowed]
