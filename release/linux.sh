@@ -223,8 +223,10 @@ pack() {
   local packer=$source/packages/lokma/pack.ts packed=$root/packed
   mkdir -p "$packed"
   [ -f "$packer" ] || { echo "this source has no packages/lokma/pack.ts" >&2; exit 1; }
-  bun "$packer" --system "$system" --binary "$out/lokma" --out "$packed"
-  [ "$system" != linux-x64 ] || bun "$packer" --out "$packed"
+  local commit=()
+  if grep -q -- 'commit:' "$packer"; then commit=(--commit "$(git -C "$source" rev-parse HEAD)"); fi
+  bun "$packer" --system "$system" --binary "$out/lokma" --out "$packed" "${commit[@]}"
+  [ "$system" != linux-x64 ] || bun "$packer" --out "$packed" "${commit[@]}"
   sha256sum "$packed"/*.tgz
 }
 
