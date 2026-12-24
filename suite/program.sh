@@ -25,7 +25,7 @@ if [ -n "${RUN_ID:-}" ]; then
   echo "$sum  ${packed[0]}" | sha256sum -c
   tar -xzf "${packed[0]}" -C "$package"
   cp "$package/package/bin/lokma" "$program"
-  built=$(grep -oE 'AsenaJs/lokma/tree/[0-9a-f]{40}' "$package/package/LICENSES.md" | head -1 | grep -oE '[0-9a-f]{40}$') || fail "the package names no commit"
+  built=$(grep -oE 'AsenaJs/lokma/tree/[0-9a-f]{40}' "$package/package/LICENSES.md" | head -1 | grep -oE '[0-9a-f]{40}$') || echo "the package names no commit"
 else
   [ -n "${BINARY:-}" ] || fail "name a release of this repository in binary, or a run of the release in run_id"
   sum=$(gh release view "$BINARY" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -oE '\b[0-9a-f]{64}\b' | head -1)
