@@ -1,0 +1,12 @@
+Does Lokma's machine code run on a real Mac with an Apple chip?
+
+1. Open the program "Terminal".
+2. Type   sh   and a space, then drag the file run.sh from this folder into the window, and press Enter.
+3. Wait about a minute. The last line begins with RIGHT or WRONG.
+4. Send back that line, or better the file result.txt that is now in this folder.
+
+Nothing is installed, nothing goes to the internet, and nothing is written outside of this folder. macOS marks files from the
+internet and does not start programs with that mark that Apple has not checked. run.sh takes the mark off the files in this
+folder, and off no others. To undo everything, delete the folder.
+
+result.txt holds the chip, the version of macOS, whether the Mac is a virtual one, and the results. No name, no address.

@@ -1,0 +1,73 @@
+name: A folder that asks a real Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Linux only tries the script, the folder comes from a Mac
+        type: choice
+        options: [macos-15, macos-latest, ubuntu-24.04-arm]
+        default: macos-15
+      commit:
+        description: Full commit of AsenaJs/lokma
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  folder:
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 20
+    env:
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - name: Source
+        run: |
+          at() {
+            git init -q "$1"
+            git -C "$1" remote add origin "$2"
+            [ -z "${4:-}" ] || git -C "$1" sparse-checkout set --no-cone $4
+            git -C "$1" fetch -q --depth 1 --filter=blob:none origin "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+          }
+          at ci "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          at lokma https://github.com/AsenaJs/lokma.git "$COMMIT" "/src/quickjs/ /entitlements.plist"
+          at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
+      - name: Compiler
+        run: |
+          if [ "$(uname -s)" = Darwin ]; then
+            brew install --quiet llvm
+            echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          else
+            wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+            echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq clang-23 lld-23
+            echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+          fi
+      - name: Folder
+        run: sh ci/probe/real-mac/build.sh lokma quickjs-ng folder/lokma-real-mac
+      - name: Try it
+        run: |
+          cp -r folder/lokma-real-mac tried
+          sh tried/run.sh
+      - name: It has to say WRONG when something is
+        run: |
+          cp -r folder/lokma-real-mac still
+          mv still/engine still/real
+          printf '%s\n' '#!/bin/sh' 'LOKMA_JIT=0 exec ./real "$@"' > still/engine
+          cp -r folder/lokma-real-mac killed
+          mv killed/engine killed/real
+          printf '%s\n' '#!/bin/sh' '[ "$LOKMA_JIT" = 0 ] || kill -9 $$' 'exec ./real "$@"' > killed/engine
+          for folder in still killed; do
+            chmod +x $folder/real
+            if sh $folder/run.sh; then echo "FAIL  $folder was not seen"; exit 1; fi
+          done
+      - name: Keep the folder
+        if: startsWith(inputs.system, 'macos')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: lokma-real-mac
+          path: folder/lokma-real-mac
+          retention-days: 30
