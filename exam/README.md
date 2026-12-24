@@ -65,6 +65,10 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 - The files of test262: the stock Bun fails the same ones.
 - The files of quickjs-ng: they ask for the texts of its errors, and Lokma gives those of Bun, or they ask for something that Lokma does as Bun, such as the order after a comparison that answers `false`. A file ends at its first difference, what comes after it is not asked. The number of errors that quickjs-ng prints does not count them.
 
+## Connections
+
+`exam/watch.sh <path of lokma> <system>` watches what a finished program asks for by itself, in the environment of a stranger. On Linux it needs python3, `ip` and either a user who may make a network of its own or, at GitHub, `sudo`: everything runs in a network where every address leads back to the watcher, and nothing gets out. On macOS `tcpdump` watches the real network. Programs whose requests are known run first, and when one of them is not seen, the answer is "not run". The table names everything that was asked for. A command that asks for more than its user did is wrong.
+
 ## Claims
 
 `exam/claims.sh <path of lokma> <system> <README.md of the package>` measures again what the README of the package says. It needs python3. Every file and every console session is taken out of the text and run, so a new example is asked without a change here. Sizes have to round to the number in the README. What needs a quiet computer (memory of a server, requests a second) stands in the table as "not measured here".

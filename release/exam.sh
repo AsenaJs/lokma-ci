@@ -17,7 +17,7 @@ part() {
   echo "::group::$*"
   "$@" || code=$?
   echo "::endgroup::"
-  echo "exit $code: $1 $2"
+  echo "exit $code: $2"
   case $code in
     0) ;;
     3) [ "$worst" != 0 ] || worst=3 ;;
@@ -27,6 +27,16 @@ part() {
 case $system in macos-*) part bash ci/release/macos.sh proof "$program" ;; esac
 part bash ci/exam/run.sh "$program" "$system"
 case $system in linux-*) part bash ci/exam/containers.sh "$program" "$system" ;; esac
+part bash ci/exam/watch.sh "$program" "$system"
+source=source/src/lokma
+mkdir -p "$source/tests"
+from=https://raw.githubusercontent.com/AsenaJs/lokma/${COMMIT:-lokma}/src/lokma
+if curl -sSfL -o "$source/tests/stranger.sh" "$from/tests/stranger.sh" && curl -sSfL -o "$source/version.json" "$from/version.json"; then
+  part bash "$source/tests/stranger.sh" "$program"
+else
+  echo "stranger.sh is not in this source"
+  [ "$worst" != 0 ] || worst=3
+fi
 main=$(ls packed/lokma-[0-9]*.tgz 2> /dev/null || true)
 if [ -n "$main" ]; then
   unpack "$main" main

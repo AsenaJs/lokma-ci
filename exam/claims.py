@@ -17,7 +17,9 @@ import tempfile
 lokma, system, readme = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2].replace("macos", "darwin"), sys.argv[3]
 text = pathlib.Path(readme).read_text(encoding="utf-8")
 flat = re.sub(r"\s+", " ", text)
-cuts = system == "linux-x64"
+cuts = system.startswith("linux")
+marks = system == "linux-x64"
+place = r"On Linux(?: x64(?: and arm64)?)?" if marks else r"On Linux(?: x64 and arm64)?"
 rows = []
 wrong = 0
 
@@ -51,11 +53,14 @@ def compiled(name, *flags):
 
 
 def says(sentence):
-    return sentence in flat
+    return re.search(sentence, flat) is not None
 
 
-def size(claim, sentence, stated, bytes_, out=""):
-    if not says(sentence):
+def size(claim, sentence, bytes_, out=""):
+    """`sentence` is a pattern whose only group is the number of megabytes."""
+    found = re.search(sentence, flat)
+    stated = int(found[1]) if found else None
+    if not found:
         row(claim, "", f"the README does not say \"{sentence}\"", False)
     elif bytes_ is None:
         row(claim, "", out.strip()[-300:], False)
@@ -103,7 +108,7 @@ try:
     sessions = [body for language, body in blocks if language == "console"]
     row("files and sessions in the README", "found", f"{files} and {len(sessions)}", files >= 5 and len(sessions) >= 5)
     for session in sessions:
-        if "LOKMA_CUT=" in session and not cuts:
+        if "LOKMA_CUT=" in session and not marks:
             rows.append((f"`{session.splitlines()[0][2:]}`", "does not apply", "Linux x64 alone"))
             continue
         for part in re.split(r"^\$ ", session, flags=re.M)[1:]:
@@ -121,26 +126,27 @@ try:
     whole = lokma.stat().st_size
     hello, out = compiled("plain")
     if cuts:
-        size("hello, compiled", "On Linux x64 `hello` is about 20 MB", 20, hello, out)
+        size("hello, compiled", place + r" `hello` is about (\d+) MB", hello, out)
         speaks, out = compiled("speaks")
-        size("a program that names a language, more than hello", "it carries all of them and is about 9 MB larger", 9, speaks and hello and speaks - hello, out)
+        size("a program that names a language, more than hello", r"it carries all of them and is about (\d+) MB larger", speaks and hello and speaks - hello, out)
         kept, out = compiled("plain", "--keep=locale:de")
         row("--keep=locale:de keeps the languages", "right", f"{kept or 0:,} bytes", bool(kept and hello and kept > hello + 5_000_000))
         everything, out = compiled("plain", "--no-trim")
         row("--no-trim keeps everything", "right", f"{everything or 0:,} bytes, lokma has {whole:,}", bool(everything and everything > whole * 0.9))
+    if marks:
         environment["LOKMA_CUT"] = "mark"
         marked, out = compiled("plain", "--sealed")
-        size("hello with LOKMA_CUT=mark", "This `hello` is 3 MB", 3, marked, out)
+        size("hello with LOKMA_CUT=mark", r"This `hello` is (\d+) MB", marked, out)
         (folder / "kept").mkdir()
         code, out = run(["bash", "-c", "lokma build --compile --sealed --keep=p:Bun.gzipSync hidden.ts --outfile kept/hidden && kept/hidden"], 120)
         row("hidden.ts runs with the --keep that its message names", "right", out.strip().split("\n")[-1][:200], code == 0 and out.strip().split("\n")[-1].isdigit())
         del environment["LOKMA_CUT"]
-    else:
+    if not cuts:
         row("a compiled program is as large as the whole runtime", "right", f"{hello or 0:,} bytes, lokma has {whole:,}",
-            says("On Linux arm64 and macOS a compiled program is as large as the whole runtime") and bool(hello and hello > whole * 0.9))
+            says("On macOS,? a compiled program is as large as the whole runtime") and bool(hello and hello > whole * 0.9))
         for flag in ("--sealed", "--trim"):
             made, out = compiled("plain", flag)
-            row(f"{flag} ends with a message", "right", out.strip()[-200:], made is None and "only on Linux x64" in out)
+            row(f"{flag} ends with a message", "right", out.strip()[-200:], made is None and "only on Linux" in out)
     if system.startswith("linux"):
         newest = newest_glibc(lokma.read_bytes())
         stated = re.search(r"glibc (\d+)\.(\d+) or newer", flat)

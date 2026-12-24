@@ -147,7 +147,8 @@ ask() {
     *WRONG*)
       wrong=$((wrong + 1))
       echo "WRONG     $point ($mode), $began s. Expected (-) and answered (+):"
-      diff -u "$from/expected.txt" "$work/answer" | sed 1,2d > "$work/diff"
+      [ -f "$from/expected.txt" ] || echo '    this point has no expected.txt, that is a fault of the exam'
+      cat "$from/expected.txt" 2> /dev/null | diff -u - "$work/answer" | sed 1,2d > "$work/diff"
       show "$work/diff"
       echo '    errors:'
       show "$work/err"

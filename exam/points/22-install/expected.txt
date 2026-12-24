@@ -1,0 +1,8 @@
+code 0
+ms is the one that is meant: true
+172800000 1 minute
+code 0
+172800000 1 minute
+code 0
+{}
+exit 0

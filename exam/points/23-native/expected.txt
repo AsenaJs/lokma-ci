@@ -1,0 +1,8 @@
+code 0
+rollup is the one that is meant: true
+const used = (n) => n * 21;
+
+console.log(used(2));
+
+PARSE_ERROR
+exit 0
