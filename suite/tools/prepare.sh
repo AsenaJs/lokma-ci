@@ -5,7 +5,7 @@ echo "Server = https://archive.archlinux.org/repos/$SNAPSHOT/\$repo/os/\$arch" >
 pacman --disable-sandbox --noconfirm --noprogressbar -Syyuu --needed \
   clang llvm lld cmake ninja meson nodejs npm node-gyp python python-setuptools git openssh openssl sqlite curl wget jq \
   ripgrep fd unzip zip zstd brotli lsof gdb rust zig perl procps-ng psmisc iproute2 openbsd-netcat socat which \
-  util-linux inetutils > /var/log/pacman-run.log 2>&1 || { tail -40 /var/log/pacman-run.log; exit 1; }
+  util-linux inetutils docker > /var/log/pacman-run.log 2>&1 || { tail -40 /var/log/pacman-run.log; exit 1; }
 
 echo 'tester:x:1000:1000::/home/tester:/bin/bash' >> /etc/passwd
 echo 'tester:x:1000:' >> /etc/group
