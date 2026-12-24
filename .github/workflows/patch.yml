@@ -1,0 +1,165 @@
+name: A patch of the engine
+
+run-name: ${{ inputs.name || inputs.commit }}, ${{ inputs.jobs }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Branch or commit of AsenaJs/lokma
+        type: string
+        required: true
+      name:
+        description: What the run is called. A new run with the same name ends the one before
+        type: string
+        default: ''
+      jobs:
+        description: all, or some of units engine headers arm64 macos, separated by spaces. macos is never in all, the Macs are few
+        type: string
+        default: all
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: patch-${{ inputs.name || inputs.commit }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  JOBS: ${{ inputs.jobs }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - id: plan
+        env:
+          ASKED: ${{ inputs.commit }}
+        run: |
+          if [[ $ASKED =~ ^[0-9a-f]{40}$ ]]; then
+            commit=$ASKED
+          else
+            commit=$(git ls-remote https://github.com/AsenaJs/lokma.git "refs/heads/$ASKED" | cut -f1)
+          fi
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "no such branch, and a commit has 40 digits: $ASKED" >&2; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "$ASKED is $commit"
+
+  units:
+    needs: plan
+    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'units')
+    name: units ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      PART: ${{ matrix.part }}
+    steps:
+      - &this
+        name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - &source
+        name: Source
+        run: bash ci/patch/source.sh "$COMMIT" lokma
+      - &compiler
+        name: Compiler and Bun
+        run: bash ci/patch/compiler.sh
+      - name: Units
+        run: bash ci/patch/units.sh lokma 8 "$PART"
+
+  engine:
+    needs: plan
+    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'engine')
+    name: engine ${{ matrix.how }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        how: ['0', '1', compare]
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      HOW: ${{ matrix.how }}
+    steps:
+      - *this
+      - *source
+      - *compiler
+      - name: Engine
+        run: bash ci/patch/engine.sh lokma quickjs-ng "$HOW"
+
+  headers:
+    needs: plan
+    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'headers')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - *this
+      - *source
+      - *compiler
+      - name: Headers
+        run: bash ci/patch/headers.sh lokma
+
+  arm64:
+    needs: plan
+    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'arm64')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - *this
+      - *source
+      - *compiler
+      - name: Units that hold machine code
+        run: bash ci/patch/units.sh lokma 1 "jit engine core promise captured"
+
+  macos:
+    needs: plan
+    if: contains(inputs.jobs, 'macos')
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - *this
+      - *source
+      - *compiler
+      - name: Units that hold machine code
+        run: bash ci/patch/units.sh lokma 1 "jit engine core promise captured"
+
+  verdict:
+    needs: [plan, units, engine, headers, arm64, macos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - run: |
+          said=$(jq -r 'to_entries[] | select(.key != "plan") | "\(.key) \(.value.result)"' <<< "$RESULTS")
+          left=$(grep -v ' success$' <<< "$said" | grep -v '^macos skipped$' | tr '\n' ' ')
+          if [ -z "$left" ] && [[ $COMMIT =~ ^[0-9a-f]{40}$ ]]; then
+            line="@@ $COMMIT all jobs were there: units 8, engine 3, headers 1, arm64 1, macos $(grep -c '^macos success$' <<< "$said")"
+          else
+            line="@@ $COMMIT NOT ALL: ${left:-no commit}"
+          fi
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$left" ]
