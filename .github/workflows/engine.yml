@@ -85,6 +85,7 @@ jobs:
             git -C "$1" fetch -q --depth 1 "$2" "$3"
             git -C "$1" checkout -q FETCH_HEAD
           }
+          at ci "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
           at quickjs-ng/test262 https://github.com/tc39/test262.git "$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')"
       - name: Tests
@@ -97,5 +98,10 @@ jobs:
             jit) sh src/quickjs/tests/run.sh --quick jit ;;
             quick) sh src/quickjs/tests/run.sh --quick ;;
             full) sh src/quickjs/tests/run.sh ;;
-            engine) sh src/quickjs/tests/jit/engine.sh ../quickjs-ng ;;
+            engine)
+              case $SYSTEM in
+                windows-x64) sh src/quickjs/tests/jit/engine.sh ../quickjs-ng ;;
+                *) bash ../ci/exam/engine.sh . ../quickjs-ng ;;
+              esac
+              ;;
           esac

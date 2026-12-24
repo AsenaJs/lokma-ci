@@ -14,5 +14,6 @@ sealed=$(wc -c < empty/made-open | tr -d ' ')
 if [ "$sealed" -lt $((plain - 2000000)) ]; then
   echo 'the sealed one is smaller'
 else
-  echo "sealed $sealed, not sealed $plain"
+  echo 'the sealed one is not smaller'
+  printf '%s\t%s\t%s\n' "$MODE" 'size of the same program (open), not sealed, bytes' "$plain" >> "$NUMBERS"
 fi

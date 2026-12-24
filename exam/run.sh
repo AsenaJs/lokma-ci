@@ -111,7 +111,7 @@ ask() {
   fi
   mkdir -p "$work/$mode/home"
   cp -R "$from" "$place"
-  rm -f "$place/expected.txt" "$place/known.txt" "$place/known.md"
+  rm -f "$place/expected.txt" "$place"/known*
   cd "$place" || exit 2
   export HOME=$work/$mode/home MODE=$mode
   began=$SECONDS
@@ -136,7 +136,7 @@ ask() {
     answer="**WRONG**, stopped after its time limit ($began s)"
   elif cmp -s "$from/expected.txt" "$work/answer"; then
     answer=right
-  elif [ -f "$from/known.txt" ] && cmp -s "$from/known.txt" "$work/answer"; then
+  elif { [ -f "$from/known.txt" ] && cmp -s "$from/known.txt" "$work/answer"; } || { [ -f "$from/known-$SYSTEM.txt" ] && cmp -s "$from/known-$SYSTEM.txt" "$work/answer"; }; then
     answer=known
     grep -q "^$point: " "$notes" || echo "$point: known difference, $(content "$from/known.md")" >> "$notes"
   else
@@ -183,7 +183,7 @@ for point in "$@"; do
       all) export LOKMA_JIT=1 ;;
     esac
     if [ "$mode" != delivered ] && [ -f "$here/points/$point/once" ]; then
-      answer='as delivered'
+      answer='not asked again'
     else
       ask "$point" "$mode"
     fi

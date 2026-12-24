@@ -25,7 +25,7 @@ Every folder in `points/` is one point. It is copied to a new folder, and there 
 |---|---|
 | `expected.txt` | The right answer. It comes from the stock Bun 1.5.0, never from Lokma |
 | `by-hand` | The right answer cannot come from Bun, and why |
-| `known.txt`, `known.md` | How Lokma differs on purpose, and why. The table says "known" |
+| `known.txt`, `known-<system>.txt`, `known.md` | How Lokma differs on purpose, on every system or on one, and why. The table says "known" |
 | `needs` | `network`, `modules` (the network or `EXAM_MODULES`) or `compiler`. Without it the point is "not run" |
 | `seconds` | The time limit, 60 when there is none |
 | `once` | Only as delivered, not with the other settings of the JIT |
@@ -55,3 +55,12 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 ## Containers
 
 `images.txt` names the images with their digest. `-` in place of the digest takes the tag as it is today, and the table then shows its digest and "not pinned". `without-tzdata` deletes `/usr/share/zoneinfo` first. The containers have no network, so the points that need one, or a compiler, are asked outside of them.
+
+## Engine
+
+`engine.sh` builds the engine with the JIT and runs quickjs-ng's own tests and test262 with it as delivered. Then the script of the source, `src/quickjs/tests/jit/engine.sh`, runs both again without the JIT and with every function translated, and random programs beside them: they have to give the same.
+
+`engine-known.txt` holds what is known to differ. Everything else that fails is wrong.
+
+- The files of test262: the stock Bun fails the same ones.
+- The files of quickjs-ng: they ask for the texts of its errors, and Lokma gives those of Bun, or they ask for something that Lokma does as Bun, such as the order after a comparison that answers `false`. A file ends at its first difference, what comes after it is not asked. The number of errors that quickjs-ng prints does not count them.

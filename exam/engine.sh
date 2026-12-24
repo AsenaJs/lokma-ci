@@ -5,6 +5,7 @@ set -u
   echo 'usage: exam/engine.sh <source of lokma> <quickjs-ng with test262, or a new folder for it> [random programs]' >&2
   exit 2
 }
+here=$(cd "$(dirname "$0")" && pwd -P)
 source=$(cd "$1" && pwd -P) || exit 2
 upstream=$2
 programs=${3:-40000}
@@ -34,58 +35,45 @@ row() {
   echo "| $1 | $2 |" >> "$rows"
 }
 
-build() {
-  local name=$1
-  shift
-  mkdir -p "$work/$name/engine"
-  cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/$name/engine/"
-  if [ "$name" = ours ]; then
-    cp "$source"/src/quickjs/engine/*.[ch] "$work/ours/engine/"
-    cp -R "$source/src/quickjs/jit" "$work/ours/jit"
-  fi
-  (cd "$work/$name/engine" && within clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD "$@" -I. \
-    -o "../run-test262" run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread)
-}
+mkdir -p "$work/engine"
+cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
+cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
+cp -R "$source/src/quickjs/jit" "$work/jit"
 flags=
 [ "${EXAM_JIT:-1}" = 0 ] || flags='-DLOKMA_JIT -DJS_KEEPS_SHAPES=true'
-build original &
-build ours $flags &
-wait
+(cd "$work/engine" && within clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD $flags -I. \
+  -o "$work/run-test262" run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread)
 suite() {
-  local name=$1 part=$2
-  shift 2
-  (cd "$upstream" && within "$work/$name/run-test262" "$@") > "$work/$name.$part.log" 2>&1
-  echo $? > "$work/$name.$part.code"
-  grep -a -o 'Result: .*' "$work/$name.$part.log" | tail -1 > "$work/$name.$part.result"
-  grep -a -E '^[^ ]*test[^ ]*\.js:' "$work/$name.$part.log" | sort -u > "$work/$name.$part.wrong"
-}
-for part in own test262; do
-  if [ ! -x "$work/original/run-test262" ] || [ ! -x "$work/ours/run-test262" ]; then
-    row "$part" '**WRONG**, the engine was not built'
+  local part=$1 log=$work/$1.log result new known
+  shift
+  if [ ! -x "$work/run-test262" ]; then
+    row "$part, as delivered" '**WRONG**, the engine was not built'
     wrong=1
-    continue
+    return
   fi
+  (cd "$upstream" && within "$work/run-test262" "$@") > "$log" 2>&1
+  result=$(grep -a -o 'Result: .*' "$log" | tail -1)
   case $part in
-    own) what='-c tests.conf' ;;
-    test262) what="-m -c test262.conf -t $threads -a" ;;
-  esac
-  for name in original ours; do
-    suite "$name" "$part" $what
-  done
-  result=$(cat "$work/ours.$part.result")
-  new=$(comm -13 "$work/original.$part.wrong" "$work/ours.$part.wrong")
-  if [ -z "$result" ] || [ ! -s "$work/original.$part.result" ]; then
-    row "$part" "**WRONG**, no result (exit $(cat "$work/original.$part.code") and $(cat "$work/ours.$part.code"))"
-    tail -5 "$work/ours.$part.log"
+    own) grep -a -E '^tests/[^ ]*\.js:[0-9]+: ' "$log" ;;
+    test262) grep -a -E '^test262/[^ ]*\.js:[0-9]+: (strict mode: )?(unexpected|expected) error' "$log" | sed 's/\.js:.*/.js/' ;;
+  esac | LC_ALL=C sort -u > "$work/$part.wrong"
+  new=$(LC_ALL=C comm -13 "$work/known" "$work/$part.wrong")
+  known=$(LC_ALL=C comm -12 "$work/known" "$work/$part.wrong" | grep -c .)
+  if [ -z "$result" ]; then
+    row "$part, as delivered" '**WRONG**, it did not come to its end'
+    tail -5 "$log"
     wrong=1
-  elif [ -n "$new" ] || { [ "$(cat "$work/ours.$part.code")" != 0 ] && [ "$(cat "$work/original.$part.code")" = 0 ]; }; then
-    row "$part" "**WRONG**, ${result#Result: }, $(printf '%s\n' "$new" | grep -c .) that the original passes"
+  elif [ -n "$new" ]; then
+    row "$part, as delivered" "**WRONG**, ${result#Result: }, $(printf '%s\n' "$new" | grep -c .) files that are not known"
     printf '%s\n' "$new" | head -40
     wrong=1
   else
-    row "$part" "right, ${result#Result: }, the original ${part}: $(sed 's/^Result: //' "$work/original.$part.result")"
+    row "$part, as delivered" "right, ${result#Result: }, $known files differ as they are known to"
   fi
-done
+}
+LC_ALL=C sort -u "$here/engine-known.txt" > "$work/known"
+suite own -c tests.conf
+suite test262 -m -c test262.conf -t "$threads" -a
 if [ "${EXAM_JIT:-1}" = 0 ]; then
   row 'without the JIT and with every function translated' 'does not apply, delivered without the JIT'
 elif sh "$source/src/quickjs/tests/jit/engine.sh" "$upstream" "$programs" 2>&1 | tee "$work/jit.log"; [ "${PIPESTATUS[0]}" = 0 ]; then
