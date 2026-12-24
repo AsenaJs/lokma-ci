@@ -13,7 +13,7 @@
 | `stamp.py` | Gives every file of the source a time that depends on its content alone. The build decides by names, times and sizes, so finished parts of another run stay valid for files that did not change |
 | `pins.ts` | Addresses, versions and checksums of the tools, read from the source's own `scripts/build/ci-images/spec.ts` |
 | `linux.sh prepare` | Makes room on the machine, adds swap, puts Bun, LLVM, Rust and the files of Ubuntu 20.04 (glibc 2.31, libstdc++ of gcc 13) in place, each checked against its checksum |
-| `linux.sh build` | The build. The finished program is `out/lokma` |
+| `linux.sh build` | The build. The finished program is `out/lokma`. Its two large links share a cache of compiled Rust, so the second does not compile it again |
 | `linux.sh proof` | Size, checksum, the versions of glibc that the program asks for (2.31 at most), and a server and a compiled program in containers of Ubuntu 20.04, Ubuntu 22.04 and Debian 12 |
 | `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
 | `profile_for.py` | Makes a profile of one system fit the build of another one: the build gives every crate a hash that names the system, and it stands in every symbol of Rust. macOS is built on an Intel Mac, where the program cannot run and record, so it takes the last profile of Linux arm64 |

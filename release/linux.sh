@@ -156,6 +156,7 @@ lokma_build() {
   cd "$source"
   GITHUB_SHA=$(git rev-parse HEAD)
   export GITHUB_SHA
+  export CCC_OVERRIDE_OPTIONS="# s/-Wl,--icf=safe/-Wl,--icf=safe,--thinlto-cache-dir=${kept//\//\\/}\/downloads\/thinlto,--thinlto-cache-policy=cache_size_bytes=1g/"
   local options=(--lto=off --trimmable=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads" "-j${JOBS:-4}")
   local profile
   case ${PROFILE:-none} in
