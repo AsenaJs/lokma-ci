@@ -6,9 +6,18 @@ git config --global advice.detachedHead false
 git init -q "$2"
 cd "$2"
 git remote add origin https://github.com/AsenaJs/lokma.git
-git sparse-checkout set --no-cone /src/quickjs/ /src/lokma/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /src/jsc/bindings/js_classes.ts /src/runtime/napi/ /scripts/build/ /src/js/builtins.d.ts /test/v8/v8-module/
+git sparse-checkout set --no-cone /src/quickjs/ /src/lokma/ /src/runtime/napi/ '/src/**/*.ts' '/src/**/*.txt' /scripts/build/ /test/v8/v8-module/
 git fetch -q --depth 1 --filter=blob:none origin "$1"
 git checkout -q FETCH_HEAD
 head=$(git rev-parse HEAD)
 [ "$head" = "$1" ] || { echo "asked for $1, got $head" >&2; exit 1; }
 echo "@@ $head head"
+pins=$(sed -n '/^  nodejs: {/,/^  }/p' scripts/build/ci-images/spec.ts)
+node=$(sed -n 's/^ *version: "\([0-9.]*\)",.*/\1/p' <<< "$pins")
+sum=$(sed -n 's/^ *headers: "\([0-9a-f]*\)",.*/\1/p' <<< "$pins")
+[ -n "$node" ] && [ ${#sum} = 64 ] || { echo "scripts/build/ci-images/spec.ts does not pin the headers of Node as before" >&2; exit 1; }
+cd "${RUNNER_TEMP:?}"
+curl -sSfL -o headers.tar.gz "https://nodejs.org/download/release/v$node/node-v$node-headers.tar.gz"
+echo "$sum *headers.tar.gz" | shasum -a 256 -c - > /dev/null
+tar -xzf headers.tar.gz
+echo "NODE_HEADERS=$RUNNER_TEMP/node-v$node/include/node" >> "$GITHUB_ENV"

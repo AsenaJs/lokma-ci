@@ -9,7 +9,7 @@ upstream=$2 how=$3
 commit=$(git -C "$source" rev-parse HEAD)
 say() { echo "@@ $commit $*"; }
 quoted() { tr '\r' '\n' | sed 's/^/| /'; }
-at() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD; }
+at() { [ -e "$1/.git" ] || { git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD; }; }
 at "$upstream" https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3 || exit 1
 at "$upstream/test262" https://github.com/tc39/test262.git "$(git -C "$upstream" ls-tree HEAD test262 | awk '{ print $3 }')" || exit 1
 upstream=$(cd "$upstream" && pwd)

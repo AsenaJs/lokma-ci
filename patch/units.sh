@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
-[ $# = 3 ] || { echo 'usage: patch/units.sh <source of lokma> <parts> <part, from 0, or names of units, those that this commit has>   each unit with the address and undefined behaviour sanitizers, with a collection at each birth and quickly, without and with the JIT' >&2; exit 2; }
+[ $# = 4 ] || { echo 'usage: patch/units.sh <source of lokma> <quick|full|both> <parts> <part, from 0, or names of units, those that this commit has>
+  quick: each unit without optimization, without and with the JIT; two units at a time
+  full: with the address and undefined behaviour sanitizers without and with the JIT, and with a collection at each birth
+  both: one after the other in the same place' >&2; exit 2; }
+ways=$2
+set -- "$1" "$3" "$4"
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$1" && pwd)
 commit=$(git -C "$source" rev-parse HEAD)
@@ -41,12 +46,25 @@ one() {
   [ $status = 0 ] || quoted < "$log" | head -200
 }
 started=$SECONDS
-for unit in "${mine[@]}"; do
-  one "$unit" full "$([ "$unit" = jit ] && echo asan_jit || echo 'asan stress asan_jit')" > "$logs/$unit.full.said" 2>&1 &
-  one "$unit" quick "$([ "$unit" = jit ] && echo fast_jit || echo 'fast fast_jit')" --quick > "$logs/$unit.quick.said" 2>&1 &
+all() {
+  local unit=$1
+  [ $ways = quick ] || one "$unit" full "$([ "$unit" = jit ] && echo asan_jit || echo 'asan stress asan_jit')" > "$logs/$unit.full.said" 2>&1 &
+  [ $ways = full ] || one "$unit" quick "$([ "$unit" = jit ] && echo fast_jit || echo 'fast fast_jit')" --quick > "$logs/$unit.quick.said" 2>&1 &
   wait
-  cat "$logs/$unit.full.said" "$logs/$unit.quick.said"
+  cat "$logs/$unit".*.said > "$logs/$unit.said"
+  cat "$logs/$unit.said"
+}
+at_once=1
+[ $ways != quick ] || at_once=2
+for unit in "${mine[@]}"; do
+  if [ $at_once = 1 ]; then
+    all "$unit"
+  else
+    while [ "$(jobs -rp | wc -l)" -ge $at_once ]; do wait -n; done
+    all "$unit" &
+  fi
 done
+wait
 echo "$((SECONDS - started)) seconds for ${#mine[@]} units"
 [ ! -e "$logs/wrong" ] || wrong=1
 say "end of $part: $([ $wrong = 0 ] && echo right || echo WRONG)"

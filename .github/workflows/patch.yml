@@ -1,6 +1,6 @@
 name: A patch of the engine
 
-run-name: ${{ inputs.name || inputs.commit }}, ${{ inputs.jobs }}
+run-name: ${{ inputs.name || inputs.commit }}, ${{ inputs.tier }}
 
 on:
   workflow_dispatch:
@@ -10,27 +10,25 @@ on:
         type: string
         required: true
       name:
-        description: What the run is called. A new run with the same name ends the one before
+        description: What the run is called. A new run with the same name and tier ends the one before
         type: string
         default: ''
-      jobs:
-        description: all, or some of units engine headers arm64 macos, separated by spaces. macos is never in all, the Macs are few
-        type: string
-        default: all
+      tier:
+        description: "short: every unit quickly, test262, random programs, headers, on four machines. long: every unit with the sanitizers and a collection at each birth, and arm64, on seven. macos: the units with machine code on a Mac, the Macs are few"
+        type: choice
+        options: [short, long, macos]
+        default: short
         required: true
 
 permissions: {}
 
 concurrency:
-  group: patch-${{ inputs.name || inputs.commit }}
+  group: patch-${{ inputs.tier }}-${{ inputs.name || inputs.commit }}
   cancel-in-progress: true
 
 defaults:
   run:
     shell: bash
-
-env:
-  JOBS: ${{ inputs.jobs }}
 
 jobs:
   plan:
@@ -38,10 +36,16 @@ jobs:
     timeout-minutes: 5
     outputs:
       commit: ${{ steps.plan.outputs.commit }}
+      ways: ${{ steps.plan.outputs.ways }}
+      parts: ${{ steps.plan.outputs.parts }}
+      count: ${{ steps.plan.outputs.count }}
+      engine: ${{ steps.plan.outputs.engine }}
+      other: ${{ steps.plan.outputs.other }}
     steps:
       - id: plan
         env:
           ASKED: ${{ inputs.commit }}
+          TIER: ${{ inputs.tier }}
         run: |
           if [[ $ASKED =~ ^[0-9a-f]{40}$ ]]; then
             commit=$ASKED
@@ -49,21 +53,34 @@ jobs:
             commit=$(git ls-remote https://github.com/AsenaJs/lokma.git "refs/heads/$ASKED" | cut -f1)
           fi
           [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "no such branch, and a commit has 40 digits: $ASKED" >&2; exit 1; }
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "$ASKED is $commit"
+          case $TIER in
+            short) ways=quick count=2 engine='["headers 0 1","compare"]' other='[]' ;;
+            long) ways=full count=6 engine='[]' other='["ubuntu-24.04-arm"]' ;;
+            macos) ways=full count=0 engine='[]' other='["macos-15"]' ;;
+          esac
+          {
+            echo "commit=$commit"
+            echo "ways=$ways"
+            echo "count=$count"
+            echo "parts=$(jq -nc --argjson count $count '[range($count)]')"
+            echo "engine=$engine"
+            echo "other=$other"
+          } | tee -a "$GITHUB_OUTPUT"
 
   units:
     needs: plan
-    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'units')
+    if: needs.plan.outputs.parts != '[]'
     name: units ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7]
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
       COMMIT: ${{ needs.plan.outputs.commit }}
+      WAYS: ${{ needs.plan.outputs.ways }}
+      COUNT: ${{ needs.plan.outputs.count }}
       PART: ${{ matrix.part }}
     steps:
       - &this
@@ -79,18 +96,18 @@ jobs:
         name: Compiler and Bun
         run: bash ci/patch/compiler.sh
       - name: Units
-        run: bash ci/patch/units.sh lokma 8 "$PART"
+        run: bash ci/patch/units.sh lokma "$WAYS" "$COUNT" "$PART"
 
   engine:
     needs: plan
-    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'engine')
+    if: needs.plan.outputs.engine != '[]'
     name: engine ${{ matrix.how }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        how: ['0', '1', compare]
+        how: ${{ fromJSON(needs.plan.outputs.engine) }}
     env:
       COMMIT: ${{ needs.plan.outputs.commit }}
       HOW: ${{ matrix.how }}
@@ -99,27 +116,26 @@ jobs:
       - *source
       - *compiler
       - name: Engine
-        run: bash ci/patch/engine.sh lokma quickjs-ng "$HOW"
+        run: |
+          wrong=0
+          for how in $HOW; do
+            case $how in
+              headers) bash ci/patch/headers.sh lokma || wrong=1 ;;
+              *) bash ci/patch/engine.sh lokma quickjs-ng "$how" || wrong=1 ;;
+            esac
+          done
+          exit $wrong
 
-  headers:
+  other:
     needs: plan
-    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'headers')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      COMMIT: ${{ needs.plan.outputs.commit }}
-    steps:
-      - *this
-      - *source
-      - *compiler
-      - name: Headers
-        run: bash ci/patch/headers.sh lokma
-
-  arm64:
-    needs: plan
-    if: contains(inputs.jobs, 'all') || contains(inputs.jobs, 'arm64')
-    runs-on: ubuntu-24.04-arm
+    if: needs.plan.outputs.other != '[]'
+    name: other ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.plan.outputs.other) }}
     env:
       COMMIT: ${{ needs.plan.outputs.commit }}
     steps:
@@ -127,36 +143,39 @@ jobs:
       - *source
       - *compiler
       - name: Units that hold machine code
-        run: bash ci/patch/units.sh lokma 1 "jit engine core promise captured"
-
-  macos:
-    needs: plan
-    if: contains(inputs.jobs, 'macos')
-    runs-on: macos-15
-    timeout-minutes: 45
-    env:
-      COMMIT: ${{ needs.plan.outputs.commit }}
-    steps:
-      - *this
-      - *source
-      - *compiler
-      - name: Units that hold machine code
-        run: bash ci/patch/units.sh lokma 1 "jit engine core promise captured"
+        run: bash ci/patch/units.sh lokma both 1 "jit engine core promise captured calls"
 
   verdict:
-    needs: [plan, units, engine, headers, arm64, macos]
+    needs: [plan, units, engine, other]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
       COMMIT: ${{ needs.plan.outputs.commit }}
+      COUNT: ${{ needs.plan.outputs.count }}
+      ENGINE: ${{ needs.plan.outputs.engine }}
+      OTHER: ${{ needs.plan.outputs.other }}
       RESULTS: ${{ toJSON(needs) }}
     steps:
       - run: |
-          said=$(jq -r 'to_entries[] | select(.key != "plan") | "\(.key) \(.value.result)"' <<< "$RESULTS")
-          left=$(grep -v ' success$' <<< "$said" | grep -v '^macos skipped$' | tr '\n' ' ')
+          left=
+          asked() {
+            local result wanted
+            result=$(jq -r --arg job "$1" '.[$job].result' <<< "$RESULTS")
+            if [ "$2" = 0 ]; then wanted=skipped; else wanted=success; fi
+            [ "$result" = $wanted ] || left="$left$1 $result; "
+          }
+          of() { jq -r "$2" <<< "${1:-[]}"; }
+          engine=$(of "$ENGINE" '[.[] | select(. != "")] | length')
+          headers=$(of "$ENGINE" '[.[] | select(contains("headers"))] | length')
+          arm64=$(of "$OTHER" '[.[] | select(contains("arm"))] | length')
+          macos=$(of "$OTHER" '[.[] | select(contains("macos"))] | length')
+          [ "$(jq -r .plan.result <<< "$RESULTS")" = success ] || left='plan failed; '
+          asked units "${COUNT:-0}"
+          asked engine "$engine"
+          asked other $((arm64 + macos))
           if [ -z "$left" ] && [[ $COMMIT =~ ^[0-9a-f]{40}$ ]]; then
-            line="@@ $COMMIT all jobs were there: units 8, engine 3, headers 1, arm64 1, macos $(grep -c '^macos success$' <<< "$said")"
+            line="@@ $COMMIT all jobs were there: units $COUNT, engine $engine, headers $headers, arm64 $arm64, macos $macos"
           else
             line="@@ $COMMIT NOT ALL: ${left:-no commit}"
           fi
