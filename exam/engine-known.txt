@@ -1,7 +1,9 @@
 tests/array-sort-identical-values.js:216: Error: assertion failed: got |3,2,1,0|, expected |0,1,2,3|
+tests/bug1498.js:17: Error: assertion failed: got |No identifiers allowed directly after numeric literal|, expected |invalid number literal|
 tests/bug1591.js:21: Error: assertion failed: got |undefined|, expected |too many named groups|
 tests/bug1735.js:44: Error: assertion failed: got |Out of memory|, expected |string too long|
 tests/bug492.js:41: Error: assertion failed: got |false|, expected |true|
+tests/global-reference-column.js:17: Error: assertion failed: got |2|, expected |1|
 tests/null_or_undefined.js:10: Error: assertion failed: got |null is not an object (evaluating 'null.x')|, expected |cannot read property 'x' of null|
 tests/test_builtin.js:164: Error: assertion failed: got |function ProxyObject() { [native code] }|, expected |function () {
 tests/test_language.js:20: Error: assertion failed: got |function is not a constructor (evaluating 'new G()')|, expected |G is not a constructor|
