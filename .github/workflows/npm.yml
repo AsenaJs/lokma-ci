@@ -1,0 +1,70 @@
+name: npm install trial
+
+run-name: ${{ inputs.system }}, ${{ inputs.run && format('package of run {0}', inputs.run) || 'stand-in program' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        type: choice
+        options: [linux-x64, linux-arm64]
+        required: true
+      run:
+        description: Number of a run whose package-<system> is tried, empty for a stand-in program
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: npm-trial
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ${{ inputs.system == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+          git init -q lokma
+          git -C lokma sparse-checkout set --no-cone /packages/lokma/ /src/lokma/version.json
+          git -C lokma fetch -q --depth 1 --filter=blob:none https://github.com/AsenaJs/lokma.git lokma
+          git -C lokma checkout -q FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ inputs.system == 'linux-x64' }}
+        with:
+          node-version: 18
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ inputs.system == 'linux-x64' }}
+        with:
+          node-version: 20
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ inputs.system == 'linux-x64' }}
+        with:
+          node-version: 22
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: The four packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$RUN" ]; then
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "package-$SYSTEM" --dir packed
+          fi
+          bash ci/exam/npm-stand-in.sh "$SYSTEM" "$PWD/packed" "$PWD/lokma"
+          ls -l packed
+      - name: Install and start as a user does
+        run: bash ci/exam/npm.sh "$PWD/packed" "$SYSTEM"

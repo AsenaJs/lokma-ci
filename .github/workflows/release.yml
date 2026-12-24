@@ -222,6 +222,22 @@ jobs:
           pattern: package-*
           path: packed
           merge-multiple: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ matrix.system == 'linux-x64' }}
+        with:
+          node-version: 18
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ matrix.system == 'linux-x64' }}
+        with:
+          node-version: 20
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ matrix.system == 'linux-x64' }}
+        with:
+          node-version: 22
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ matrix.system == 'linux-x64' }}
+        with:
+          node-version: 24
       - name: Install and start as a user does
         run: bash ci/exam/npm.sh "$PWD/packed" "$SYSTEM"
 
