@@ -166,17 +166,19 @@ jobs:
         if: always()
         run: |
           [ ! -s work/out/failures.tsv ] || cut -c1-300 work/out/failures.tsv
+      - name: Files of this part
+        if: always()
+        run: |
+          mkdir -p "work/result/part-$NUMBER"
+          for name in part.list part.tsv part.tsv.done part.tsv.times failures.tsv; do
+            [ ! -e "work/out/$name" ] || cp "work/out/$name" "work/result/part-$NUMBER/"
+          done
       - name: Results of this part
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: part-${{ matrix.part }}
-          path: |
-            work/out/part.list
-            work/out/part.tsv
-            work/out/part.tsv.done
-            work/out/part.tsv.times
-            work/out/failures.tsv
+          path: work/result
           retention-days: 3
           if-no-files-found: ignore
 
@@ -196,6 +198,7 @@ jobs:
         with:
           pattern: part-*
           path: parts
+          merge-multiple: true
       - name: Sum
         env:
           COUNT: ${{ needs.plan.outputs.count }}
