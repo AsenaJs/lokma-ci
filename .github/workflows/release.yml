@@ -103,8 +103,8 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: kept/profile
-          key: profile-1-${{ matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: profile-1-${{ matrix.system }}-
+          key: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: profile-1-${{ matrix.system == 'macos-arm64' && 'linux-arm64' || matrix.system }}-
       - name: Tools
         run: bash ci/release/linux.sh prepare
       - name: Keep the tools

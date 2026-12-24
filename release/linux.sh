@@ -166,6 +166,7 @@ lokma_build() {
       LLVM_PROFDATA=$tools/llvm/bin/llvm-profdata bun scripts/build/lokma/profile.ts --record-only --build-dir="$build" "${options[@]}"
       mkdir -p "$kept/profile"
       cp -p "$build"-record/profile/lokma-*.profdata "$kept/profile/lokma.profdata"
+      python3 -I "$here/profile_for.py" crates "$build-record/rust-target/units" "$(rustc --print sysroot)/bin/rustc" > "$kept/profile/crates.json"
       git rev-parse HEAD > "$kept/profile/commit"
       rm -rf "$build-record"
       ;;

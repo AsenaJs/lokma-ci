@@ -4,7 +4,7 @@
 
 - **system**: one system, or `all`. Only `all` ends with the job `packages`: the four files for npm in one artifact, each with a line `SHA256 <sum> <file>` in the log, and a line `SOURCE <commit>`: the first job resolves the branch once, and all systems build that commit. `publish.yml` takes them from there.
 - **commit**: a branch or commit of `AsenaJs/lokma`.
-- **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. `last` takes the profile that a run recorded last for the same system.
+- **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. `last` takes the profile that a run recorded last for the same system, macOS that of Linux arm64.
 - **fresh**: compiles everything. Otherwise a run goes on with the finished parts of the one before.
 
 | File | Does |
@@ -16,6 +16,7 @@
 | `linux.sh build` | The build. The finished program is `out/lokma` |
 | `linux.sh proof` | Size, checksum, the versions of glibc that the program asks for (2.31 at most), and a server and a compiled program in containers of Ubuntu 20.04, Ubuntu 22.04 and Debian 12 |
 | `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
+| `profile_for.py` | Makes a profile of one system fit the build of another one: the build gives every crate a hash that names the system, and it stands in every symbol of Rust. macOS is built on Linux and cannot record, it takes the last profile of Linux arm64 |
 | `macos.sh build` | The build for macOS, made on Linux with Apple's SDK |
 | `exam.sh` | Unpacks the package on a clean machine and starts `exam/run.sh` with the program in it |
 
