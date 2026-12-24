@@ -29,11 +29,30 @@ on:
 permissions: {}
 
 env:
-  COMMIT: ${{ inputs.commit }}
   PROFILE: ${{ inputs.profile }}
 
 jobs:
+  source:
+    name: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - name: One commit for every system
+        id: commit
+        env:
+          ASKED: ${{ inputs.commit }}
+        run: |
+          git init -q source
+          cd source
+          git fetch -q --depth 1 --filter=tree:0 https://github.com/AsenaJs/lokma.git "$ASKED"
+          commit=$(git rev-parse FETCH_HEAD)
+          echo "$ASKED is $commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: source
     name: build ${{ matrix.system }}
     strategy:
       fail-fast: false
@@ -49,6 +68,7 @@ jobs:
         shell: bash
     env:
       SYSTEM: ${{ matrix.system }}
+      COMMIT: ${{ needs.source.outputs.commit }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -179,7 +199,7 @@ jobs:
 
   packages:
     name: packages
-    needs: [build, exam]
+    needs: [source, build, exam]
     if: ${{ inputs.system == 'all' && success() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -195,10 +215,13 @@ jobs:
           merge-multiple: true
       - name: Four files
         working-directory: packed
+        env:
+          COMMIT: ${{ needs.source.outputs.commit }}
         run: |
           ls -l
           [ "$(ls | wc -l)" = 4 ] && [ "$(ls ./*.tgz | wc -l)" = 4 ]
           sha256sum -- *.tgz | while read -r sum file; do echo "SHA256 $sum $file"; done
+          echo "SOURCE $COMMIT"
       - name: Keep them together
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

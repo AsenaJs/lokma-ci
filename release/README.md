@@ -2,7 +2,7 @@
 
 `.github/workflows/release.yml` builds Lokma for Linux x64, Linux arm64 and macOS arm64 and packs what npm gets. Nothing starts it by itself.
 
-- **system**: one system, or `all`. Only `all` ends with the job `packages`: the four files for npm in one artifact, each with a line `SHA256 <sum> <file>` in the log. `publish.yml` takes them from there.
+- **system**: one system, or `all`. Only `all` ends with the job `packages`: the four files for npm in one artifact, each with a line `SHA256 <sum> <file>` in the log, and a line `SOURCE <commit>`: the first job resolves the branch once, and all systems build that commit. `publish.yml` takes them from there.
 - **commit**: a branch or commit of `AsenaJs/lokma`.
 - **profile**: `none` builds without a recorded profile, to see that a build stands. `record` makes an instrumented build first, runs its load and keeps the profile. `last` takes the profile that a run recorded last for the same system.
 - **fresh**: compiles everything. Otherwise a run goes on with the finished parts of the one before.
