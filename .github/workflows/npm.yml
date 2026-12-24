@@ -63,6 +63,7 @@ jobs:
         run: |
           if [ -n "$RUN" ]; then
             gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "package-$SYSTEM" --dir packed
+            rm -f packed/lokma-[0-9]*.tgz
           fi
           bash ci/exam/npm-stand-in.sh "$SYSTEM" "$PWD/packed" "$PWD/lokma"
           ls -l packed
