@@ -2,6 +2,7 @@
 /// (DYLD_INSERT_LIBRARIES) and gives its functions in the place of the system's. No rights are needed. Every line goes
 /// to the file that WATCH_LOG names. Programs of Apple take no such library: they show up as started, not what they ask.
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <dns_sd.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -158,6 +159,42 @@ static DNSServiceErrorType our_query_record(DNSServiceRef *service, DNSServiceFl
     return DNSServiceQueryRecord(service, flags, interface, name, type, class, callback, context);
 }
 INSTEAD(our_query_record, DNSServiceQueryRecord);
+
+typedef DNSServiceErrorType QueryWithAttribute(DNSServiceRef *service, DNSServiceFlags flags, uint32_t interface, const char *name, uint16_t type, uint16_t class, const void *attribute, DNSServiceQueryRecordReply callback, void *context);
+
+static QueryWithAttribute *query_with_attribute;
+
+static DNSServiceErrorType our_query_with_attribute(DNSServiceRef *service, DNSServiceFlags flags, uint32_t interface, const char *name, uint16_t type, uint16_t class, const void *attribute, DNSServiceQueryRecordReply callback, void *context)
+{
+    note("name", name);
+    return query_with_attribute(service, flags, interface, name, type, class, attribute, callback, context);
+}
+
+/// A function that a program looks up by its name goes past the table of dyld, so it gets ours here.
+static void *our_dlsym(void *handle, const char *symbol)
+{
+    static const struct {
+        const char *name;
+        void *function;
+    } ours[] = {
+        { "getaddrinfo", (void *)our_getaddrinfo },
+        { "getaddrinfo_async_start", (void *)our_getaddrinfo_async_start },
+        { "DNSServiceGetAddrInfo", (void *)our_get_addr_info },
+        { "DNSServiceQueryRecord", (void *)our_query_record },
+        { "connectx", (void *)our_connectx },
+        { "sendmsg_x", (void *)our_sendmsg_x },
+    };
+    void *found = dlsym(handle, symbol);
+    if (found && symbol && !strcmp(symbol, "DNSServiceQueryRecordWithAttribute")) {
+        query_with_attribute = (QueryWithAttribute *)found;
+        return (void *)our_query_with_attribute;
+    }
+    for (size_t i = 0; found && symbol && i < sizeof(ours) / sizeof(ours[0]); i++)
+        if (!strcmp(symbol, ours[i].name))
+            return ours[i].function;
+    return found;
+}
+INSTEAD(our_dlsym, dlsym);
 
 static int our_posix_spawn(pid_t *pid, const char *path, const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes, char *const arguments[], char *const environment[])
 {

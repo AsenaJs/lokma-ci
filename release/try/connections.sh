@@ -5,7 +5,7 @@ lokma=$1
 bun=$2
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=$(mktemp -d)
-xcrun clang -O1 -Wall -dynamiclib -o "$work/watch.dylib" "$here/exam/watch-mac.c" || exit 1
+xcrun clang -arch arm64 -arch arm64e -O1 -Wall -dynamiclib -o "$work/watch.dylib" "$here/exam/watch-mac.c" || exit 1
 cd "$work"
 ask() {
   local name=$1
@@ -41,17 +41,14 @@ for shell in bash sh; do ln -sf "$other/bash" shells/$shell; done
 ask "a script through another shell" env "PATH=$work/shells:$PATH" "$lokma" run say
 ask "a script through another shell, env not Apple's" "$lokma" -e "Bun.spawnSync([process.execPath, 'run', 'say'], { env: { ...process.env, PATH: '$work/shells:' + process.env.PATH } })"
 echo "#### tcpdump"
-bash "$here/release/try/watch.sh" "$lokma"
-echo "#### tcpdump, all"
-sudo -n tcpdump -i pktap,all -k NPE -n -l > raw.txt 2> raw-errors.txt &
+sudo -n tcpdump -i pktap,all -n -l -k 'tcp[tcpflags] & tcp-syn != 0 or udp or ip6' > raw.txt 2> raw-errors.txt &
 sleep 3
-/usr/bin/curl -s -m 3 http://curl.lokma-exam.example/ > /dev/null
 /usr/bin/curl -s -m 5 https://example.com/ > /dev/null
 "$lokma" -e "$fetching"
+"$lokma" -e 'const s = require("node:net").connect(8080, "192.0.2.7"); s.on("error", () => {}); setTimeout(() => s.destroy(), 500)'
+"$lokma" -e 'await fetch("https://example.org/").catch(() => {})'
 sleep 2
-sudo -n pkill tcpdump
+sudo -n pkill -INT tcpdump
+sleep 1
 cat raw-errors.txt
-wc -l raw.txt
-grep -E 'lokma|curl|example|mDNS' raw.txt | cut -c1-260 | head -20
-echo ...
-head -8 raw.txt | cut -c1-260
+grep -E 'proc (lokma|curl|bun)|example' raw.txt | cut -c1-260 | head -20
