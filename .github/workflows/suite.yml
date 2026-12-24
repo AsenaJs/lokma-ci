@@ -86,7 +86,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
