@@ -49,7 +49,7 @@ else
   echo "stranger.sh is not in this source"
   [ "$worst" != 0 ] || worst=3
 fi
-main=$(ls packed/lokma-[0-9]*.tgz packed/asenajs-lokma-[0-9]*.tgz 2> /dev/null || true)
+main=$(ls packed/asenajs-lokma-[0-9]*.tgz 2> /dev/null || true)
 if [ -n "$main" ]; then
   unpack "$main" main
 elif [ -n "${COMMIT:-}" ]; then

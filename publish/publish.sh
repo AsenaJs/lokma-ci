@@ -7,6 +7,8 @@ registry=https://registry.npmjs.org/
 systems=(linux-x64 linux-arm64 darwin-arm64)
 prefix=$(cat "$(dirname "$0")/../package-prefix")
 stem=$(tr / - <<< "${prefix#@}")
+main=$(cat "$(dirname "$0")/../package-name")
+main_stem=$(tr / - <<< "${main#@}")
 flags=()
 case $mode in
   publish) ;;
@@ -55,4 +57,4 @@ if [ "$mode" = publish ]; then
   done
 fi
 
-put lokma "$folder/lokma-$version.tgz"
+put "$main" "$folder/$main_stem-$version.tgz"

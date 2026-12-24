@@ -63,7 +63,7 @@ jobs:
         run: |
           if [ -n "$RUN" ]; then
             gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "package-$SYSTEM" --dir packed
-            rm -f packed/lokma-[0-9]*.tgz
+            rm -f packed/"$(tr -d '@' < ci/package-name | tr / -)"-[0-9]*.tgz
             stem=$(tr -d '@' < ci/package-prefix | tr / -)
             ls packed/"$stem$SYSTEM"-*.tgz || { echo "run $RUN has no package of $SYSTEM under today's name, the trial would test a stand-in" >&2; exit 1; }
           fi

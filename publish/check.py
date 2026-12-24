@@ -6,7 +6,7 @@ import re
 import sys
 import tarfile
 
-MAIN = "lokma"
+MAIN = (pathlib.Path(__file__).resolve().parent.parent / "package-name").read_text().strip()
 PREFIX = (pathlib.Path(__file__).resolve().parent.parent / "package-prefix").read_text().strip()
 SYSTEMS = {
     PREFIX + "linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
@@ -17,9 +17,17 @@ MAIN_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma", "lib/find
 SYSTEM_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma"}
 DEPENDENCIES = ["dependencies", "devDependencies", "peerDependencies", "bundleDependencies", "bundledDependencies"]
 REPOSITORY = "git+https://github.com/AsenaJs/lokma.git"
-INSTALL = b"npm install -g lokma"
 HOME_PATH = re.compile(rb"(?:/home/|/Users/|[A-Z]:\\Users\\)(?!(?:runner|user|username|me|you)\b)[A-Za-z0-9_][A-Za-z0-9_.-]*[/\\]")
 PERSONAL_ADDRESS = re.compile(rb"[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton|protonmail)\.[a-z]{2,4}")
+
+
+INSTALL = f"npm install -g {MAIN}".encode()
+BARE_NAME = re.compile(rb"(?:(?:npm|pnpm|yarn|bun) +(?:global +)?(?:install|add|i|x)|npx|bunx)(?: +-[^ \n`]+)* +lokma(?![-\w/]|\.\w)")
+
+
+def no_bare_name(path, name, content):
+    found = BARE_NAME.search(content)
+    ready(path, not found, f"{name} says `{found.group().decode(errors='replace') if found else ''}`, and `lokma` is not our package")
 
 
 def require(holds, message):
@@ -87,6 +95,7 @@ def check(path, name, version, commit, files, manifest):
     nothing_private(path, files)
     if name == MAIN:
         readme = files["README.md"][2]
+        no_bare_name(path, "README.md", readme)
         ready(path, INSTALL in readme, f"README.md does not give the command {INSTALL.decode()}")
         ready(path, not re.search(rb"not\s+published", readme), "README.md still says that Lokma is not published")
         require(manifest.get("scripts") == {"postinstall": "node install.js"}, f"{path.name}: other scripts")
@@ -103,6 +112,7 @@ def check(path, name, version, commit, files, manifest):
             require(manifest.get(key) == system[key], f"{path.name}: {key} is {manifest.get(key)}")
         start = files["bin/lokma"][2]
         ready(path, INSTALL in files["bin/lokma"][2], f"bin/lokma does not hold the command {INSTALL.decode()}, which lokma upgrade has to give")
+        no_bare_name(path, "bin/lokma", files["bin/lokma"][2])
         offset, machine = system["machine"]
         require(start.startswith(system["magic"]) and start[offset : offset + len(machine)] == machine, f"{path.name}: bin/lokma is not a program for {name}")
 
@@ -111,8 +121,8 @@ def main():
     folder = pathlib.Path(sys.argv[1])
     log = pathlib.Path(sys.argv[2]).read_text(errors="replace")
     present = sorted(entry.name for entry in folder.iterdir())
-    versions = {found.group(1) for name in present if (found := re.fullmatch(r"lokma-(\d+\.\d+\.\d+)\.tgz", name))}
-    require(len(versions) == 1, f"no single lokma-<version>.tgz among {present}")
+    versions = {found.group(1) for name in present if (found := re.fullmatch(re.escape(file_name(MAIN, "")[: -len("-.tgz")]) + r"-(\d+\.\d+\.\d+)\.tgz", name))}
+    require(len(versions) == 1, f"no single {file_name(MAIN, '<version>')} among {present}")
     version = versions.pop()
     names = [*SYSTEMS, MAIN]
     expected = sorted(file_name(name, version) for name in names)
