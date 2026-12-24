@@ -14,10 +14,16 @@ head=$(git rev-parse HEAD)
 echo "@@ $head head"
 pins=$(sed -n '/^  nodejs: {/,/^  }/p' scripts/build/ci-images/spec.ts)
 node=$(sed -n 's/^ *version: "\([0-9.]*\)",.*/\1/p' <<< "$pins")
-sum=$(sed -n 's/^ *headers: "\([0-9a-f]*\)",.*/\1/p' <<< "$pins")
-[ -n "$node" ] && [ ${#sum} = 64 ] || { echo "scripts/build/ci-images/spec.ts does not pin the headers of Node as before" >&2; exit 1; }
+case $(uname -sm) in
+  "Linux x86_64") name=linux-x64 pin=linux-x64 ;;
+  "Linux aarch64") name=linux-arm64 pin=linux-aarch64 ;;
+  "Darwin arm64") name=darwin-arm64 pin=darwin-aarch64 ;;
+esac
+sum=$(sed -n "s/^ *\"$pin\": \"\([0-9a-f]*\)\",.*/\1/p" <<< "$pins")
+[ -n "$node" ] && [ ${#sum} = 64 ] || { echo "scripts/build/ci-images/spec.ts does not pin Node as before" >&2; exit 1; }
 cd "${RUNNER_TEMP:?}"
-curl -sSfL -o headers.tar.gz "https://nodejs.org/download/release/v$node/node-v$node-headers.tar.gz"
-echo "$sum *headers.tar.gz" | shasum -a 256 -c - > /dev/null
-tar -xzf headers.tar.gz
-echo "NODE_HEADERS=$RUNNER_TEMP/node-v$node/include/node" >> "$GITHUB_ENV"
+curl -sSfL -o node.tar.gz "https://nodejs.org/dist/v$node/node-v$node-$name.tar.gz"
+echo "$sum *node.tar.gz" | shasum -a 256 -c - > /dev/null
+tar -xzf node.tar.gz
+echo "NODE_HEADERS=$RUNNER_TEMP/node-v$node-$name/include/node" >> "$GITHUB_ENV"
+echo "$RUNNER_TEMP/node-v$node-$name/bin" >> "$GITHUB_PATH"
