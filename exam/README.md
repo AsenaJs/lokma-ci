@@ -60,7 +60,7 @@ The points with packages name exact versions and compare the sums in `bun.lock` 
 
 `engine.sh` builds the engine with the JIT and runs quickjs-ng's own tests and test262 with it as delivered. Then the script of the source, `src/quickjs/tests/jit/engine.sh`, runs both again without the JIT and with every function translated, and random programs beside them: they have to give the same.
 
-`engine-known.txt` holds what is known to differ. Everything else that fails is wrong.
+`engine-known.txt` holds what is known to differ. Everything else that fails is wrong. Its line `test262 …` holds the errors and tests of the whole suite, for those who read a run from outside; the scripts here compare the names only.
 
 - The files of test262: the stock Bun fails the same ones.
 - The files of quickjs-ng: they ask for the texts of its errors, and Lokma gives those of Bun, or they ask for something that Lokma does as Bun, such as the order after a comparison that answers `false`. A file ends at its first difference, what comes after it is not asked. The number of errors that quickjs-ng prints does not count them.

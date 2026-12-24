@@ -13,3 +13,4 @@ test262/test/built-ins/DataView/prototype/byteOffset/resizable-array-buffer-auto
 test262/test/built-ins/DataView/prototype/byteOffset/resizable-array-buffer-fixed.js
 test262/test/built-ins/Function/prototype/toString/built-in-function-object.js
 test262/test/language/statements/with/set-mutable-binding-idref-compound-assign-with-proxy-env.js
+test262 16/82550
