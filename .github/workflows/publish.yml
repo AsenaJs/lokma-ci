@@ -45,6 +45,8 @@ jobs:
         run: bash ci/publish/run.sh
       - name: The four packages
         id: packages
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name packages --dir packages
           python3 -I ci/publish/check.py packages log.txt

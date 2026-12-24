@@ -13,8 +13,10 @@ esac
 
 main=$(ls "$files"/lokma-[0-9]*.tgz) || exit 1
 version=$(tar -xzOf "$main" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version') || exit 1
+prefix=$(cat "$here/../package-prefix")
+stem=$(echo "${prefix#@}" | tr / -)
 for other in linux-x64 linux-arm64 darwin-arm64; do
-  [ -f "$files/lokma-$other-$version.tgz" ] || { echo "not there: $files/lokma-$other-$version.tgz" >&2; exit 1; }
+  [ -f "$files/$stem$other-$version.tgz" ] || { echo "not there: $files/$stem$other-$version.tgz" >&2; exit 1; }
 done
 
 work=$(mktemp -d)
@@ -155,7 +157,7 @@ one() {
   printed=$(check "$got" "$version" "--version printed '$got', the package is $version $(cat start.log)")
   missing=-
   if [ "$scripts" = without ]; then
-    find . -type f -path "*/node_modules/@lokma/$package/package.json" > found.log
+    find . -type f -path "*/node_modules/$prefix$package/package.json" > found.log
     while read -r file; do rm -rf "$(dirname "$file")"; done < found.log
     got=$(start --version 2>&1)
     code=$?

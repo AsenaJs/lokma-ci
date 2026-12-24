@@ -7,15 +7,17 @@ import sys
 import tarfile
 
 MAIN = "lokma"
+PREFIX = (pathlib.Path(__file__).resolve().parent.parent / "package-prefix").read_text().strip()
 SYSTEMS = {
-    "@lokma/linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
-    "@lokma/linux-arm64": {"os": ["linux"], "cpu": ["arm64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\xb7\x00")},
-    "@lokma/darwin-arm64": {"os": ["darwin"], "cpu": ["arm64"], "libc": None, "magic": b"\xcf\xfa\xed\xfe", "machine": (4, b"\x0c\x00\x00\x01")},
+    PREFIX + "linux-x64": {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\x3e\x00")},
+    PREFIX + "linux-arm64": {"os": ["linux"], "cpu": ["arm64"], "libc": ["glibc"], "magic": b"\x7fELF", "machine": (18, b"\xb7\x00")},
+    PREFIX + "darwin-arm64": {"os": ["darwin"], "cpu": ["arm64"], "libc": None, "magic": b"\xcf\xfa\xed\xfe", "machine": (4, b"\x0c\x00\x00\x01")},
 }
 MAIN_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma", "lib/find.js", "install.js"}
 SYSTEM_FILES = {"package.json", "README.md", "LICENSES.md", "bin/lokma"}
 DEPENDENCIES = ["dependencies", "devDependencies", "peerDependencies", "bundleDependencies", "bundledDependencies"]
 REPOSITORY = "git+https://github.com/AsenaJs/lokma.git"
+INSTALL = b"npm install -g lokma"
 HOME_PATH = re.compile(rb"(?:/home/|/Users/|[A-Z]:\\Users\\)(?!(?:runner|user|username|me|you)\b)[A-Za-z0-9_][A-Za-z0-9_.-]*[/\\]")
 PERSONAL_ADDRESS = re.compile(rb"[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton|protonmail)\.[a-z]{2,4}")
 
@@ -23,6 +25,17 @@ PERSONAL_ADDRESS = re.compile(rb"[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|
 def require(holds, message):
     if not holds:
         sys.exit(f"refused: {message}")
+
+
+def ready(path, holds, message):
+    if holds:
+        return
+    require(os.environ.get("DRY_RUN") == "true", f"{path.name}: {message}")
+    message = f"{path.name}: {message}. These packages cannot be published."
+    print(f"::warning::{message}")
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            summary.write(f"## {message}\n\n")
 
 
 def file_name(name, version):
@@ -73,6 +86,9 @@ def check(path, name, version, commit, files, manifest):
     require(f"<https://github.com/AsenaJs/lokma/tree/{commit}>".encode() in licenses and b"__LOKMA_COMMIT__" not in licenses, f"{path.name}: LICENSES.md does not link Lokma's source at {commit}")
     nothing_private(path, files)
     if name == MAIN:
+        readme = files["README.md"][2]
+        ready(path, INSTALL in readme, f"README.md does not give the command {INSTALL.decode()}")
+        ready(path, not re.search(rb"not\s+published", readme), "README.md still says that Lokma is not published")
         require(manifest.get("scripts") == {"postinstall": "node install.js"}, f"{path.name}: other scripts")
         require(manifest.get("bin") == {"lokma": "bin/lokma"}, f"{path.name}: another bin")
         require("publishConfig" not in manifest, f"{path.name}: has publishConfig")
@@ -86,6 +102,7 @@ def check(path, name, version, commit, files, manifest):
         for key in ["os", "cpu", "libc"]:
             require(manifest.get(key) == system[key], f"{path.name}: {key} is {manifest.get(key)}")
         start = files["bin/lokma"][2]
+        ready(path, INSTALL in files["bin/lokma"][2], f"bin/lokma does not hold the command {INSTALL.decode()}, which lokma upgrade has to give")
         offset, machine = system["machine"]
         require(start.startswith(system["magic"]) and start[offset : offset + len(machine)] == machine, f"{path.name}: bin/lokma is not a program for {name}")
 
