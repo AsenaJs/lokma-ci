@@ -11,7 +11,7 @@ build=$source/build/release
 given=$root/given
 llvm_version=23.1.1
 bun_version=1.5.0
-options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=off --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
+options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=off --static-sqlite=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
 
 fetched() {
   curl -sSfL --retry 5 --retry-all-errors --connect-timeout 30 -o "$3" "$1"
