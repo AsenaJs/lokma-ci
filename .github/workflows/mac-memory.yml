@@ -25,5 +25,6 @@ jobs:
           sw_vers
           uname -a
           cc -O1 -o plain ci/probe/mac-memory.c && ./plain
+          cc -O1 -w -o protect ci/probe/mac-protect.c && ./protect
           echo "--- with the address sanitizer"
           cc -O1 -fsanitize=address -o asan ci/probe/mac-memory.c && ./asan
