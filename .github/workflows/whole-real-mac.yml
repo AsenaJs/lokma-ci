@@ -1,0 +1,137 @@
+name: Lokma and its engine for a real Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Linux only tries the script
+        type: choice
+        options: [macos-15, macos-latest, ubuntu-24.04-arm]
+        default: macos-15
+      commit:
+        description: Full commit of AsenaJs/lokma that the package was made of
+        type: string
+        required: true
+      package:
+        description: Number of the run that has the finished package. Without it Bun stands in, and there is no folder to keep
+        type: string
+        default: ""
+
+permissions:
+  actions: read
+
+jobs:
+  folder:
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 25
+    env:
+      COMMIT: ${{ inputs.commit }}
+      PACKAGE: ${{ inputs.package }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Source
+        run: |
+          at() {
+            git init -q "$1"
+            git -C "$1" remote add origin "$2"
+            [ -z "${4:-}" ] || git -C "$1" sparse-checkout set --no-cone $4
+            git -C "$1" fetch -q --depth 1 --filter=blob:none origin "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+          }
+          at ci "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          at lokma https://github.com/AsenaJs/lokma.git "$COMMIT" "/src/quickjs/ /entitlements.plist"
+          at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
+      - name: The finished Lokma
+        run: |
+          if [ -n "$PACKAGE" ]; then
+            name=package-macos-arm64
+            [ "$(uname -s)" = Darwin ] || name=package-linux-arm64
+            gh run download "$PACKAGE" --repo "$GITHUB_REPOSITORY" --name $name --dir given
+            ls -l given
+            tar -xzf given/*.tgz
+          else
+            mkdir -p given package/bin
+            (cd given && npm init -y > /dev/null && npm install --no-fund --no-audit bun@1.5.0)
+            cp "$(find given/node_modules/@oven -path '*bin/bun' | head -1)" package/bin/lokma
+          fi
+          chmod +x package/bin/lokma
+          package/bin/lokma --version
+      - name: What npm marks
+        if: startsWith(inputs.system, 'macos')
+        run: |
+          mkdir npm && cd npm && npm init -y > /dev/null && npm install --no-fund --no-audit --silent bun@1.5.0
+          echo "files with the mark of quarantine after npm install: $(xattr -r . | grep -c com.apple.quarantine || true)"
+          "$(find node_modules/@oven -path '*bin/bun' | head -1)" --version
+      - name: Compiler
+        run: |
+          if [ "$(uname -s)" = Darwin ]; then
+            brew install --quiet llvm
+            echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          else
+            wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+            echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq clang-23 lld-23
+            echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+          fi
+      - name: Folder
+        run: |
+          sh ci/probe/real-mac/build.sh lokma quickjs-ng engine
+          sh ci/probe/real-mac/whole-build.sh engine package "$COMMIT" folder/lokma-real-mac
+      - name: Try it as it arrives
+        run: |
+          mkdir "a folder (1)" && cp -R folder/lokma-real-mac "a folder (1)/lokma-real-mac"
+          find "a folder (1)" -type f -exec chmod -x {} +
+          cd "a folder (1)/lokma-real-mac"
+          if [ "$(uname -s)" = Darwin ]; then
+            find . -type f -exec xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" {} \;
+            spctl --status || true
+            chmod +x lokma/bin/lokma engine/engine
+            for program in lokma/bin/lokma engine/engine; do
+              code=0
+              perl -e 'alarm shift; exec @ARGV or exit 127' 20 $program -e 'console.log("started")' > said 2>&1 || code=$?
+              echo "with the mark, $program: ended with $code: $(head -c 200 said)"
+            done
+            rm said
+            chmod -x lokma/bin/lokma engine/engine
+          fi
+          began=$(date +%s)
+          code=0
+          sh run.sh || code=$?
+          echo "it took $(($(date +%s) - began)) seconds and ended with $code"
+          echo "--- result.txt"
+          cat result.txt
+          ! grep -n "$HOME\|$(id -un)" result.txt
+          [ "$(uname -s)" != Darwin ] || echo "files with the mark afterwards: $(xattr -r . | grep -c com.apple.quarantine || true)"
+          tail -1 result.txt | grep -q "^RIGHT: Lokma runs"
+          [ -z "$PACKAGE" ] || [ $code = 0 ] || ! ./lokma/bin/lokma -e 'process.exit(process.versions.jit ? 0 : 1)'
+      - name: It writes nowhere else and asks nobody outside
+        if: always() && startsWith(inputs.system, 'macos')
+        run: |
+          cp -R folder/lokma-real-mac inside
+          FOLDER=$(cd inside && pwd -P)
+          code=0
+          sandbox-exec -D FOLDER="$FOLDER" -f ci/probe/real-mac/only-here.sb sh "$FOLDER/run.sh" || code=$?
+          echo "ended with $code"
+          log show --last 4m --style compact --predicate 'eventMessage CONTAINS "deny(" AND (eventMessage CONTAINS "file-write" OR eventMessage CONTAINS "network-outbound")' 2> /dev/null | grep -i "lokma\|engine\|served\|alone" | sed 's/^.*deny(/deny(/' | sort | uniq -c | sort -rn | head -30
+          tail -1 "$FOLDER/result.txt" | grep -q "^RIGHT: Lokma runs"
+      - name: It has to say WRONG when something is
+        if: always()
+        run: |
+          cp -R folder/lokma-real-mac dead
+          mv dead/lokma/bin/lokma dead/lokma/bin/real
+          printf '%s\n' '#!/bin/sh' 'kill -9 $$' > dead/lokma/bin/lokma
+          cp -R folder/lokma-real-mac still
+          mv still/lokma/bin/lokma still/lokma/bin/real
+          printf '%s\n' '#!/bin/sh' 'unset LOKMA_JIT' 'exec "$(dirname "$0")/real" "$@"' > still/lokma/bin/lokma
+          chmod +x still/lokma/bin/real
+          for folder in dead still; do sh $folder/run.sh > $folder.txt 2>&1 && { echo "FAIL  $folder was not seen"; exit 1; }; tail -1 $folder.txt; done
+          tail -1 dead.txt | grep -q "^WRONG: Lokma"
+          tail -1 still.txt | grep -q "WRONG: the JIT"
+      - name: Keep the folder
+        if: success() && startsWith(inputs.system, 'macos') && inputs.package != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: lokma-real-mac
+          path: folder/lokma-real-mac
+          retention-days: 30

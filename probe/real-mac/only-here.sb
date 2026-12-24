@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(deny file-write*)
+(allow file-write* (subpath (param "FOLDER")) (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))

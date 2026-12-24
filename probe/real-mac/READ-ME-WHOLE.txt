@@ -1,0 +1,13 @@
+Does Lokma run on a real Mac with an Apple chip?
+
+1. Open the program "Terminal" (press Command and Space, type Terminal, press Enter).
+2. Type   sh   and a space, drag the file run.sh from this folder into the window, and press Enter. If the Mac asks whether
+   Terminal may open files in the folder, click Allow.
+3. Wait about a minute. The last line begins with RIGHT or WRONG. Send back the file result.txt from this folder.
+
+Lokma is a program that runs other programs, written in JavaScript. It is new and not signed with an Apple developer account.
+macOS marks files that come from the internet and does not start such programs while they have the mark. run.sh takes the mark
+off the files of this folder, and off no others. If you do not want that, do not run it.
+
+Nothing is installed, nothing goes to the internet, and nothing is written outside of this folder. To undo everything, delete
+the folder. result.txt holds the chip, the version of macOS and the results. No name, no address.
