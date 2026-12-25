@@ -17,7 +17,7 @@ expect .conclusion success
 job=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" \
   --jq '.jobs[] | select(.name == "packages" and .conclusion == "success") | .id')
 [[ $job =~ ^[0-9]+$ ]] || { echo "run $RUN has no single successful job named packages"; exit 1; }
-gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > log.txt
+gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > log.txt
 jq -r '"Run \(.id): \(.display_title), commit \(.head_sha), \(.html_url)"' <<< "$run" | tee -a "$GITHUB_STEP_SUMMARY"
 
 mapfile -t sources < <(sed -nE 's/^[^ ]+Z SOURCE +([0-9a-f]{40})[[:space:]]*$/\1/p' log.txt)
