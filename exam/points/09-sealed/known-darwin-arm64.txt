@@ -1,3 +1,3 @@
 code 1
---sealed is not there yet for this system: Lokma 0.1.1 leaves out unused parts only on Linux. Without the flag the executable holds the whole runtime
+--sealed is not there yet for this system: Lokma 0.1.2 leaves out unused parts only on Linux. Without the flag the executable holds the whole runtime
 exit 0
