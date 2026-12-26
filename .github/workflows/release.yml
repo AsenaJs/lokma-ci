@@ -185,7 +185,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-latest"}')[matrix.system] }}
     timeout-minutes: 90
     defaults:
       run:
@@ -221,7 +221,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.system] }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-latest"}')[matrix.system] }}
     timeout-minutes: 45
     defaults:
       run:
