@@ -18,7 +18,7 @@ if [ -n "${RUN_ID:-}" ]; then
   [ -n "$job" ] || fail "run $RUN_ID has no finished build of linux-x64"
   package=$(mktemp -d)
   gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name package-linux-x64 --dir "$package"
-  packed=("$package"/lokma-linux-x64-*.tgz)
+  packed=("$package"/*lokma-linux-x64-*.tgz)
   name=$(basename "${packed[0]}")
   curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -o "$package/log.txt" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs"
   sum=$(grep -a -E "[0-9a-f]{64} +[^ ]*/$name" "$package/log.txt" | tail -1 | grep -oE '[0-9a-f]{64}' | tail -1) || fail "the log of the build names no sum for $name"
