@@ -1,4 +1,4 @@
-WebAssembly undefined
+WebAssembly object
 an ArrayBuffer of 2^31 - 1 bytes 2147483647
 an ArrayBuffer of 2^31 bytes RangeError Out of memory
 a Buffer of 2^31 bytes RangeError The value of "size" is out of range. It must be >= 0 && <= 2147483647. Received 2147483648
