@@ -146,7 +146,7 @@ jobs:
             echo "the machine of the scripts still reaches the network"
             exit 1
           fi
-          script=(/work/tools/cut-run.py /work/binary/lokma-suite-release /work/out/part.list /work/out)
+          script=(/work/tools/cut-run.py /work/binary/bun-lokma /work/out/part.list /work/out)
           [ -z "$REPEAT" ] || script=(/work/tools/cut-again.py "${script[@]:1}" "$REPEAT")
           timeout 80m docker exec tests /start.sh python3 -I "${script[@]}"
       - name: Files of this part

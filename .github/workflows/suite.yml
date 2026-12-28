@@ -192,7 +192,7 @@ jobs:
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
           more=()
           [ "$SHOW" != true ] || more=(--show)
-          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/lokma-suite-release "${more[@]}"
+          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/bun-lokma "${more[@]}"
       - name: What did not pass
         if: always()
         run: |
