@@ -18,9 +18,9 @@ on:
         type: string
         default: ''
       jit:
-        description: The JIT of the program
+        description: The JIT of the program; second is the one with the second compiler, off by itself
         type: choice
-        options: ['on', 'off']
+        options: ['on', 'off', 'second']
         default: 'on'
         required: true
       parts:
@@ -190,6 +190,7 @@ jobs:
           fi
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
+          [ "$JIT" != second ] || switch=(-e LOKMA_JIT2=1)
           more=()
           [ "$SHOW" != true ] || more=(--show)
           timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/bun-lokma "${more[@]}"
