@@ -191,6 +191,10 @@ jobs:
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
           [ "$JIT" != second ] || switch=(-e LOKMA_JIT2=1)
+          reaches=$(docker exec "${switch[@]}" tests /start.sh /work/binary/bun-lokma -p '[process.env.LOKMA_JIT ?? "", process.env.LOKMA_JIT2 ?? ""].join()')
+          case $JIT in on) wants=, ;; off) wants=0, ;; second) wants=,1 ;; esac
+          echo "the program of the tests sees LOKMA_JIT, LOKMA_JIT2 = $reaches"
+          [ "$reaches" = "$wants" ] || { echo "it should see $wants"; exit 1; }
           more=()
           [ "$SHOW" != true ] || more=(--show)
           timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/bun-lokma "${more[@]}"
