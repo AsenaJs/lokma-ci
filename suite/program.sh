@@ -2,7 +2,7 @@
 set -euo pipefail
 folder=$1
 mkdir -p "$folder"
-program=$folder/lokma-suite-release
+program=$folder/bun-lokma
 built=
 
 fail() {
