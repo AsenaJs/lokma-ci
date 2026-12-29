@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
-[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|units-0-3|engine|speed> <how many random programs of each kind>
+[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|units-0-3|plain-wasm+v8|engine|speed> <how many random programs of each kind>
   The second compiler of the JIT on the processor of this machine. FLAGS go to every build.
   small: first the back end alone, which asks for the exits, the calls and the memory of the code by themselves, then eleven programs in the engine; it ends at the first that is wrong;
   back: the back end alone, ten times the random lists; checked: the engine with every question that the code can ask itself, and random programs;
-  units: the units with everything compiled, units-0-3: the first of three shares of them; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
+  units: the units with everything compiled, units-0-3: the first of three shares of them, plain-wasm+v8: these units as run.sh runs them, without the second compiler; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$1" && pwd)
 upstream=$2
@@ -19,7 +19,9 @@ wrong=0
 say() { echo "@@ $part: $*"; }
 right() { say "ok $*"; }
 fails() { say "FAIL $*"; wrong=1; }
-read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w ${FLAGS:-}"
+asks=
+case $(uname -m) in aarch64 | arm64) asks=-DJ2_HAS_WRITER ;; esac
+read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w $asks ${FLAGS:-}"
 all=(-DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD)
 if command -v limited > /dev/null; then within() { limited run "$@"; }; else within() { "$@"; }; fi
 export -f within
@@ -37,6 +39,10 @@ shell() {
   shift
   (cd "$work/engine" && clang -O2 -g1 -fno-omit-frame-pointer "${flags[@]}" -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true "$@" -I. -o "$work/$name" \
     qjs.c gen/repl.c gen/standalone.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread -ldl) || fails "$name was not built"
+}
+compiles() {
+  LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$work/compiled within "$work/$1" -e 'const l = [1, 2, 3]; function f() { let s = 0; for (let i = 0; i < 3; i++) s += l[i]; return s; } for (let i = 0; i < 99; i++) f();'
+  grep -a -q '^code' "$work/compiled" && right 'functions are compiled' || fails 'nothing was compiled, everything below would be the same and say nothing'
 }
 compare() {
   local shell=$1 script=$2 first=$3 name=$2.$3.$1
@@ -77,6 +83,7 @@ case $part in
     done
     if [ $wrong = 0 ]; then
       shell ask "${all[@]}"
+      compiles ask
       for script in $scripts; do
         compare ask "$script" 0
         [ ! -e "$work/different.ask.$script" ] || { fails "$script.js"; break; }
@@ -97,8 +104,7 @@ case $part in
     shell ask "${all[@]}" &
     shell early "${all[@]}" -DJ2_POLLS_BEFORE=0 -DJS_INTERRUPT_COUNTER_INIT=4 &
     wait
-    LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$work/compiled within "$work/ask" -e 'const l = [1, 2, 3]; function f() { let s = 0; for (let i = 0; i < 3; i++) s += l[i]; return s; } for (let i = 0; i < 99; i++) f();'
-    grep -a -q '^code' "$work/compiled" && right 'functions are compiled' || fails 'nothing was compiled, everything below would be the same and say nothing'
+    compiles ask
     for script in $scripts; do
       [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
     done > "$work/list"
@@ -122,8 +128,14 @@ case $part in
     say "${#mine[@]} units ${mine[*]:-all}"
     sed -i.before 's/time=280/time=1200/' "$tests/run.sh"
     JIT2=only sh "$tests/run.sh" ${mine[@]+"${mine[@]}"} 2>&1 | tee "$work/units" | grep -a -v '^ok'
-    grep -a -c '^ok' "$work/units" | sed 's/$/ units are right/'
+    grep -a -c '^ok .* ([a-z0-9_]*): [0-9]* checks, 0 failures' "$work/units" | sed 's/$/ units are right/'
     grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails units || right units
+    ;;
+  plain-*)
+    names=${part#plain-}
+    sed -i.before 's/timeout 60 /timeout 900 /; s/time=60/time=900/' "$tests/run.sh"
+    sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a '^ok .* ([a-z0-9_]*): \|^FAIL\|ERROR\|^ *#[0-9]\|error:'
+    grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
     ;;
   engine)
     sh "$tests/jit/engine.sh" "$upstream" "$programs" 2>&1 | tee "$work/engine.log"
@@ -131,6 +143,7 @@ case $part in
     ;;
   speed)
     shell fast
+    compiles fast
     for turn in 1 2 3; do
       for second in 0 1; do
         LOKMA_JIT2=$second within timeout 300 "$work/fast" --std -I "$work/before.js" "$here/second/prices.js" > "$work/prices.$second.$turn" || fails "prices.js with LOKMA_JIT2=$second"
