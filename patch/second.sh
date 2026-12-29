@@ -19,7 +19,9 @@ wrong=0
 say() { echo "@@ $part: $*"; }
 right() { say "ok $*"; }
 fails() { say "FAIL $*"; wrong=1; }
-read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w ${FLAGS:-}"
+asks=
+case $(uname -m) in aarch64 | arm64) asks=-DJ2_HAS_WRITER ;; esac
+read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w $asks ${FLAGS:-}"
 all=(-DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD)
 if command -v limited > /dev/null; then within() { limited run "$@"; }; else within() { "$@"; }; fi
 export -f within
@@ -37,6 +39,10 @@ shell() {
   shift
   (cd "$work/engine" && clang -O2 -g1 -fno-omit-frame-pointer "${flags[@]}" -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true "$@" -I. -o "$work/$name" \
     qjs.c gen/repl.c gen/standalone.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread -ldl) || fails "$name was not built"
+}
+compiles() {
+  LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$work/compiled within "$work/$1" -e 'const l = [1, 2, 3]; function f() { let s = 0; for (let i = 0; i < 3; i++) s += l[i]; return s; } for (let i = 0; i < 99; i++) f();'
+  grep -a -q '^code' "$work/compiled" && right 'functions are compiled' || fails 'nothing was compiled, everything below would be the same and say nothing'
 }
 compare() {
   local shell=$1 script=$2 first=$3 name=$2.$3.$1
@@ -77,6 +83,7 @@ case $part in
     done
     if [ $wrong = 0 ]; then
       shell ask "${all[@]}"
+      compiles ask
       for script in $scripts; do
         compare ask "$script" 0
         [ ! -e "$work/different.ask.$script" ] || { fails "$script.js"; break; }
@@ -97,8 +104,7 @@ case $part in
     shell ask "${all[@]}" &
     shell early "${all[@]}" -DJ2_POLLS_BEFORE=0 -DJS_INTERRUPT_COUNTER_INIT=4 &
     wait
-    LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$work/compiled within "$work/ask" -e 'const l = [1, 2, 3]; function f() { let s = 0; for (let i = 0; i < 3; i++) s += l[i]; return s; } for (let i = 0; i < 99; i++) f();'
-    grep -a -q '^code' "$work/compiled" && right 'functions are compiled' || fails 'nothing was compiled, everything below would be the same and say nothing'
+    compiles ask
     for script in $scripts; do
       [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
     done > "$work/list"
@@ -131,6 +137,7 @@ case $part in
     ;;
   speed)
     shell fast
+    compiles fast
     for turn in 1 2 3; do
       for second in 0 1; do
         LOKMA_JIT2=$second within timeout 300 "$work/fast" --std -I "$work/before.js" "$here/second/prices.js" > "$work/prices.$second.$turn" || fails "prices.js with LOKMA_JIT2=$second"
