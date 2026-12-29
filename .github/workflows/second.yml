@@ -33,7 +33,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: second-${{ inputs.system }}-${{ inputs.commit }}
+  group: second-${{ inputs.system }}-${{ inputs.commit }}-${{ inputs.parts }}
   cancel-in-progress: true
 
 defaults:
