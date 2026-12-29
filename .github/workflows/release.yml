@@ -152,6 +152,16 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 14
+      - name: Names of the functions
+        run: nm lokma/build/release/bun-profile | gzip -9 > names.gz
+      - name: Keep the names
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: names-${{ matrix.system }}
+          path: names.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
       - name: Proof
         run: bash ci/release/linux.sh proof
       - name: Package

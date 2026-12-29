@@ -1,7 +1,7 @@
 """usage: cut-run.py <program> <list> <folder for the results>   does every script of the list keep its parts when cut?
 
 Each script of <list> (paths below /work/bun) that passes as a plain run of <program> is built twice into a program of
-its own with `build --compile --sealed`: cut to what it can reach (LOKMA_CUT=mark) and whole (--no-cut). Both run in the
+its own with `build --compile --sealed`: cut to what it can reach (LOKMA_CUT=tell) and whole (--no-cut). Both run in the
 folder of the script, with the same environment and time limit. The flags of the script's "// Flags:" line are built
 into both.
 
@@ -16,6 +16,9 @@ A verdict for each script, in cut.tsv:
   compiled      the whole program fails too, or cannot be built: the script does not work in any compiled form
   plain         the script does not pass as a plain run, it is not built
   unsteady      a difference that a second try does not show
+
+The column `unseen` has the errors about a missing part that the cut program made and printed nowhere, each with the
+functions that ran, the innermost first: somebody caught it and said nothing. It is filled for every verdict.
 
 details/ holds what was built and printed for every script that is lost, differs, output or no build.
 """
@@ -87,6 +90,18 @@ def even(text, room):
     return text
 
 
+def unseen_errors(path, printed):
+    printed = " ".join(printed.split())
+    found = []
+    for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
+        _, message, functions = [*line.split("\t"), "", ""][:3]
+        sentence = " ".join(message.split()).split(". ")[0]
+        shown = f"{message} [{' < '.join(functions.split(' < ')[:6])}]"
+        if sentence not in printed and shown not in found:
+            found.append(shown)
+    return " || ".join(found[:20])
+
+
 def first_difference(whole, cut):
     one, two = whole.splitlines(), cut.splitlines()
     for index in range(max(len(one), len(two))):
@@ -121,7 +136,7 @@ def build(program, path, room, kind, flags):
         command.append("--compile-exec-argv=" + " ".join(flags))
     variables = environment(room, 0)
     if kind == "cut":
-        variables["LOKMA_CUT"] = "mark"
+        variables["LOKMA_CUT"] = "tell"
     else:
         command.append("--no-cut")
     code, printed, errors = run(command, path.parent, variables, 120)
@@ -131,7 +146,7 @@ def build(program, path, room, kind, flags):
 def check(program, name, serial):
     path = CHECKOUT / name
     room = pathlib.Path(f"/tmp/cut/{serial}")
-    row = {"script": name, "verdict": "plain", "part": "", "uncut": "", "cut": "", "line": "", "size cut": "", "size uncut": ""}
+    row = {"script": name, "verdict": "plain", "part": "", "uncut": "", "cut": "", "line": "", "size cut": "", "size uncut": "", "unseen": ""}
     detail = ""
     try:
         source = path.read_text(errors="replace")
@@ -159,8 +174,12 @@ def check(program, name, serial):
         def both():
             results = []
             for made in (whole, cut):
-                variables = environment(room, serial, NODE_SKIP_FLAG_CHECK="1")
+                told = room / "told"
+                told.unlink(missing_ok=True)
+                variables = environment(room, serial, NODE_SKIP_FLAG_CHECK="1", LOKMA_CUT_TOLD=str(told))
                 code, printed, errors = run([str(made)], path.parent, variables)
+                if made is cut:
+                    row["unseen"] = row["unseen"] or unseen_errors(told, printed + "\n" + errors)
                 results.append((code, even(printed, room), even(errors, room)))
             return results
 
@@ -207,7 +226,7 @@ def main(program, listed, out):
     if ALONE and run(["true"], "/tmp", dict(os.environ))[0] != 0:
         print("no namespaces of processes here, processes are stopped by their group")
         ALONE = None
-    columns = ["script", "verdict", "part", "uncut", "cut", "line", "size cut", "size uncut"]
+    columns = ["script", "verdict", "part", "uncut", "cut", "line", "size cut", "size uncut", "unseen"]
     table = (out / "cut.tsv").open("w")
     table.write("\t".join(columns) + "\n")
     lock = threading.Lock()
