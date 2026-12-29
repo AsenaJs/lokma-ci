@@ -10,7 +10,7 @@ on:
         type: string
         default: ''
       binary:
-        description: The release of this repository that holds the program, and the name of the file in it
+        description: The release of this repository that holds the program, and the name of the file in it; stock runs the stock Bun of this workflow
         type: string
         default: ''
       run_id:
@@ -188,16 +188,19 @@ jobs:
             echo "the machine of the tests still reaches the network"
             exit 1
           fi
+          program=/work/binary/bun-lokma
+          [ "$BINARY" != stock ] || program=/opt/bun/bun
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
           [ "$JIT" != second ] || switch=(-e LOKMA_JIT2=1)
-          reaches=$(docker exec "${switch[@]}" tests /start.sh /work/binary/bun-lokma -p '[process.env.LOKMA_JIT ?? "", process.env.LOKMA_JIT2 ?? ""].join()')
+          reaches=$(docker exec "${switch[@]}" tests /start.sh "$program" -p '[process.env.LOKMA_JIT ?? "", process.env.LOKMA_JIT2 ?? ""].join()')
           case $JIT in on) wants=, ;; off) wants=0, ;; second) wants=,1 ;; esac
           echo "the program of the tests sees LOKMA_JIT, LOKMA_JIT2 = $reaches"
           [ "$reaches" = "$wants" ] || { echo "it should see $wants"; exit 1; }
           more=()
           [ "$SHOW" != true ] || more=(--show)
-          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh /work/binary/bun-lokma "${more[@]}"
+          [ "$BINARY" != stock ] || more+=(--engine jsc)
+          timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh "$program" "${more[@]}"
       - name: What did not pass
         if: always()
         run: |
@@ -240,6 +243,7 @@ jobs:
           COUNT: ${{ needs.plan.outputs.count }}
         run: |
           python3 ci/suite/total.py parts "$COUNT" result | tee summary.txt
+          [ "$BINARY" != stock ] || echo "program: the stock Bun $BUN_VERSION" | tee -a summary.txt
           { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cp summary.txt result/
       - name: Result

@@ -10,6 +10,14 @@ fail() {
   exit 1
 }
 
+if [ "${BINARY:-}" = stock ]; then
+  [ -z "${RUN_ID:-}" ] || fail "stock takes no run of the release"
+  [ -n "${COMMIT:-}" ] || fail "name the commit of Lokma whose tests run"
+  echo "LOKMA_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+  echo "program: the stock Bun $BUN_VERSION of this workflow, tests of $COMMIT"
+  exit 0
+fi
+
 if [ -n "${RUN_ID:-}" ]; then
   [[ $RUN_ID =~ ^[0-9]+$ ]] || fail "run_id is the number of a run"
   workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .path)

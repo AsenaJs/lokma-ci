@@ -15,7 +15,7 @@ The engine and its glue are in `src/quickjs` of the main repository, the tests i
 *Bun's test suite* (`suite.yml`) runs the tests of Bun, as they are in a commit of `AsenaJs/lokma`, on a finished Lokma program. The files are spread over several machines. Each machine prepares an Arch Linux container with the packages of one day of the Arch archive, the released Bun that drives the run, PostgreSQL and Redis, and the packages of the tests from Bun's own lock files. Then it takes the network away from the container and runs the tests in it.
 
 - **commit**: the commit of `AsenaJs/lokma` whose tests run.
-- **binary**: a release of this repository with one file of the same name and its sha256 in the text.
+- **binary**: a release of this repository with one file of the same name and its sha256 in the text. `stock` runs the released Bun of the workflow in place of a Lokma program, on the tests of **commit**, which has to be named; `summary.txt` of such a run says so.
 - **jit**: the JIT of the program, on or off.
 - **parts** and **part**: how many machines, and one of them alone for a trial.
 - **files**: test files or beginnings of their paths, for a small run.
