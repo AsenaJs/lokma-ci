@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
-[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|units-0-3|engine|speed> <how many random programs of each kind>
+[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|units-0-3|plain-wasm+v8|engine|speed> <how many random programs of each kind>
   The second compiler of the JIT on the processor of this machine. FLAGS go to every build.
   small: first the back end alone, which asks for the exits, the calls and the memory of the code by themselves, then eleven programs in the engine; it ends at the first that is wrong;
   back: the back end alone, ten times the random lists; checked: the engine with every question that the code can ask itself, and random programs;
-  units: the units with everything compiled, units-0-3: the first of three shares of them; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
+  units: the units with everything compiled, units-0-3: the first of three shares of them, plain-wasm+v8: these units as run.sh runs them, without the second compiler; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$1" && pwd)
 upstream=$2
@@ -128,8 +128,14 @@ case $part in
     say "${#mine[@]} units ${mine[*]:-all}"
     sed -i.before 's/time=280/time=1200/' "$tests/run.sh"
     JIT2=only sh "$tests/run.sh" ${mine[@]+"${mine[@]}"} 2>&1 | tee "$work/units" | grep -a -v '^ok'
-    grep -a -c '^ok' "$work/units" | sed 's/$/ units are right/'
+    grep -a -c '^ok .* ([a-z0-9_]*): [0-9]* checks, 0 failures' "$work/units" | sed 's/$/ units are right/'
     grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails units || right units
+    ;;
+  plain-*)
+    names=${part#plain-}
+    sed -i.before 's/timeout 60 /timeout 900 /; s/time=60/time=900/' "$tests/run.sh"
+    sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a '^ok .* ([a-z0-9_]*): \|^FAIL\|ERROR\|^ *#[0-9]\|error:'
+    grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
     ;;
   engine)
     sh "$tests/jit/engine.sh" "$upstream" "$programs" 2>&1 | tee "$work/engine.log"
