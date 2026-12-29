@@ -1,7 +1,7 @@
 """usage: cut-run.py <program> <list> <folder for the results>   does every script of the list keep its parts when cut?
 
 Each script of <list> (paths below /work/bun) that passes as a plain run of <program> is built twice into a program of
-its own with `build --compile --sealed`: cut to what it can reach (LOKMA_CUT=mark) and whole (--no-cut). Both run in the
+its own with `build --compile --sealed`: cut to what it can reach (LOKMA_CUT=tell) and whole (--no-cut). Both run in the
 folder of the script, with the same environment and time limit. The flags of the script's "// Flags:" line are built
 into both.
 
@@ -13,11 +13,15 @@ A verdict for each script, in cut.tsv:
   output       both pass, and what they print differs, twice in a row
   no build      only the cut program cannot be built
   same          no difference
-  compiled      the whole program fails too, or cannot be built: the script does not work in any compiled form
+  compiled      the whole program fails too, in the same way, or cannot be built: the script does not work in any compiled form
+  apart         both fail, or only the whole one does, and the code or what they print differs, twice in a row
   plain         the script does not pass as a plain run, it is not built
   unsteady      a difference that a second try does not show
 
-details/ holds what was built and printed for every script that is lost, differs, output or no build.
+The column `unseen` has the errors about a missing part that the cut program made and printed nowhere, each with the
+functions that ran, the innermost first: somebody caught it and said nothing. It is filled for every verdict.
+
+details/ holds what was built and printed for every script that is lost, differs, output, apart or no build.
 """
 import concurrent.futures
 import os
@@ -32,17 +36,19 @@ import threading
 CHECKOUT = pathlib.Path("/work/bun")
 CONFIG = "/work/tools/bunfig.node.toml"
 SECONDS = 30
-COUNTED = ("lost", "differs", "output", "no build", "lost-both")
+PROCESSES = 600
+COUNTED = ("lost", "differs", "output", "apart", "no build", "lost-both")
 SAYS_GONE = re.compile(r"left out of this executable|was left out|were left out of|was removed|ERR_FEATURE_REMOVED")
 ALONE = shutil.which("unshare")
 
 
 def alone(command):
     """Runs the command in a namespace of processes of its own, so that nothing of it stays behind. It is not the first
-    process there: that one would ignore signals."""
+    process there: that one would ignore signals. It may have PROCESSES processes and threads: a script that starts itself
+    without end stops there, and the others beside it still find room."""
     if not ALONE:
         return command
-    return [ALONE, "--user", "--map-current-user", "--pid", "--fork", "--kill-child=SIGKILL", "sh", "-c", '"$0" "$@"; exit $?', *command]
+    return [ALONE, "--user", "--map-current-user", "--pid", "--fork", "--kill-child=SIGKILL", "sh", "-c", f'ulimit -u {PROCESSES}; "$0" "$@"; exit $?', *command]
 
 
 def run(command, folder, environment, seconds=SECONDS):
@@ -87,6 +93,18 @@ def even(text, room):
     return text
 
 
+def unseen_errors(path, printed):
+    printed = " ".join(printed.split())
+    found = []
+    for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
+        _, message, functions = [*line.split("\t"), "", ""][:3]
+        sentence = " ".join(message.split()).split(". ")[0]
+        shown = f"{message} [{' < '.join(functions.split(' < ')[:6])}]"
+        if sentence not in printed and shown not in found:
+            found.append(shown)
+    return " || ".join(found[:20])
+
+
 def first_difference(whole, cut):
     one, two = whole.splitlines(), cut.splitlines()
     for index in range(max(len(one), len(two))):
@@ -121,7 +139,7 @@ def build(program, path, room, kind, flags):
         command.append("--compile-exec-argv=" + " ".join(flags))
     variables = environment(room, 0)
     if kind == "cut":
-        variables["LOKMA_CUT"] = "mark"
+        variables["LOKMA_CUT"] = "tell"
     else:
         command.append("--no-cut")
     code, printed, errors = run(command, path.parent, variables, 120)
@@ -131,7 +149,7 @@ def build(program, path, room, kind, flags):
 def check(program, name, serial):
     path = CHECKOUT / name
     room = pathlib.Path(f"/tmp/cut/{serial}")
-    row = {"script": name, "verdict": "plain", "part": "", "uncut": "", "cut": "", "line": "", "size cut": "", "size uncut": ""}
+    row = {"script": name, "verdict": "plain", "part": "", "uncut": "", "cut": "", "line": "", "size cut": "", "size uncut": "", "unseen": ""}
     detail = ""
     try:
         source = path.read_text(errors="replace")
@@ -159,8 +177,12 @@ def check(program, name, serial):
         def both():
             results = []
             for made in (whole, cut):
-                variables = environment(room, serial, NODE_SKIP_FLAG_CHECK="1")
+                told = room / "told"
+                told.unlink(missing_ok=True)
+                variables = environment(room, serial, NODE_SKIP_FLAG_CHECK="1", LOKMA_CUT_TOLD=str(told))
                 code, printed, errors = run([str(made)], path.parent, variables)
+                if made is cut:
+                    row["unseen"] = row["unseen"] or unseen_errors(told, printed + "\n" + errors)
                 results.append((code, even(printed, room), even(errors, room)))
             return results
 
@@ -171,7 +193,7 @@ def check(program, name, serial):
             if gone or (cut_code == 134 and whole_code != 134):
                 return "lost" if whole_code == 0 else "lost-both"
             if whole_code != 0:
-                return "compiled"
+                return "compiled" if results[0] == results[1] else "apart"
             if cut_code != 0:
                 return "differs"
             return "same" if (whole_out, whole_err) == (cut_out, cut_err) else "output"
@@ -185,7 +207,7 @@ def check(program, name, serial):
         (whole_code, whole_out, whole_err), (cut_code, cut_out, cut_err) = results
         row["verdict"], row["uncut"], row["cut"] = verdict, whole_code, cut_code
         if verdict in COUNTED:
-            row["part"] = "output differs" if verdict == "output" else part_of(cut_err + "\n" + cut_out, cut_code)
+            row["part"] = "output differs" if verdict in ("output", "apart") else part_of(cut_err + "\n" + cut_out, cut_code)
             said = next((line for line in (cut_err + "\n" + cut_out).splitlines() if SAYS_GONE.search(line)), "")
             row["line"] = (said.strip() or first_difference(whole_err, cut_err) or first_difference(whole_out, cut_out))[:400]
             detail = (f"BUILD OF THE CUT PROGRAM\n{cut_said[-3000:]}\n\nWHOLE, exit {whole_code}\n{whole_out[-3000:]}\n{whole_err[-3000:]}"
@@ -207,7 +229,7 @@ def main(program, listed, out):
     if ALONE and run(["true"], "/tmp", dict(os.environ))[0] != 0:
         print("no namespaces of processes here, processes are stopped by their group")
         ALONE = None
-    columns = ["script", "verdict", "part", "uncut", "cut", "line", "size cut", "size uncut"]
+    columns = ["script", "verdict", "part", "uncut", "cut", "line", "size cut", "size uncut", "unseen"]
     table = (out / "cut.tsv").open("w")
     table.write("\t".join(columns) + "\n")
     lock = threading.Lock()

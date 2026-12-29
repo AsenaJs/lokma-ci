@@ -8,7 +8,7 @@ import pathlib
 import shutil
 import sys
 
-COUNTED = ("lost", "differs", "output", "no build", "lost-both")
+COUNTED = ("lost", "differs", "output", "apart", "no build", "lost-both")
 
 
 def main(folder, parts, out):
@@ -56,6 +56,14 @@ def main(folder, parts, out):
         print(f"middle size: cut {sorted(a for a, _ in sizes)[middle]}, whole {sorted(b for _, b in sizes)[middle]}")
     for (part, verdict), names in ordered:
         print(f"{len(names):5}  {verdict:8}  {part}  e.g. {names[0]}")
+    unseen = collections.defaultdict(list)
+    for row in rows:
+        for error in row[8].split(" || ") if len(row) > 8 and row[8] else []:
+            unseen[error].append(row[0])
+    (out / "unseen.tsv").write_text("".join(f"{len(names)}\t{error}\t{' '.join(names[:5])}\n" for error, names in sorted(unseen.items(), key=lambda item: -len(item[1]))))
+    print(f"{len(unseen)} errors about a missing part that nobody saw")
+    for error, names in sorted(unseen.items(), key=lambda item: -len(item[1])):
+        print(f"{len(names):5}  unseen  {error[:300]}  e.g. {names[0]}")
 
 
 main(*sys.argv[1:])
