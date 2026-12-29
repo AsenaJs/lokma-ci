@@ -40,6 +40,10 @@ on:
         description: Print what each file with a failing case printed, for a small run
         type: boolean
         default: false
+      counts:
+        description: A file in /tmp that is made empty before the tests. A program with a checker writes there what it has checked, and a part where nothing was written fails
+        type: string
+        default: ''
       asked_by:
         description: Who asked for the run, a role or a task, never the name of a person
         type: string
@@ -174,7 +178,9 @@ jobs:
         env:
           JIT: ${{ inputs.jit }}
           SHOW: ${{ inputs.show }}
+          COUNTS: ${{ inputs.counts }}
         run: |
+          [ -z "$COUNTS" ] || [[ $COUNTS =~ ^/tmp/[a-z.-]+$ ]] || { echo "counts has to be a file in /tmp"; exit 1; }
           docker network disconnect bridge tests
           docker exec tests bash -c 'printf "127.0.0.1 localhost\n::1 localhost\n" > /etc/hosts; : > /etc/resolv.conf'
           sudo nsenter -t "$(docker inspect -f '{{.State.Pid}}' tests)" -n sh -ec '
@@ -200,15 +206,20 @@ jobs:
           more=()
           [ "$SHOW" != true ] || more=(--show)
           [ "$BINARY" != stock ] || more+=(--engine jsc)
+          [ -z "$COUNTS" ] || docker exec tests bash -c ': > "$1" && chmod 666 "$1"' _ "$COUNTS"
           timeout 75m docker exec "${switch[@]}" tests /work/tools/services.sh /work/tools/attempts.sh "$program" "${more[@]}"
+          [ -z "$COUNTS" ] || docker exec tests bash -c 'wc -l < "$1"; tail -n 5 "$1"; [ -s "$1" ]' _ "$COUNTS"
       - name: What did not pass
         if: always()
         run: |
           [ ! -s work/out/failures.tsv ] || cut -c1-300 work/out/failures.tsv
       - name: Files of this part
         if: always()
+        env:
+          COUNTS: ${{ inputs.counts }}
         run: |
           mkdir -p "work/result/part-$NUMBER"
+          [ -z "$COUNTS" ] || docker exec tests cat "$COUNTS" > "work/result/part-$NUMBER/counts.txt" || true
           for name in part.list part.tsv part.tsv.done part.tsv.times failures.tsv; do
             [ ! -e "work/out/$name" ] || cp "work/out/$name" "work/result/part-$NUMBER/"
           done
