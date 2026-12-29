@@ -1,0 +1,75 @@
+name: Second compiler on arm64
+
+run-name: second compiler, ${{ inputs.commit }}, ${{ inputs.system }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit of AsenaJs/lokma, 40 digits
+        type: string
+        required: true
+      system:
+        type: choice
+        options: [ubuntu-24.04-arm, macos-15]
+        default: ubuntu-24.04-arm
+        required: true
+      parts:
+        description: Which parts run, each on a machine of its own
+        type: string
+        default: '["back","checked","units","engine","speed"]'
+        required: true
+      programs:
+        description: Random programs of each kind
+        type: string
+        default: '3000'
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: second-${{ inputs.system }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  second:
+    name: ${{ matrix.part }}
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      PART: ${{ matrix.part }}
+      PROGRAMS: ${{ inputs.programs }}
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Source
+        run: bash ci/patch/source.sh "$COMMIT" lokma
+      - name: Compiler and Bun
+        run: bash ci/patch/compiler.sh
+      - name: quickjs-ng and test262
+        if: matrix.part != 'back' && matrix.part != 'units'
+        run: |
+          at() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+          }
+          at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
+          [ "$PART" != engine ] || at quickjs-ng/test262 https://github.com/tc39/test262.git "$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')"
+      - name: Tests
+        run: |
+          uname -sm
+          clang --version | head -1
+          bash ci/patch/second.sh lokma quickjs-ng "$PART" "$PROGRAMS"

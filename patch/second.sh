@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -uo pipefail
+[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <back|checked|units|engine|speed> <how many random programs of each kind>
+  The second compiler of the JIT on the processor of this machine. FLAGS go to every build.
+  back: the back end alone, ten times the random lists; checked: the engine with every question that the code can ask itself, and random programs;
+  units: the units with everything compiled; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
+source=$(cd "$1" && pwd)
+upstream=$2
+part=$3
+programs=$4
+tests=$source/src/quickjs/tests
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+threads=$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo 4)
+[ "$threads" -le 8 ] || threads=8
+wrong=0
+say() { echo "@@ $part: $*"; }
+right() { say "ok $*"; }
+fails() { say "FAIL $*"; wrong=1; }
+read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w ${FLAGS:-}"
+all=(-DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD)
+if command -v limited > /dev/null; then within() { limited run "$@"; }; else within() { "$@"; }; fi
+export -f within
+
+if [ "$part" = checked ] || [ "$part" = speed ]; then
+  upstream=$(cd "$upstream" && pwd)
+  mkdir -p "$work/engine"
+  cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
+  cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
+  for folder in jit jit2 wasm; do [ ! -d "$source/src/quickjs/$folder" ] || cp -R "$source/src/quickjs/$folder" "$work/$folder"; done
+  printf '%s\n' 'globalThis.process ??= { argv: ["", "", ...scriptArgs.slice(-2)], env: {}, exit(n) { std.exit(n); }, version: "", versions: {}, on() {}, stdout: { write: s => std.out.puts(s) } };' > "$work/before.js"
+fi
+shell() {
+  local name=$1
+  shift
+  (cd "$work/engine" && clang -O2 -g1 -fno-omit-frame-pointer "${flags[@]}" -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true "$@" -I. -o "$work/$name" \
+    qjs.c gen/repl.c gen/standalone.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread -ldl) || fails "$name was not built"
+}
+compare() {
+  local shell=$1 script=$2 first=$3 name=$2.$3.$1
+  shift 3
+  LOKMA_JIT=0 within timeout 300 "$work/$shell" --std -I "$work/before.js" "$tests/jit/$script.js" "$@" > "$work/$name.0" 2>&1
+  echo "ended with $?" >> "$work/$name.0"
+  LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 within timeout 300 "$work/$shell" --std -I "$work/before.js" "$tests/jit/$script.js" "$@" > "$work/$name.2" 2>&1
+  echo "ended with $?" >> "$work/$name.2"
+  if ! cmp -s "$work/$name.0" "$work/$name.2"; then
+    echo "$script $* in $shell:"
+    diff -a "$work/$name.0" "$work/$name.2" | head -8 | cut -c1-300
+    : > "$work/different.$shell.$script"
+  elif ! grep -a -q -x 'ended with 0' "$work/$name.0"; then
+    echo "$script $* in $shell says nothing: $(tail -2 "$work/$name.0" | tr '\n' ' ' | cut -c1-300)"
+    : > "$work/different.$shell.$script"
+  fi
+  rm -f "$work/$name".[02]
+}
+export -f compare
+export work tests
+
+case $part in
+  back)
+    clang -O1 -g1 "${flags[@]}" "$tests/back.c" "$source"/src/quickjs/engine/{libregexp,libunicode}.c -lm -o "$work/back" || fails 'was not built'
+    for ((i = 0; i < threads; i++)); do
+      (within timeout 1200 "$work/back" $((1 + i * 10000000)) $((programs * 10 / threads)) > "$work/back.$i" 2>&1 || : > "$work/back.wrong"; tail -3 "$work/back.$i") &
+    done
+    wait
+    [ -e "$work/back.wrong" ] && { grep -a -h -m5 FAIL "$work"/back.[0-9]*; fails 'the machine code and the interpreter differ'; }
+    within timeout 600 "$work/back" > "$work/usual" 2>&1 && right "$(tail -1 "$work/usual")" || { tail -5 "$work/usual"; fails usual; }
+    ;;
+  checked)
+    shell ask "${all[@]}" &
+    shell early "${all[@]}" -DJ2_POLLS_BEFORE=0 -DJS_INTERRUPT_COUNTER_INIT=4 &
+    wait
+    LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$work/compiled within "$work/ask" -e 'const l = [1, 2, 3]; function f() { let s = 0; for (let i = 0; i < 3; i++) s += l[i]; return s; } for (let i = 0; i < 99; i++) f();'
+    grep -a -q '^code' "$work/compiled" && right 'functions are compiled' || fails 'nothing was compiled, everything below would be the same and say nothing'
+    for script in second conditions captured looks returns properties joins loops literals names inline; do
+      [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
+    done > "$work/list"
+    for script in numbers random interrupted rounds facts; do
+      for ((i = 0; i < programs; i += 50)); do
+        echo "ask $script $i $i 50"
+        case $script in rounds | facts) echo "early $script $i $i 50" ;; esac
+      done
+    done >> "$work/list"
+    xargs -P "$threads" -L 1 bash -c 'compare "$@"' _ < "$work/list"
+    for script in $(cut -d' ' -f1,2 "$work/list" | sort -u | tr ' ' .); do
+      [ -e "$work/different.$script" ] && fails "$script" || right "$script, $(grep -c "^${script/./ } " "$work/list") runs"
+    done
+    ;;
+  units)
+    sed -i.before 's/time=280/time=1200/' "$tests/run.sh"
+    JIT2=only sh "$tests/run.sh" 2>&1 | tee "$work/units" | grep -a -v '^ok'
+    grep -a -c '^ok' "$work/units" | sed 's/$/ units are right/'
+    grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails units || right units
+    ;;
+  engine)
+    sh "$tests/jit/engine.sh" "$upstream" "$programs" 2>&1 | tee "$work/engine.log"
+    [ "${PIPESTATUS[0]}" = 0 ] && right engine || fails engine
+    ;;
+  speed)
+    shell fast
+    for turn in 1 2 3; do
+      for second in 0 1; do
+        LOKMA_JIT2=$second within timeout 300 "$work/fast" --std -I "$work/before.js" "$here/second/prices.js" > "$work/prices.$second.$turn" || fails "prices.js with LOKMA_JIT2=$second"
+      done
+    done
+    python3 - "$work" <<'END' || fails 'the prices were not read'
+import json, math, sys
+rows = {second: [json.loads(open(f"{sys.argv[1]}/prices.{second}.{turn}").read().splitlines()[-1]) for turn in (1, 2, 3)] for second in (0, 1)}
+best = {second: {name: min(row[name] for row in all) for name in all[0]} for second, all in rows.items()}
+print("| ns for one | first JIT | second compiler | part |\n|---|---:|---:|---:|")
+parts = {name: best[1][name] / best[0][name] for name in best[0] if best[0][name]}
+for name, part in sorted(parts.items(), key=lambda p: p[1]):
+    print(f"| {name} | {best[0][name]:.2f} | {best[1][name]:.2f} | {part:.2f} |")
+print(f"geometric mean {math.exp(sum(map(math.log, parts.values())) / len(parts)):.3f} of the time")
+END
+    [ $wrong = 1 ] || right prices
+    ;;
+esac
+say "end: $([ $wrong = 0 ] && echo right || echo WRONG)"
+exit $wrong
