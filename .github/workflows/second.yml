@@ -15,9 +15,9 @@ on:
         default: ubuntu-24.04-arm
         required: true
       parts:
-        description: Which parts run, each on a machine of its own
+        description: What runs behind the small programs, each part on a machine of its own
         type: string
-        default: '["back","checked","units","engine","speed"]'
+        default: '["checked","units","engine","speed"]'
         required: true
       programs:
         description: Random programs of each kind
@@ -28,7 +28,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: second-${{ inputs.system }}
+  group: second-${{ inputs.system }}-${{ inputs.commit }}
   cancel-in-progress: true
 
 defaults:
@@ -36,19 +36,15 @@ defaults:
     shell: bash
 
 jobs:
-  second:
-    name: ${{ matrix.part }}
+  small:
+    name: small programs first
     runs-on: ${{ inputs.system }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(inputs.parts) }}
+    timeout-minutes: 30
     env:
       COMMIT: ${{ inputs.commit }}
-      PART: ${{ matrix.part }}
+      PART: small
       PROGRAMS: ${{ inputs.programs }}
-    steps:
+    steps: &steps
       - name: This repository
         run: |
           git init -q ci
@@ -59,7 +55,7 @@ jobs:
       - name: Compiler and Bun
         run: bash ci/patch/compiler.sh
       - name: quickjs-ng and test262
-        if: matrix.part != 'back' && matrix.part != 'units'
+        if: env.PART != 'units'
         run: |
           at() {
             git init -q "$1"
@@ -73,3 +69,18 @@ jobs:
           uname -sm
           clang --version | head -1
           bash ci/patch/second.sh lokma quickjs-ng "$PART" "$PROGRAMS"
+
+  second:
+    name: ${{ matrix.part }}
+    needs: small
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      PART: ${{ matrix.part }}
+      PROGRAMS: ${{ inputs.programs }}
+    steps: *steps
