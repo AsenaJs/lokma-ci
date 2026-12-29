@@ -15,9 +15,9 @@ on:
         default: ubuntu-24.04-arm
         required: true
       parts:
-        description: Which parts run, each on a machine of its own
+        description: What runs behind the small programs, each part on a machine of its own. [] for none of these and no small programs
         type: string
-        default: '["back","checked","units","engine","speed"]'
+        default: '["checked","units-0-3","units-1-3","units-2-3","engine","speed"]'
         required: true
       programs:
         description: Random programs of each kind
@@ -25,10 +25,15 @@ on:
         default: '3000'
         required: true
 
+      release:
+        description: "Number of a run of Release for the same commit: measures its whole program with React, a validation and tsc"
+        type: string
+        default: ''
+
 permissions: {}
 
 concurrency:
-  group: second-${{ inputs.system }}
+  group: second-${{ inputs.system }}-${{ inputs.commit }}
   cancel-in-progress: true
 
 defaults:
@@ -36,19 +41,16 @@ defaults:
     shell: bash
 
 jobs:
-  second:
-    name: ${{ matrix.part }}
+  small:
+    name: small programs first
+    if: ${{ inputs.parts != '[]' }}
     runs-on: ${{ inputs.system }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(inputs.parts) }}
+    timeout-minutes: 30
     env:
       COMMIT: ${{ inputs.commit }}
-      PART: ${{ matrix.part }}
+      PART: small
       PROGRAMS: ${{ inputs.programs }}
-    steps:
+    steps: &steps
       - name: This repository
         run: |
           git init -q ci
@@ -59,7 +61,7 @@ jobs:
       - name: Compiler and Bun
         run: bash ci/patch/compiler.sh
       - name: quickjs-ng and test262
-        if: matrix.part != 'back' && matrix.part != 'units'
+        if: ${{ !startsWith(env.PART, 'units') }}
         run: |
           at() {
             git init -q "$1"
@@ -73,3 +75,54 @@ jobs:
           uname -sm
           clang --version | head -1
           bash ci/patch/second.sh lokma quickjs-ng "$PART" "$PROGRAMS"
+
+  second:
+    name: ${{ matrix.part }}
+    needs: small
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      PART: ${{ matrix.part }}
+      PROGRAMS: ${{ inputs.programs }}
+    steps: *steps
+
+  whole:
+    name: React, validation, tsc
+    if: ${{ inputs.release != '' }}
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    env:
+      COMMIT: ${{ inputs.commit }}
+      SYSTEM: ${{ fromJSON('{"ubuntu-24.04-arm":"linux-arm64","macos-15":"macos-arm64"}')[inputs.system] }}
+    steps:
+      - name: This repository
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Source
+        run: bash ci/patch/source.sh "$COMMIT" lokma
+      - name: Package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-${{ env.SYSTEM }}
+          path: packed
+          run-id: ${{ inputs.release }}
+          github-token: ${{ github.token }}
+      - name: Measure
+        run: |
+          mkdir unpacked
+          tar -xzf "$(ls packed/*"${SYSTEM/macos/darwin}"*.tgz)" -C unpacked
+          program=$PWD/unpacked/package/bin/lokma
+          said=$("$program" --revision)
+          echo "$said"
+          [[ $said == *"${COMMIT:0:7}"* ]] || { echo "this program was not built from $COMMIT" >&2; exit 1; }
+          bash ci/patch/whole.sh "$program" lokma 9 | tee whole.md
+          cat whole.md >> "$GITHUB_STEP_SUMMARY"
