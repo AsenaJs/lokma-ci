@@ -41,7 +41,7 @@ part bash ci/exam/connections.sh "$program" "$system" "$(ls beside/*linux-arm64*
 source=source/src/lokma
 mkdir -p "$source/tests"
 from=https://raw.githubusercontent.com/AsenaJs/lokma/${COMMIT:-lokma}/src/lokma
-if curl -sSfL -o "$source/tests/stranger.sh" "$from/tests/stranger.sh" && curl -sSfL -o "$source/version.json" "$from/version.json"; then
+if curl -sSfL --retry 6 --retry-delay 20 -o "$source/tests/stranger.sh" "$from/tests/stranger.sh" && curl -sSfL --retry 6 --retry-delay 20 -o "$source/version.json" "$from/version.json"; then
   mkdir -p stranger
   cp "$program" stranger/lokma
   part bash "$source/tests/stranger.sh" "$PWD/stranger/lokma"
