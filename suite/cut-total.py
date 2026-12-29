@@ -8,7 +8,7 @@ import pathlib
 import shutil
 import sys
 
-COUNTED = ("lost", "differs", "output", "no build", "lost-both")
+COUNTED = ("lost", "differs", "output", "apart", "no build", "lost-both")
 
 
 def main(folder, parts, out):

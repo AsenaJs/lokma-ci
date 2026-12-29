@@ -13,14 +13,15 @@ A verdict for each script, in cut.tsv:
   output       both pass, and what they print differs, twice in a row
   no build      only the cut program cannot be built
   same          no difference
-  compiled      the whole program fails too, or cannot be built: the script does not work in any compiled form
+  compiled      the whole program fails too, in the same way, or cannot be built: the script does not work in any compiled form
+  apart         both fail, or only the whole one does, and the code or what they print differs, twice in a row
   plain         the script does not pass as a plain run, it is not built
   unsteady      a difference that a second try does not show
 
 The column `unseen` has the errors about a missing part that the cut program made and printed nowhere, each with the
 functions that ran, the innermost first: somebody caught it and said nothing. It is filled for every verdict.
 
-details/ holds what was built and printed for every script that is lost, differs, output or no build.
+details/ holds what was built and printed for every script that is lost, differs, output, apart or no build.
 """
 import concurrent.futures
 import os
@@ -35,17 +36,19 @@ import threading
 CHECKOUT = pathlib.Path("/work/bun")
 CONFIG = "/work/tools/bunfig.node.toml"
 SECONDS = 30
-COUNTED = ("lost", "differs", "output", "no build", "lost-both")
+PROCESSES = 600
+COUNTED = ("lost", "differs", "output", "apart", "no build", "lost-both")
 SAYS_GONE = re.compile(r"left out of this executable|was left out|were left out of|was removed|ERR_FEATURE_REMOVED")
 ALONE = shutil.which("unshare")
 
 
 def alone(command):
     """Runs the command in a namespace of processes of its own, so that nothing of it stays behind. It is not the first
-    process there: that one would ignore signals."""
+    process there: that one would ignore signals. It may have PROCESSES processes and threads: a script that starts itself
+    without end stops there, and the others beside it still find room."""
     if not ALONE:
         return command
-    return [ALONE, "--user", "--map-current-user", "--pid", "--fork", "--kill-child=SIGKILL", "sh", "-c", '"$0" "$@"; exit $?', *command]
+    return [ALONE, "--user", "--map-current-user", "--pid", "--fork", "--kill-child=SIGKILL", "sh", "-c", f'ulimit -u {PROCESSES}; "$0" "$@"; exit $?', *command]
 
 
 def run(command, folder, environment, seconds=SECONDS):
@@ -190,7 +193,7 @@ def check(program, name, serial):
             if gone or (cut_code == 134 and whole_code != 134):
                 return "lost" if whole_code == 0 else "lost-both"
             if whole_code != 0:
-                return "compiled"
+                return "compiled" if results[0] == results[1] else "apart"
             if cut_code != 0:
                 return "differs"
             return "same" if (whole_out, whole_err) == (cut_out, cut_err) else "output"
@@ -204,7 +207,7 @@ def check(program, name, serial):
         (whole_code, whole_out, whole_err), (cut_code, cut_out, cut_err) = results
         row["verdict"], row["uncut"], row["cut"] = verdict, whole_code, cut_code
         if verdict in COUNTED:
-            row["part"] = "output differs" if verdict == "output" else part_of(cut_err + "\n" + cut_out, cut_code)
+            row["part"] = "output differs" if verdict in ("output", "apart") else part_of(cut_err + "\n" + cut_out, cut_code)
             said = next((line for line in (cut_err + "\n" + cut_out).splitlines() if SAYS_GONE.search(line)), "")
             row["line"] = (said.strip() or first_difference(whole_err, cut_err) or first_difference(whole_out, cut_out))[:400]
             detail = (f"BUILD OF THE CUT PROGRAM\n{cut_said[-3000:]}\n\nWHOLE, exit {whole_code}\n{whole_out[-3000:]}\n{whole_err[-3000:]}"
