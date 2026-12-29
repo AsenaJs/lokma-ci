@@ -23,6 +23,11 @@ asks=
 case $(uname -m) in aarch64 | arm64) asks=-DJ2_HAS_WRITER ;; esac
 read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w $asks ${FLAGS:-}"
 all=(-DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD)
+if [ ! -d "$source/src/quickjs/jit2" ] && [[ $part != plain-* ]]; then
+  [ "$part" = small ] || fails 'this commit has no second compiler'
+  say 'this commit has no second compiler, only parts named plain-… say something here'
+  exit $wrong
+fi
 if command -v limited > /dev/null; then within() { limited run "$@"; }; else within() { "$@"; }; fi
 export -f within
 
@@ -134,6 +139,7 @@ case $part in
   plain-*)
     names=${part#plain-}
     sed -i.before 's/timeout 60 /timeout 900 /; s/time=60/time=900/' "$tests/run.sh"
+    export ASAN_OPTIONS=handle_abort=1
     sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a '^ok .* ([a-z0-9_]*): \|^FAIL\|ERROR\|^ *#[0-9]\|error:'
     grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
     ;;
