@@ -140,8 +140,8 @@ case $part in
     names=${part#plain-}
     sed -i.before 's/timeout 60 /timeout 900 /; s/time=60/time=900/' "$tests/run.sh"
     export ASAN_OPTIONS=handle_abort=1
-    sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a '^ok .* ([a-z0-9_]*): \|^FAIL\|ERROR\|^ *#[0-9]\|error:'
-    grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
+    sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a -E '^ok .* \([a-z0-9_]*\): |^FAIL|FATAL|ERROR|^ *#[0-9]|error:|Undefined symbols'
+    grep -a -q -E '^FAIL|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
     ;;
   engine)
     sh "$tests/jit/engine.sh" "$upstream" "$programs" 2>&1 | tee "$work/engine.log"
