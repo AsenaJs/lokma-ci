@@ -1,10 +1,16 @@
 name: Bun's test suite
 
-run-name: suite, ${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
+run-name: suite, ${{ inputs.system == 'linux-arm64' && 'arm64, ' || '' }}${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
 
 on:
   workflow_dispatch:
     inputs:
+      system:
+        description: The system of the machines and of the program
+        type: choice
+        options: [linux-x64, linux-arm64]
+        default: linux-x64
+        required: true
       commit:
         description: Commit of AsenaJs/lokma, in full; empty takes the one the program of run_id was built from. Whose tests run, in full
         type: string
@@ -14,7 +20,7 @@ on:
         type: string
         default: ''
       run_id:
-        description: In place of binary, a run of the workflow Release here that built linux-x64
+        description: In place of binary, a run of the workflow Release here that built the system
         type: string
         default: ''
       jit:
@@ -58,6 +64,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  SYSTEM: ${{ inputs.system }}
   COMMIT: ${{ inputs.commit }}
   BINARY: ${{ inputs.binary }}
   RUN_ID: ${{ inputs.run_id }}
@@ -68,7 +75,12 @@ env:
   ARCH_IMAGE: archlinux@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
   POSTGRES_IMAGE: postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
   REDIS_IMAGE: redis@sha256:a8f08480e1f88f2647fed492d1178c06abb0d0c1fbf02c682a61e2f483fb3954
+  UBUNTU_SNAPSHOT: 20261216T000000Z
+  UBUNTU_IMAGE: ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+  NODE_VERSION: 26.15.0
+  NODE_SHA256: 9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af
   BUN_VERSION: 1.5.0
+  BUN_SHA256_ARM64: 24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159
   BUN_SHA256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
 
 jobs:
@@ -104,7 +116,7 @@ jobs:
 
   test:
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.system == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 100
     strategy:
       fail-fast: false
@@ -159,6 +171,8 @@ jobs:
               mounts+=(-v "/dev/$device:/services/$name/dev/$device")
             done
           done
+          image=$ARCH_IMAGE
+          [ "$SYSTEM" != linux-arm64 ] || image=$UBUNTU_IMAGE
           docker run -d --name tests --init --hostname tests \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined --cap-add SYS_PTRACE \
             --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.lo.disable_ipv6=0 \
@@ -167,8 +181,8 @@ jobs:
             --tmpfs /tmp:rw,exec,size=3g,mode=1777 --tmpfs /home/tester:rw,exec,size=1g,mode=1777 \
             -v "$PWD/work/bun:/work/bun" -v "$PWD/work/out:/work/out" -v "$PWD/work/binary:/work/binary:ro" \
             -v "$PWD/ci/suite/tools:/work/tools:ro" -v "$PWD/ci/suite/inventory:/work/inventory:ro" \
-            "${mounts[@]}" "$ARCH_IMAGE" sleep infinity
-          docker exec -e SNAPSHOT -e BUN_VERSION -e BUN_SHA256 tests /work/tools/prepare.sh
+            "${mounts[@]}" "$image" sleep infinity
+          docker exec -e SYSTEM -e SNAPSHOT -e BUN_VERSION -e BUN_SHA256 -e BUN_SHA256_ARM64 -e UBUNTU_SNAPSHOT -e NODE_VERSION -e NODE_SHA256 tests /work/tools/prepare.sh
       - name: Packages of the tests
         run: |
           docker exec tests setpriv --reuid=1000 --regid=1000 --clear-groups env -i HOME=/var/tmp/install PATH=/opt/bun:/usr/bin \
@@ -255,6 +269,7 @@ jobs:
         run: |
           python3 ci/suite/total.py parts "$COUNT" result | tee summary.txt
           [ "$BINARY" != stock ] || echo "program: the stock Bun $BUN_VERSION" | tee -a summary.txt
+          [ "$SYSTEM" != linux-arm64 ] || echo "system: $SYSTEM" | tee -a summary.txt
           { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cp summary.txt result/
       - name: Result

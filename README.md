@@ -12,8 +12,9 @@ The engine and its glue are in `src/quickjs` of the main repository, the tests i
 
 ## Bun's test suite
 
-*Bun's test suite* (`suite.yml`) runs the tests of Bun, as they are in a commit of `AsenaJs/lokma`, on a finished Lokma program. The files are spread over several machines. Each machine prepares an Arch Linux container with the packages of one day of the Arch archive, the released Bun that drives the run, PostgreSQL and Redis, and the packages of the tests from Bun's own lock files. Then it takes the network away from the container and runs the tests in it.
+*Bun's test suite* (`suite.yml`) runs the tests of Bun, as they are in a commit of `AsenaJs/lokma`, on a finished Lokma program. The files are spread over several machines. Each machine prepares an Arch Linux container with the packages of one day of the Arch archive (on arm64 an Ubuntu container, see **system**), the released Bun that drives the run, PostgreSQL and Redis, and the packages of the tests from Bun's own lock files. Then it takes the network away from the container and runs the tests in it.
 
+- **system**: `linux-x64`, the default, or `linux-arm64`. Arch Linux has no arm64 image, so the tests of arm64 run in an Ubuntu 26.04 image pinned by digest, with the packages of one day of the Ubuntu snapshot service (`suite/tools/packages-arm64.sh`), the Node of the x64 container from nodejs.org and the released Bun for `linux-aarch64`, both pinned by SHA-256. The C compiler is Ubuntu's clang, older than the one of the x64 container, so the two systems are compared through the released Bun of each.
 - **commit**: the commit of `AsenaJs/lokma` whose tests run.
 - **binary**: a release of this repository with one file of the same name and its sha256 in the text. `stock` runs the released Bun of the workflow in place of a Lokma program, on the tests of **commit**, which has to be named; `summary.txt` of such a run says so.
 - **jit**: the JIT of the program, on or off.

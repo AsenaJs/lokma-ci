@@ -1,11 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "Server = https://archive.archlinux.org/repos/$SNAPSHOT/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
-pacman --disable-sandbox --noconfirm --noprogressbar -Syyuu --needed \
+if [ "$SYSTEM" = linux-arm64 ]; then
+  /work/tools/packages-arm64.sh
+  bun_name=bun-linux-aarch64
+  bun_sha256=$BUN_SHA256_ARM64
+else
+  echo "Server = https://archive.archlinux.org/repos/$SNAPSHOT/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
+  pacman --disable-sandbox --noconfirm --noprogressbar -Syyuu --needed \
   clang llvm lld cmake ninja meson nodejs npm node-gyp python python-setuptools git openssh openssl sqlite curl wget jq \
   ripgrep fd unzip zip zstd brotli lsof gdb rust zig perl procps-ng psmisc iproute2 openbsd-netcat socat which \
   util-linux inetutils > /var/log/pacman-run.log 2>&1 || { tail -40 /var/log/pacman-run.log; exit 1; }
+  bun_name=bun-linux-x64
+  bun_sha256=$BUN_SHA256
+fi
 
 printf '#!/bin/sh\necho "Cannot connect to the Docker daemon" >&2\nexit 1\n' > /usr/bin/docker
 chmod 755 /usr/bin/docker
@@ -13,10 +21,10 @@ chmod 755 /usr/bin/docker
 echo 'tester:x:1000:1000::/home/tester:/bin/bash' >> /etc/passwd
 echo 'tester:x:1000:' >> /etc/group
 
-curl -sSfL --retry 3 -o /var/tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-linux-x64.zip"
-echo "$BUN_SHA256  /var/tmp/bun.zip" | sha256sum -c
+curl -sSfL --retry 3 -o /var/tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/$bun_name.zip"
+echo "$bun_sha256  /var/tmp/bun.zip" | sha256sum -c
 mkdir -p /opt/bun
-unzip -q -j /var/tmp/bun.zip bun-linux-x64/bun -d /opt/bun
+unzip -q -j /var/tmp/bun.zip "$bun_name/bun" -d /opt/bun
 chmod 755 /opt/bun/bun
 rm /var/tmp/bun.zip
 
