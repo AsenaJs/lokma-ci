@@ -17,7 +17,7 @@ on:
       parts:
         description: What runs behind the small programs, each part on a machine of its own. [] for none of these and no small programs
         type: string
-        default: '["checked","units","engine","speed"]'
+        default: '["checked","units-0-3","units-1-3","units-2-3","engine","speed"]'
         required: true
       programs:
         description: Random programs of each kind
@@ -61,7 +61,7 @@ jobs:
       - name: Compiler and Bun
         run: bash ci/patch/compiler.sh
       - name: quickjs-ng and test262
-        if: env.PART != 'units'
+        if: ${{ !startsWith(env.PART, 'units') }}
         run: |
           at() {
             git init -q "$1"

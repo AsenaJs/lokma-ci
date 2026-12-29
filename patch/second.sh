@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
-[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|engine|speed> <how many random programs of each kind>
+[ $# = 4 ] || { echo 'usage: patch/second.sh <source of lokma> <quickjs-ng with test262> <small|back|checked|units|units-0-3|engine|speed> <how many random programs of each kind>
   The second compiler of the JIT on the processor of this machine. FLAGS go to every build.
   small: first the back end alone, which asks for the exits, the calls and the memory of the code by themselves, then eleven programs in the engine; it ends at the first that is wrong;
   back: the back end alone, ten times the random lists; checked: the engine with every question that the code can ask itself, and random programs;
-  units: the units with everything compiled; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
+  units: the units with everything compiled, units-0-3: the first of three shares of them; engine: own tests, test262 and random programs as delivered; speed: small programs, with and without it' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$1" && pwd)
 upstream=$2
@@ -113,9 +113,15 @@ case $part in
       [ -e "$work/different.$script" ] && fails "$script" || right "$script, $(grep -c "^${script/./ } " "$work/list") runs"
     done
     ;;
-  units)
+  units*)
+    mine=()
+    if [[ $part =~ ^units-([0-9]+)-([0-9]+)$ ]]; then
+      while read -r unit; do mine+=("$unit"); done < <(python3 "$here/split.py" "$tests" "$here/took.tsv" "${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}")
+      [ ${#mine[@]} -gt 0 ] || fails 'no units'
+    fi
+    say "${#mine[@]} units ${mine[*]:-all}"
     sed -i.before 's/time=280/time=1200/' "$tests/run.sh"
-    JIT2=only sh "$tests/run.sh" 2>&1 | tee "$work/units" | grep -a -v '^ok'
+    JIT2=only sh "$tests/run.sh" ${mine[@]+"${mine[@]}"} 2>&1 | tee "$work/units" | grep -a -v '^ok'
     grep -a -c '^ok' "$work/units" | sed 's/$/ units are right/'
     grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails units || right units
     ;;
