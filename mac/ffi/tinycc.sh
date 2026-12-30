@@ -33,7 +33,7 @@ for state in before after; do
     clang $link -DGIVE_BY_CLANG "$work/give_slots.c" -o "$work/take" || exit 1
     clang $link -o "$work/both" || exit 1
     cat "$work/take.c" > "$work/both.c"
-    sed '/^typedef\|^#include\|^extern\|^struct .*};$\|^static uint64_t bits/d' "$work/give.c" >> "$work/both.c"
+    grep -vE '^(typedef|#include|extern|static uint64_t bits|struct .*};$)' "$work/give.c" >> "$work/both.c"
     for way in "give give.c calls by TinyCC, functions by clang" "take take.c calls by clang, functions by TinyCC" "both both.c calls and functions by TinyCC"; do
       read -r binary file name <<< "$way"
       echo "== $state, seed $seed, $name"
