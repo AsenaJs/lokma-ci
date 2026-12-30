@@ -86,7 +86,8 @@ jobs:
           github-token: ${{ github.token }}
       - name: What each program keeps on both
         run: |
-          for side in here there; do tar -xzf "$(find "$side" -name '*lokma-*.tgz' | head -n 1)" -C "$side"; done
+          tar -xzf "$(find here -name '*lokma-darwin-arm64-*.tgz')" -C here
+          tar -xzf "$(find there -name '*lokma-linux-x64-*.tgz')" -C there
           chmod 755 tool/kept there/package/bin/lokma
           names() { find "$1" -name names.gz; }
           export LOKMA=$PWD PATH="$PWD/kept/tools/llvm/bin:$PWD/kept/tools/bun:$PATH"

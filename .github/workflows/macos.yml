@@ -346,6 +346,9 @@ jobs:
           path: older
           run-id: '52818802673'
           github-token: ${{ github.token }}
+      - name: Small programs, Bun.build and a preload
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        run: bash ci/release/sealed-macos.sh "$PWD/program/lokma"
       - name: Programs with Hono and zod
         if: ${{ always() && hashFiles('program/lokma') != '' }}
         run: |
