@@ -25,7 +25,7 @@ on:
       label:
         description: The kind of Mac
         type: choice
-        options: [macos-latest, macos-15]
+        options: [macos-latest, macos-15, macos-26]
         default: macos-latest
       trimmable:
         description: The trimmable link, whose tables `--trim` and `--sealed` need. Every release has it
