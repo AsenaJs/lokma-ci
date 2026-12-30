@@ -27,6 +27,10 @@ on:
         description: The trimmable link, whose tables a cut needs. It keeps what the linker was given as an artifact
         type: boolean
         default: false
+      exam_of_cut:
+        description: With the trimmable link, build and run all programs of the cut, with and without it. About 40 minutes
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -187,7 +191,7 @@ jobs:
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
       - name: The programs of the cut, each with and without it
-        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         timeout-minutes: 100
         run: |
           mkdir -p hub/tools home tmp exam program
