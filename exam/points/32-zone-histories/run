@@ -1,0 +1,7 @@
+zones="Pacific/Chuuk Indian/Mayotte Europe/Stockholm Asia/Aden America/Grenada"
+for zone in $zones; do
+  TZ=$zone "$LOKMA" zone.ts "$zone" 2> said
+  echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
+done
+TZ=/usr/share/zoneinfo/Pacific/Chuuk "$LOKMA" zone.ts Pacific/Chuuk 2> said
+echo "code $?, said on stderr: $(head -c 400 said | grep . || echo nothing)"
