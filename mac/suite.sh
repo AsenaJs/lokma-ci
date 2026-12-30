@@ -37,7 +37,7 @@ wc -l < "$root/out/part.list"
 node=$(dirname "$(command -v node)") python=$(dirname "$(command -v python3)")
 one() {
   local jit=$1 name=$2 list=$3 width=$4 more=()
-  [ "$jit" = on ] || more=(LOKMA_JIT=0)
+  [ "$jit" = on ] || more=(LOKMA_JIT=0 LOKMA_REHEARSE=0)
   env -i ${more[@]+"${more[@]}"} HOME="$HOME/tester/home" USER="$USER" PATH="$root/bin:$node:$python:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 TERM=xterm-256color TMPDIR=/tmp BUN_ENABLE_CRASH_REPORTING=0 \
     "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$root/out/$name.tsv" --failures "$root/out/$name.failures" > "$root/out/$name.log" 2>&1
   echo "$name: $(grep 'cases pass' "$root/out/$name.log" || tail -3 "$root/out/$name.log")"

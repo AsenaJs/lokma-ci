@@ -18,17 +18,14 @@ for path in sorted((root / "spikes/speed").glob("attack-*.*js")):
     if name not in named and name not in source.split("LEFT_OUT = {")[1].split("}\nSETTINGS")[0]:
         rows.append([name])
 BROKEN = re.compile(r"Assertion|panicked|panic:|JIT: a function|Segmentation|SIGSEGV|SIGABRT|SIGILL|SIGTRAP|SIGBUS|Bus error|unreachable code|has crashed")
-SETTINGS = {"off": "0", "delivered": None, "each": "1"}
+SETTINGS = {"off": {"LOKMA_JIT": "0", "LOKMA_REHEARSE": "0"}, "delivered": {"LOKMA_NIX": "1", "LOKMA_NUL": "1"}, "first": {"LOKMA_JIT2": "0", "LOKMA_REHEARSE": "0"}, "each": {"LOKMA_JIT": "1", "LOKMA_JIT2": "0"}}
 
 
 def run(which, words, setting):
     file = f"spikes/speed/attack-{words[0]}" + ("" if "." in words[0] else ".js")
     env = {k: v for k, v in os.environ.items() if not k.startswith("LOKMA_")}
     env.update(BUN_DEBUG_QUIET_LOGS="1", BUN_ENABLE_CRASH_REPORTING="0", NO_COLOR="1", LIMIT_MEMORY="1500M", LIMIT_SECONDS="230")
-    if SETTINGS[setting]:
-        env["LOKMA_JIT"] = SETTINGS[setting]
-    else:
-        env["LOKMA_NIX"] = "1"
+    env.update(SETTINGS[setting])
     child = subprocess.Popen(["tools/limited", "run", which, file, *words[1:]], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
         out, err = child.communicate(timeout=240)
@@ -54,7 +51,7 @@ def lines(a, b):
 def attack(words):
     name = " ".join(words)
     base = run(program, words, "off")
-    says = {s: run(program, words, s) for s in ("delivered", "each")}
+    says = {s: run(program, words, s) for s in ("delivered", "first", "each")}
     breaks = [f"{s}: {r[2]}" for s, r in {"off": base, **says}.items() if r[2]]
     different = {s: lines(base, r) for s, r in says.items() if lines(base, r)}
     if not different and not breaks:

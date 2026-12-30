@@ -16,23 +16,32 @@ is() {
   if "$@"; then echo "@@ ok    $name"; else echo "@@ WRONG $name, ended with $?"; wrong=1; fi
 }
 within() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+of() {
+  case $1 in
+    off) echo LOKMA_JIT=0 LOKMA_REHEARSE=0 ;;
+    first) echo LOKMA_JIT2=0 LOKMA_REHEARSE=0 ;;
+    each) echo LOKMA_JIT=1 LOKMA_JIT2=0 ;;
+    all) echo LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_REHEARSE=2 ;;
+    delivered) echo LOKMA_NIX=1 ;;
+  esac
+}
 three() {
-  local name=$1 seconds=$2 jit
+  local name=$1 seconds=$2 way
   shift 2
-  for jit in 0 unset 1; do
-    if [ $jit = unset ]; then within "$seconds" "$@" > "$kept/$name.$jit" 2> "$kept/$name.$jit.err"; else LOKMA_JIT=$jit within "$seconds" "$@" > "$kept/$name.$jit" 2> "$kept/$name.$jit.err"; fi
-    echo "ended with $?" >> "$kept/$name.$jit"
-    tail -1 "$kept/$name.$jit.err" | cut -c1-600
-    [ $jit = 0 ] || is "$name, LOKMA_JIT=$jit as 0" diff "$kept/$name.0" "$kept/$name.$jit"
-    is "$name, LOKMA_JIT=$jit ends well" grep -q '^ended with 0$' "$kept/$name.$jit"
+  for way in ${WAYS:-off first delivered each all}; do
+    env $(of $way) perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" "$@" > "$kept/$name.$way" 2> "$kept/$name.$way.err"
+    echo "ended with $?" >> "$kept/$name.$way"
+    tail -1 "$kept/$name.$way.err" | cut -c1-600
+    [ $way = off ] || is "$name, $way as off" diff "$kept/$name.off" "$kept/$name.$way"
+    is "$name, $way ends well" grep -q '^ended with 0$' "$kept/$name.$way"
   done
-  head -20 "$kept/$name.0"
+  head -20 "$kept/$name.off"
 }
 case $part in
   units-*)
     IFS=- read -r _ share shares <<< "$part"
     names=$(python3 "$here/../patch/split.py" "$source/src/quickjs/tests" "$here/../patch/took.tsv" "$shares" "$share" | tr '\n' + | sed 's/+$//')
-    bash "$here/../patch/second.sh" "$source" - "plain-$names" 0 || wrong=1
+    JIT2=0 bash "$here/../patch/second.sh" "$source" - "plain-$names" 0 || wrong=1
     ;;
   random)
     PATH=$(dirname "$stock"):$PATH is run.ts "$stock" "$source/src/quickjs/tests/jit/run.ts" "$program" "${PROGRAMS:-4000}"
@@ -60,7 +69,7 @@ case $part in
     is numbers python3 "$here/prices.py" "$program" "$kept"
     ;;
   asks) bash "$here/../probe/mac-rights.sh" "$here/../probe/mac-rights.c" ;;
-  jit) bash "$here/../patch/second.sh" "$source" - plain-jit+jit_threads 0 || wrong=1 ;;
+  jit) JIT2=0 bash "$here/../patch/second.sh" "$source" - plain-jit+jit_threads 0 || wrong=1 ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
     IFS=- read -r _ share shares <<< "$part"
