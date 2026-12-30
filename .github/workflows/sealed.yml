@@ -86,6 +86,12 @@ jobs:
           echo "$sum  bun.zip" | shasum -a 256 -c -
           unzip -q bun.zip
           echo "BUN_FOLDER=$PWD/$name" >> "$GITHUB_ENV"
+      - name: bubblewrap, for the cases that hide files of the system
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Both programs of each
         run: |
           mkdir -p hub/tools home tmp out

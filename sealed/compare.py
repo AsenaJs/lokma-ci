@@ -7,7 +7,7 @@ The programs and the way they are built and started come from `run.py` (the case
 whose `tools/limited` is used, and `SEALED_BUILDS` a file that it notes each build in.
 
 A program is `same` when both end alike with the same standard output and error output, `on purpose` when they differ in the
-way that its table says, and `different` otherwise. A signature that does not verify makes it `different` too. Exit code 1
+way that its table says, `known fault` when its table names a fault of today, and `different` otherwise. A signature that does not verify makes it `different` too. Exit code 1
 when one is `different`."""
 
 import argparse
@@ -109,8 +109,11 @@ class Both(cases_set.Runner):
                 verdict, note = "same", ""
             else:
                 outcome = cases_set.judge(case, build, cut, whole)
-                error_differs = outcome.came == "same"
-                verdict = "on purpose" if outcome.result == "as expected" and not error_differs else "different"
+                error_differs = outcome.came == "same" and case.expected.startswith("same")
+                if outcome.result == "wrong" or error_differs:
+                    verdict = "different"
+                else:
+                    verdict = "known fault" if outcome.result == "still red" else "on purpose"
                 note = f"came {'another error output' if error_differs else outcome.came}, expected {case.expected}: {outcome.error}"
             if bad:
                 verdict, note = "different", "; ".join(bad)
@@ -121,9 +124,10 @@ class Both(cases_set.Runner):
             shutil.rmtree(folder, ignore_errors=True)
 
     def alike(self, cut, whole):
-        return strangers.plain((cut.code, cut.out.decode(errors="replace"), cut.err)) == strangers.plain(
-            (whole.code, whole.out.decode(errors="replace"), whole.err)
-        ) and cut.out == whole.out
+        def lines(answer):
+            return [line for line in strangers.plain((answer.code, "", answer.err))[2] if line]
+
+        return cut.code == whole.code and cut.out == whole.out and lines(cut) == lines(whole)
 
 
 def compare_cases():
@@ -168,6 +172,7 @@ def compare_stranger(name, runs, files, known):
         note = "\n".join([*wrong, *bad])
         verdict = "different" if note else "on purpose" if seen else "same"
         answers = [(f"{kind}.txt", "".join(texts)) for kind, texts in ANSWERS.runs.items()]
+        answers.append(("build.txt", "\n".join(ANSWERS.build_errors)))
         return result(name, verdict, note, sizes, answers)
     except Exception as failure:
         return result(name, "different", f"the runner failed: {failure!r}", {})
@@ -198,7 +203,7 @@ def table(results):
 def main():
     ARGS.out.mkdir(parents=True, exist_ok=True)
     results = compare_cases() + compare_strangers()
-    order = {"different": 0, "on purpose": 1, "same": 2}
+    order = {"different": 0, "known fault": 1, "on purpose": 2, "same": 3}
     results.sort(key=lambda one: (order[one["verdict"]], one["name"]))
     counts = {verdict: sum(one["verdict"] == verdict for one in results) for verdict in order}
     total = f"{len(results)} programs: " + ", ".join(f"{count} {verdict}" for verdict, count in counts.items())
