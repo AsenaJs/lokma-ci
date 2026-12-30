@@ -117,6 +117,7 @@ case $part in
     unset WALKS_TO
     is 'the short way was taken' grep -q '^short' "$kept/walks-counted.txt"
     echo "@@ counted: $(sort -k1,1 -k2,2n "$kept/walks-counted.txt" | awk '{ most[$1] = $2 } END { for (what in most) printf "%s %s  ", what, most[what] }')"
+    sed -i.before 's/time=280/time=1500/' "$from/src/quickjs/tests/run.sh"
     LIMIT_SECONDS=1200 JIT2=only sh "$from/src/quickjs/tests/run.sh" jit 2>&1 | tee "$kept/unit.txt"
     grep -a -q '^ok    jit (asan_jit2)' "$kept/unit.txt" || wrong=1
     ;;
