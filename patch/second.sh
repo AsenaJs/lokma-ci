@@ -38,6 +38,10 @@ if [ "$part" = small ] || [ "$part" = checked ] || [ "$part" = speed ]; then
   cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
   cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
   for folder in jit jit2 wasm; do [ ! -d "$source/src/quickjs/$folder" ] || cp -R "$source/src/quickjs/$folder" "$work/$folder"; done
+  walks=
+  if [ "$part" = checked ] && [ -f "$tests/jit/walks.js" ]; then
+    python3 "$here/second/walks.py" "$work/jit2" && walks=1 || fails 'the counter of walks does not fit into jit2/'
+  fi
   printf '%s\n' 'globalThis.process ??= { argv: ["", "", ...scriptArgs.slice(-2)], env: {}, exit(n) { std.exit(n); }, version: "", versions: {}, on() {}, stdout: { write: s => std.out.puts(s) } };' > "$work/before.js"
 fi
 shell() {
@@ -53,8 +57,10 @@ compiles() {
 compare() {
   local shell=$1 script=$2 first=$3 name=$2.$3.$1
   shift 3
+  unset WALKS_TO
   LOKMA_JIT=0 within timeout 300 "$work/$shell" --std -I "$work/before.js" "$tests/jit/$script.js" "$@" > "$work/$name.0" 2>&1
   echo "ended with $?" >> "$work/$name.0"
+  case $script in walks | walked) export WALKS_TO=$work/walks.of.$shell.$script ;; *) unset WALKS_TO ;; esac
   LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 within timeout 300 "$work/$shell" --std -I "$work/before.js" "$tests/jit/$script.js" "$@" > "$work/$name.2" 2>&1
   echo "ended with $?" >> "$work/$name.2"
   if ! cmp -s "$work/$name.0" "$work/$name.2"; then
@@ -74,7 +80,7 @@ back() {
   clang -O1 -g1 "${flags[@]}" "$tests/back.c" "$source"/src/quickjs/engine/{libregexp,libunicode}.c -lm -o "$work/back" || fails 'back was not built'
 }
 scripts='second conditions captured looks returns properties joins loops literals names inline'
-more='bits unwound called-once corners empty sizes lent callbacks grown borrow'
+more='bits unwound called-once corners empty sizes lent callbacks grown borrow walked'
 case $part in
   small)
     back
@@ -115,14 +121,18 @@ case $part in
     for script in $scripts $more; do
       [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
     done > "$work/list"
-    for script in numbers random interrupted rounds facts finallies known matrix engine-calls called-once-random growing through; do
+    for script in numbers random interrupted rounds facts finallies known matrix engine-calls called-once-random growing through walks; do
       [ -f "$tests/jit/$script.js" ] || continue
       for ((i = 0; i < programs; i += 50)); do
         echo "ask $script $i $i 50"
-        case $script in rounds | facts | finallies | called-once-random | growing | through) echo "early $script $i $i 50" ;; esac
+        case $script in rounds | facts | finallies | called-once-random | growing | through | walks) echo "early $script $i $i 50" ;; esac
       done
     done >> "$work/list"
     xargs -P "$threads" -L 1 bash -c 'compare "$@"' _ < "$work/list"
+    for script in ${walks:+ask.walked ask.walks early.walks}; do
+      took=$(sort -k1,1 -k2,2n "$work/walks.of.$script" 2> /dev/null | awk '{ most[$1] = $2 } END { for (what in most) printf "%s %s ", what, most[what] }')
+      case $took in *'short '*) right "$script took the short way: $took" ;; *) fails "$script never took the short way of a walk: ${took:-nothing counted}" ;; esac
+    done
     for script in $(cut -d' ' -f1,2 "$work/list" | sort -u | tr ' ' .); do
       [ -e "$work/different.$script" ] && fails "$script" || right "$script, $(grep -c "^${script/./ } " "$work/list") runs"
     done
