@@ -371,6 +371,7 @@ jobs:
           for side in here there; do tar -xzf "$(find "$side" -name '*lokma-*.tgz' | head -n 1)" -C "$side"; done
           chmod 755 tool/kept there/package/bin/lokma
           names() { find "$1" -name names.gz; }
-          PATH="$PWD/kept/tools/llvm/bin:$PWD/kept/tools/bun:$PATH" python3 lokma/src/lokma/cut/programs/systems.py \
+          export LOKMA=$PWD PATH="$PWD/kept/tools/llvm/bin:$PWD/kept/tools/bun:$PATH"
+          python3 lokma/src/lokma/cut/programs/systems.py \
             here/package/bin/lokma "$(names here)" there/package/bin/lokma "$(names there)" \
             --tool tool/kept --words words --lokma there/package/bin/lokma
