@@ -1,0 +1,234 @@
+#### global-typeof-joined
+const n = ["Web", "Assembly"].join("");
+console.log(typeof globalThis[n]);
+#### global-typeof-many
+const names = JSON.parse('["WebSocket","Worker","fetch","Headers","Request","Response","FormData","Blob","File","URL","URLSearchParams","TextDecoder","TextEncoder","ReadableStream","WritableStream","TransformStream","CompressionStream","DecompressionStream","EventSource","BroadcastChannel","MessageChannel","crypto","CryptoKey","SubtleCrypto","performance","PerformanceObserver","structuredClone","queueMicrotask","setImmediate","HTMLRewriter","AbortController","AbortSignal","Event","EventTarget","CustomEvent","DOMException","Intl","WebAssembly","Atomics","SharedArrayBuffer","FinalizationRegistry","WeakRef","Iterator","navigator","reportError","alert","prompt","confirm","Buffer","process","Bun","btoa","atob","ShadowRealm","Temporal"]');
+for (const n of names) console.log(n, typeof globalThis[n]);
+#### global-in
+const names = "WebSocket,Worker,fetch,Bun,HTMLRewriter,WebAssembly,Intl,nothingHere".split(",");
+for (const n of names) console.log(n, n in globalThis, Object.hasOwn(globalThis, n), Reflect.has(globalThis, n));
+#### global-literal-typeof
+console.log(typeof WebSocket, typeof Worker, typeof HTMLRewriter, typeof WebAssembly, typeof EventSource, typeof document, typeof window, typeof Deno);
+#### global-literal-in
+console.log("WebSocket" in globalThis, "Worker" in globalThis, "Bun" in globalThis, "Deno" in globalThis);
+if ("WebAssembly" in globalThis) console.log("has wasm"); else console.log("no wasm");
+#### global-ownnames
+const known = ["WebSocket", "Worker", "fetch", "Bun", "HTMLRewriter", "WebAssembly", "Intl", "URL", "Buffer"].map(x => x.split("").reverse().join(""));
+const all = new Set(Object.getOwnPropertyNames(globalThis));
+console.log(known.map(x => x.split("").reverse().join("")).filter(x => all.has(x)).length);
+#### global-ownnames-count-classes
+const all = Object.getOwnPropertyNames(globalThis).filter(x => /^[A-Z]/.test(x));
+console.log(all.includes("Map"), all.includes(["Web", "Socket"].join("")), all.length > 60);
+#### global-descriptor
+const d = Object.getOwnPropertyDescriptor(globalThis, ["Web", "Socket"].join(""));
+console.log(d !== undefined, d && typeof (d.value ?? d.get), d && d.enumerable, d && d.configurable);
+#### global-optional
+const x = globalThis[["HTML", "Rewriter"].join("")]?.name ?? "fallback";
+console.log(x);
+#### global-or
+const WS = globalThis[atob("V2ViU29ja2V0")] || class Polyfill {};
+console.log(WS.name);
+#### global-try
+let r;
+try { r = typeof new (globalThis[["Text", "Decoder"].join("")])("utf-8").decode; } catch (e) { r = "caught"; }
+console.log(r);
+#### global-reflect-get
+const C = Reflect.get(globalThis, ["U", "RL"].join(""));
+console.log(new C("http://a.b/c?d=1").pathname);
+#### global-json-class
+const cfg = JSON.parse('{"type":"URLSearchParams","args":["a=1&b=2"]}');
+const o = new globalThis[cfg.type](...cfg.args);
+console.log(o.get("b"));
+#### global-json-class-headers
+const cfg = JSON.parse('[["Headers",[["a","b"]]],["Blob",["xy"]],["FormData",null]]');
+for (const [c, a] of cfg) { const o = a ? new globalThis[c](a) : new globalThis[c](); console.log(Object.prototype.toString.call(o)); }
+#### global-destructure-default
+const { WebSocket: W = null, [["Work", "er"].join("")]: K = "none", nothingAtAll = 5 } = globalThis;
+console.log(typeof W, typeof K, nothingAtAll);
+#### global-spread
+const g = { ...globalThis };
+console.log(typeof g[["fet", "ch"].join("")]);
+#### global-forin
+let n = 0;
+const want = new Set(["fetch", "Bun", "process", "Buffer"].map(x => x));
+for (const k in globalThis) if (want.has(k)) n++;
+console.log(n);
+#### global-proxy
+const p = new Proxy(globalThis, { get: (t, k) => Reflect.get(t, k) });
+console.log(typeof p[["Broadcast", "Channel"].join("")], ["Broadcast", "Channel"].join("") in p);
+#### global-with ; ext=cjs
+const f = new Function("g", "k", "with (g) { return typeof WebSocket + typeof HTMLRewriter }");
+console.log(f(globalThis));
+#### global-eval-joined
+console.log(eval("typeof " + ["Web", "Socket"].join("")));
+console.log((0, eval)("typeof " + ["HTML", "Rewriter"].join("")));
+#### global-function-joined
+console.log(new Function("return typeof " + "tekcoSbeW".split("").reverse().join(""))());
+#### function-constructor-chain
+const F = [].constructor.constructor;
+console.log(F("return typeof " + ["Work", "er"].join(""))());
+const AF = Object.getPrototypeOf(async function () {}).constructor;
+console.log(await AF("return typeof " + ["EventSou", "rce"].join(""))());
+#### vm-names
+import vm from "node:vm";
+console.log(vm.runInThisContext("typeof " + ["Web", "Socket"].join("")));
+console.log(vm.runInNewContext("typeof " + ["Web", "Assembly"].join("")));
+console.log(vm.runInNewContext("typeof Map + typeof Intl + typeof Atomics"));
+console.log(vm.runInNewContext("a + b", { a: 1, b: 2 }));
+#### vm-context-globals
+import vm from "node:vm";
+const c = vm.createContext({});
+console.log(vm.runInContext("Object.getOwnPropertyNames(globalThis).sort().join()", c));
+#### vm-script-error
+import vm from "node:vm";
+try { new vm.Script("let let = 1", { filename: "x.js" }); } catch (e) { console.log(e.name, e instanceof SyntaxError); }
+try { vm.runInNewContext("throw new TypeError('t')"); } catch (e) { console.log(e.name, e.message, e instanceof TypeError); }
+try { vm.runInNewContext("while(true){}", {}, { timeout: 50 }); } catch (e) { console.log(e.code); }
+#### bun-keys
+const k = Object.keys(Bun);
+const want = JSON.parse('["serve","file","write","spawn","spawnSync","sql","SQL","redis","RedisClient","S3Client","Glob","YAML","TOML","hash","password","CryptoHasher","Transpiler","build","plugin","resolve","semver","color","which","listen","connect","udpSocket","dns","FFI","gc","inspect","markdown","Cookie","CookieMap","CSRF","secrets","JSONL","JSON5","Archive","cron","stringWidth","stripANSI","wrapAnsi"]');
+for (const w of want) console.log(w, k.includes(w), w in Bun);
+#### bun-typeof-joined
+for (const n of "serve file write spawn sql SQL redis S3Client Glob YAML TOML hash password Transpiler build plugin semver color listen connect dns markdown Cookie CSRF Archive".split(" ")) console.log(n, typeof Bun[n]);
+#### bun-literal-typeof
+console.log(typeof Bun !== "undefined", typeof Bun.serve, typeof Bun.SQL, typeof Bun.S3Client, "redis" in Bun, !!Bun.YAML, Bun.markdown ? 1 : 0);
+#### bun-destructure
+const { serve, [["TO", "ML"].join("")]: T, hash = 1, doesNotExist = "d" } = Bun;
+console.log(typeof serve, typeof T, typeof hash, doesNotExist);
+#### bun-rest
+const { version, ...rest } = Bun;
+console.log(typeof version, typeof rest[["YA", "ML"].join("")], Object.keys(rest).length > 50);
+#### bun-log
+const s = Bun.inspect(Bun);
+console.log(s.length > 500, s.includes(["CryptoHa", "sher"].join("")));
+#### bun-json-method
+const jobs = JSON.parse('[["stringWidth",["héé"]],["escapeHTML",["<a>"]],["stripANSI",["\\u001b[31mx\\u001b[0m"]],["deepEquals",[{"a":1},{"a":1}]],["color",["red","hex"]],["hash",["abc"]]]');
+for (const [m, a] of jobs) console.log(m, String(Bun[m](...a)));
+#### process-computed
+for (const n of ["argv0", "platform", "arch", "version", "release", "features", "config", "versions", "report", "binding", "umask", "hrtime", "cpuUsage", "resourceUsage", "getuid", "setuid", "chdir", "allowedNodeEnvironmentFlags", "constrainedMemory", "availableMemory", "loadEnvFile", "getActiveResourcesInfo", "emitWarning", "permission", "finalization", "sourceMapsEnabled", "title", "ref", "execve", "threadCpuUsage", "getBuiltinModule"]) console.log(n, typeof process[n], n in process);
+#### process-keys
+const k = Object.keys(process).sort();
+console.log(k.length > 60, ["env", "argv", "stdout", "stdin", "versions"].every(x => k.includes(x)));
+#### process-versions
+for (const k of ["node", "v8", "uv", "zlib", "modules", "bun", "sqlite", "openssl", "boringssl", "ares", "napi", "icu", "unicode"]) console.log(k, typeof process.versions[k]);
+#### process-versions-values
+console.log(process.versions.node, process.versions.modules, process.version, process.release.name);
+#### process-inspect
+import { inspect } from "node:util";
+const s = inspect(process);
+console.log(s.length > 1000, s.includes("versions"));
+#### process-stdout-method
+const m = ["wri", "te"].join("");
+process.stdout[m]("hello\n");
+process[["std", "err"].join("")].write("");
+console.log(process.stdout.isTTY ?? false, typeof process.stdout.columns, process.stdout.fd);
+#### getbuiltin-joined
+const os = process.getBuiltinModule(["o", "s"].join(""));
+console.log(os.EOL === "\n");
+#### getbuiltin-unknown
+console.log(process.getBuiltinModule("_nowhere"), typeof process.getBuiltinModule("node:path").join);
+#### import-computed
+const m = await import(["node", "path"].join(":"));
+console.log(m.basename("/a/b.c"), m.default.extname("x.y"));
+#### import-computed-all
+const names = "assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib fs/promises stream/web stream/promises dns/promises path/posix path/win32 timers/promises util/types assert/strict stream/consumers readline/promises".split(" ");
+for (const n of names) { const m = await import("node:" + n); console.log(n, Object.keys(m).length > 2, typeof m.default); }
+#### import-computed-named-only ; flags=--only-named-modules
+const cfg = { a: "node:os", b: "node:path" };
+for (const k of Object.keys(cfg)) { const m = await import(cfg[k]); console.log(k, typeof m.default); }
+const n = ["node", "dns"].join(":");
+try { console.log(typeof (await import(n)).lookup); } catch (e) { console.log("caught", e.name); }
+#### require-computed ; ext=cjs
+const m = require(["util"].join(""));
+console.log(m.inspect({ a: 1 }), require("path").join("a", "b"));
+#### require-bun-modules ; ext=cjs
+for (const n of ["sqlite", "ffi", "jsc", "test"]) { try { console.log(n, typeof require("bun:" + n)); } catch (e) { console.log(n, e.code ?? e.name); } }
+#### createrequire
+import { createRequire, builtinModules, isBuiltin } from "node:module";
+const r = createRequire(import.meta.url);
+console.log(r("node:os").EOL === "\n", typeof r(["f", "s"].join("")).readFileSync, builtinModules.length > 40, isBuiltin("node:fs"), isBuiltin("bun:sqlite"), isBuiltin("_no"));
+#### module-load
+import Module from "node:module";
+console.log(typeof Module._load, typeof Module._load(["o", "s"].join(""), null, false).cpus);
+console.log(Object.keys(Module._extensions).sort().join());
+#### import-missing
+for (const f of [() => import("_nowhere" + process.pid * 0), () => import(["_no", "where"].join("")), () => import(["/no/where", "js"].join("."))]) { try { await f(); console.log("?"); } catch (e) { console.log(e.code, e.name); } }
+#### require-optional ; ext=cjs
+let bcrypt;
+try { bcrypt = require("_native_thing"); } catch (e) { console.log(e.code); }
+let any;
+try { any = require(["_native", "thing"].join("_")); } catch (e) { console.log(e.code); }
+console.log(bcrypt === undefined, any === undefined);
+#### import-meta
+console.log(typeof import.meta.url, import.meta.main, typeof import.meta.dir, typeof import.meta.require, typeof import.meta.resolve, typeof import.meta.env);
+console.log(import.meta.resolve("node:fs"));
+#### console-level
+for (const l of ["log", "info", "debug", "warn", "error"]) console[l]("level", l);
+const m = process.env.LEVEL_NOT_SET ?? ["tab", "le"].join("");
+console[m]([{ a: 1, b: "x" }, { a: 2, c: true }]);
+#### console-all
+for (const [m, ...a] of [["group", "g"], ["log", "inner"], ["groupEnd"], ["count"], ["count", "c"], ["countReset", "c"], ["count", "c"], ["dir", { a: { b: { c: { d: 1 } } } }, { depth: 0 }], ["assert", true, "x"], ["assert", false, "shown"], ["dirxml", { q: 1 }], ["timeStamp"]]) console[m](...a);
+#### console-keys
+console.log(["log", "table", "trace", "Console", "write", "profile", "timeLog", "clear"].map(x => typeof console[x]).join());
+#### console-class
+import { Console } from "node:console";
+import { Writable } from "node:stream";
+let s = "";
+const c = new Console({ stdout: new Writable({ write(b, e, cb) { s += b; cb(); } }) });
+c.log("a %s %d", "b", 3); c.table([[1, 2]]); c.group(); c.log("i");
+console.log(JSON.stringify(s));
+#### console-trace
+console.trace("here");
+console.log("ok");
+#### method-computed-string
+const s = "Iıiİ straße ﬁ";
+for (const m of ["toUpperCase", "toLowerCase", "toLocaleUpperCase", "toLocaleLowerCase", "normalize", "trimEnd", "at", "codePointAt", "isWellFormed", "toWellFormed", "anchor", "big"]) console.log(m, JSON.stringify(s[m]()));
+console.log(s[["toLocale", "UpperCase"].join("")]("tr"));
+#### buffer-computed
+const b = Buffer.alloc(16);
+const d = JSON.parse('[["DoubleLE",1.5],["Int32BE",-5],["UInt16LE",65000],["BigInt64LE","7"],["FloatBE",2.5]]');
+for (const [k, v] of d) { b["write" + k](k.startsWith("Big") ? BigInt(v) : v, 0); console.log(k, String(b["read" + k](0)), b.toString("hex")); }
+#### buffer-short-name
+const b = Buffer.from([1, 2, 3, 4]);
+for (const [x, y] of [["fi", "ll"], ["sl", "ice"], ["eq", "uals"]]) { console.log(typeof b[x + y]); }
+console.log(b["s" + "wap" + String(16)]());
+#### symbol-walk
+const seen = [];
+let p = new Response("x");
+while (p) { seen.push(Object.getOwnPropertyNames(p).filter(x => !x.startsWith("_")).length > 0, String(p[Symbol.toStringTag])); p = Object.getPrototypeOf(p); }
+console.log(seen.join());
+#### proto-walk-names
+for (const o of [new Response("x"), new Headers(), new URL("http://a/"), new AbortController(), new TextEncoder(), Buffer.alloc(1)]) console.log(Object.getOwnPropertyNames(Object.getPrototypeOf(o)).sort().join());
+#### constructor-reach
+const res = new Response("x", { headers: { "content-type": "text/plain" } });
+const H = res.headers.constructor;
+console.log(new H({ a: "b" }).get("a"));
+const B = (await res.blob()).constructor;
+console.log(new B(["abc"]).size, await new B(["abc"]).text());
+const S = new B(["q"]).stream().constructor;
+const s = new S({ start(c) { c.enqueue("z"); c.close(); } });
+for await (const x of s) console.log(x);
+const R = res.constructor;
+console.log(await R.json({ a: 1 }).text(), R.error().type, R.redirect("http://x/").status);
+#### constructor-abort
+const A = new AbortController().signal.constructor;
+console.log(A.name, A.abort("r").reason);
+const t = A.timeout(5);
+await new Promise(r => t.addEventListener("abort", r));
+console.log(t.reason.name, t.reason.code, t.reason.message);
+console.log(A.any([t]).aborted);
+#### constructor-of-errors
+try { new URL("::"); } catch (e) { const E = e.constructor; console.log(new E("m").name, e.code); }
+try { atob("%"); } catch (e) { const E = e.constructor; console.log(new E("m", "DataCloneError").code, e.name); }
+try { structuredClone(() => 1); } catch (e) { console.log(e.name, e.code, e.constructor.name); }
+#### generator-constructors
+const G = Object.getPrototypeOf(function* () {}).constructor;
+console.log([...G("yield 1; yield 2")()].join());
+const AG = Object.getPrototypeOf(async function* () {}).constructor;
+for await (const x of AG("yield 3")()) console.log(x);
+#### iterator-helpers
+const It = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+console.log(Object.getOwnPropertyNames(It).sort().join());
+console.log([1, 2, 3, 4].values()[["fil", "ter"].join("")](x => x % 2).map(x => x * 2).toArray().join());
+#### engine-names
+for (const o of [Object, Array, String.prototype, Array.prototype, Promise, Math, Number, Reflect, RegExp.prototype, Map.prototype, Set.prototype, Date.prototype, JSON, Symbol, Function.prototype, ArrayBuffer.prototype, Uint8Array, Uint8Array.prototype, Error, BigInt, Object.getPrototypeOf(Int8Array.prototype)]) console.log(Object.getOwnPropertyNames(o).sort().join());

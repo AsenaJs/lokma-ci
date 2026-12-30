@@ -1,0 +1,450 @@
+#### asena-server ; needs=asena
+import { AsenaServerFactory } from '@asenajs/asena';
+import { Controller, Middleware } from '@asenajs/asena/decorators';
+import { Get, Post } from '@asenajs/asena/decorators/http';
+import { type Context, createErgenecoreAdapter, ValidationService } from '@asenajs/ergenecore';
+import { z } from 'zod';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+const CreateUser = z.object({ name: z.string().min(1), age: z.number().int().optional() });
+
+@Middleware({ validator: true })
+class CreateUserValidator extends ValidationService {
+  public json() {
+    return CreateUser;
+  }
+}
+
+@Controller('/users')
+class UserController {
+  @Get('/')
+  public list(context: Context) {
+    return context.send([{ name: 'Ada' }]);
+  }
+
+  @Post({ path: '/', validator: CreateUserValidator })
+  public async create(context: Context) {
+    const body = await context.getBody<z.infer<typeof CreateUser>>();
+
+    return context.send({ created: body.name }, 201);
+  }
+}
+
+const server = await AsenaServerFactory.create({
+  adapter: createErgenecoreAdapter(),
+  logger,
+  port: 39101,
+  components: [CreateUserValidator, UserController],
+});
+
+await server.start();
+
+const base = `http://127.0.0.1:39101`;
+const ask = async (p: string, o: RequestInit = {}) => { const r = await fetch(base + p, o); console.log(o.method ?? 'GET', p, r.status, r.headers.get('content-type'), r.headers.get('x-one'), r.headers.get('vary'), r.headers.get('x-seen'), r.headers.get('set-cookie'), await r.text()); };
+const json = (b: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+await ask('/users'); await ask('/users', json({ name: 'Bob' })); await ask('/users', json({ name: '' })); await ask('/users', json('{bad')); await ask('/none');
+await server.stop();
+process.exit(0);
+#### asena-request ; needs=asena
+import { AsenaServerFactory } from '@asenajs/asena';
+import { Controller } from '@asenajs/asena/decorators';
+import { Get, Post, Put, Delete, All } from '@asenajs/asena/decorators/http';
+import { Context, createErgenecoreAdapter } from '@asenajs/ergenecore';
+import { z } from 'zod';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+class CreateItem extends Context.define({
+  body: z.object({ name: z.string().min(1), tags: z.array(z.string()).default([]) }),
+  query: z.object({ notify: z.stringbool().default(false) }),
+}) {}
+
+@Controller('/items')
+class ItemController {
+  @Get('/:userId/posts/:postId')
+  public async read(context: Context) {
+    return context.send({
+      user: context.getParam('userId'),
+      post: context.getParam('postId'),
+      q: (await context.getQuery('q')) ?? 'absent',
+      empty: await context.getQuery('empty'),
+      tags: await context.getQueryAll('tag'),
+      all: context.getAllQueries(),
+      header: context.headers['x-custom'],
+    });
+  }
+
+  @Post('/')
+  public async create(context: CreateItem) {
+    return context.send({ ...context.input.body, notify: context.input.query.notify }, 201);
+  }
+
+  @Post('/parse')
+  public async parse(context: Context) {
+    const body = await context.getParseBody();
+    return context.send({ body });
+  }
+
+  @Post('/form')
+  public async form(context: Context) {
+    const form = await context.getFormData();
+    const file = form.get('file') as File;
+    return context.send({ field: form.get('field'), name: file.name, type: file.type, size: file.size, text: await file.text() });
+  }
+
+  @Post('/bytes')
+  public async bytes(context: Context) {
+    const bytes = new Uint8Array(await context.getArrayBuffer());
+    return context.send({ length: bytes.length, sum: bytes.reduce((a, b) => a + b, 0) });
+  }
+
+  @Post('/blob')
+  public async blob(context: Context) {
+    const blob = await context.getBlob();
+    return context.send({ size: blob.size, type: blob.type, text: await blob.text() });
+  }
+
+  @Get('/html')
+  public html(context: Context) {
+    context.setResponseHeader('x-one', 'first');
+    context.setResponseHeader('x-one', 'second');
+    context.appendResponseHeader('vary', 'accept');
+    context.appendResponseHeader('vary', 'origin');
+    return context.html('<h1>Hello \u00fc \u4f60</h1>');
+  }
+
+  @Get('/redirect')
+  public redirect(context: Context) {
+    return context.redirect('/items/html');
+  }
+
+  @Get('/text')
+  public text(context: Context) {
+    return context.send('plain text', { status: 202, headers: { 'x-extra': 'yes' } });
+  }
+
+  @Get('/ip')
+  public ip(context: Context) {
+    return context.send({ ip: context.getRequestIp() });
+  }
+
+  @Put('/:id')
+  public put(context: Context) {
+    return context.send({ put: context.getParam('id') });
+  }
+
+  @Delete('/:id')
+  public remove(context: Context) {
+    return context.send({ removed: decodeURIComponent(context.getParam('id')) });
+  }
+
+  @All('/any')
+  public any(context: Context) {
+    return context.send({ method: context.req.method });
+  }
+}
+
+const server = await AsenaServerFactory.create({ adapter: createErgenecoreAdapter(), logger, port: 39102, components: [ItemController] });
+await server.start();
+
+const base = `http://127.0.0.1:39102`;
+const ask = async (p: string, o: RequestInit = {}) => { const r = await fetch(base + p, o); console.log(o.method ?? 'GET', p, r.status, r.headers.get('content-type'), r.headers.get('x-one'), r.headers.get('vary'), r.headers.get('x-seen'), r.headers.get('set-cookie'), await r.text()); };
+const json = (b: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+const form = new FormData(); form.set('field', 'v'); form.set('file', new File(['abc'], 'n.txt', { type: 'text/plain' }));
+await ask('/items/4/posts/5?q=1&empty=&tag=a&tag=b', { headers: { 'x-custom': 'c' } }); await ask('/items?notify=yes', json({ name: 'x' })); await ask('/items', json({ tags: 1 })); await ask('/items/parse', { method: 'POST', body: new URLSearchParams('a=1&b=2') }); await ask('/items/parse', { method: 'POST', body: form }); await ask('/items/form', { method: 'POST', body: form }); await ask('/items/bytes', { method: 'POST', body: new Uint8Array([1, 2, 3]) }); await ask('/items/blob', { method: 'POST', body: new Blob(['q'], { type: 'text/q' }) }); await ask('/items/html'); await ask('/items/redirect'); await ask('/items/text'); await ask('/items/ip'); await ask('/items/9', { method: 'PUT' }); await ask('/items/%C3%BC', { method: 'DELETE' }); await ask('/items/any', { method: 'PATCH' });
+await server.stop();
+process.exit(0);
+#### asena-websocket ; needs=asena
+import { AsenaServerFactory } from '@asenajs/asena';
+import { Middleware, WebSocket as WebSocketNamespace } from '@asenajs/asena/decorators';
+import { AsenaWebSocketService, type Socket } from '@asenajs/asena/web-socket';
+import { type Context, createErgenecoreAdapter, MiddlewareService } from '@asenajs/ergenecore';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+@Middleware()
+class Named extends MiddlewareService {
+  public async handle(context: Context, next: () => Promise<void>) {
+    const name = new URL(context.req.url).searchParams.get('name');
+    if (!name) return context.send({ error: 'no name' }, 401);
+    context.setWebSocketValue({ name });
+    await next();
+  }
+}
+
+@WebSocketNamespace({ path: '/chat', name: 'Chat', middlewares: [Named] })
+class Chat extends AsenaWebSocketService<{ name: string }> {
+  protected async onOpen(ws: Socket<{ name: string }>) {
+    ws.subscribe('room');
+    ws.send(`welcome ${ws.data.values.name}`);
+  }
+
+  protected async onMessage(ws: Socket<{ name: string }>, message: string | Buffer) {
+    if (typeof message !== 'string') ws.send(new Uint8Array(message).reverse());
+    else if (message === 'publish') ws.publish('room', `from ${ws.data.values.name}`);
+    else if (message === 'to') this.to('room', { to: 'room' });
+    else if (message === 'close') ws.close(4001, 'as asked');
+    else ws.send(`echo ${message}`);
+  }
+
+  protected async onClose(ws: Socket<{ name: string }>) {
+    console.log('closed', ws.data.values.name, this.sockets.size);
+  }
+}
+
+const server = await AsenaServerFactory.create({ adapter: createErgenecoreAdapter(), logger, port: 39103, components: [Named, Chat] });
+await server.start();
+
+const base = `http://127.0.0.1:39103`;
+const ask = async (p: string, o: RequestInit = {}) => { const r = await fetch(base + p, o); console.log(o.method ?? 'GET', p, r.status, r.headers.get('content-type'), r.headers.get('x-one'), r.headers.get('vary'), r.headers.get('x-seen'), r.headers.get('set-cookie'), await r.text()); };
+const json = (b: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+await ask('/chat'); const ws = new WebSocket(`ws://127.0.0.1:39103/chat?name=Ada`); ws.binaryType = 'arraybuffer'; ws.onmessage = e => { console.log(typeof e.data === 'string' ? e.data : [...new Uint8Array(e.data)].join()); if (e.data === 'echo z') ws.send('close'); }; ws.onopen = () => { ws.send('x'); ws.send(new Uint8Array([1, 2, 3])); ws.send('to'); ws.send('z'); }; await new Promise<void>(r => { ws.onclose = e => { console.log(e.code, e.reason); r(); }; }); await Bun.sleep(20);
+await server.stop();
+process.exit(0);
+#### asena-hono ; needs=asena
+import { AsenaServerFactory } from '@asenajs/asena';
+import { Controller, Middleware } from '@asenajs/asena/decorators';
+import { Get, Post } from '@asenajs/asena/decorators/http';
+import { type Context, createHonoAdapter, MiddlewareService, ValidationService } from '@asenajs/hono-adapter';
+import { z } from 'zod';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+@Middleware({ validator: true })
+class CreateUserValidator extends ValidationService {
+  public json() {
+    return z.object({ name: z.string().min(1) });
+  }
+}
+
+@Middleware()
+class Timing extends MiddlewareService {
+  public async handle(context: Context, next: () => Promise<void>) {
+    context.setValue('seen', true);
+    await next();
+  }
+}
+
+@Controller({ path: '/users', middlewares: [Timing] })
+class UserController {
+  @Get('/:id')
+  public async read(context: Context) {
+    context.setResponseHeader('x-seen', String(context.getValue('seen')));
+    return context.send({ id: context.getParam('id'), q: await context.getQuery('q'), cookie: await context.getCookie('c') });
+  }
+
+  @Post({ path: '/', validator: CreateUserValidator })
+  public async create(context: Context) {
+    const body = await context.getBody<{ name: string }>();
+    await context.setCookie('last', body.name);
+    return context.send({ created: body.name }, 201);
+  }
+
+  @Get('/stream/text')
+  public text(context: Context) {
+    return context.streamText(async (stream) => {
+      await stream.writeln('one');
+      await stream.writeln('two');
+    });
+  }
+}
+
+const [adapter] = createHonoAdapter({ logger });
+const server = await AsenaServerFactory.create({ adapter, logger, port: 39104, components: [CreateUserValidator, Timing, UserController] });
+await server.start();
+
+const base = `http://127.0.0.1:39104`;
+const ask = async (p: string, o: RequestInit = {}) => { const r = await fetch(base + p, o); console.log(o.method ?? 'GET', p, r.status, r.headers.get('content-type'), r.headers.get('x-one'), r.headers.get('vary'), r.headers.get('x-seen'), r.headers.get('set-cookie'), await r.text()); };
+const json = (b: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+await ask('/users/4?q=ab', { headers: { cookie: 'c=d' } }); await ask('/users', json({ name: 'Bob' })); await ask('/users', json({})); await ask('/users/stream/text');
+await server.stop();
+process.exit(0);
+#### asena-schedule ; needs=asena
+import { AsenaServerFactory } from '@asenajs/asena';
+import { EventService, Schedule, Service } from '@asenajs/asena/decorators';
+import { Inject } from '@asenajs/asena/decorators/ioc';
+import { emitter, On, type EventEmitter } from '@asenajs/asena/event';
+import { ICoreServiceNames } from '@asenajs/asena/ioc/types';
+import type { AsenaSchedule, CronRunner } from '@asenajs/asena/schedule';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+@Service('OrderService')
+class OrderService {
+  @Inject(emitter())
+  private emitter: EventEmitter;
+
+  public place(id: number) {
+    return [this.emitter.emit('order.created', { id }), this.emitter.emit('order.failed.error', { id }), this.emitter.emit('unknown', {})];
+  }
+}
+
+@EventService({ prefix: 'order' })
+class OrderEvents {
+  @On('created')
+  public async created(name: string, data: unknown) {
+    await Bun.sleep(1);
+    console.log('event', name, data);
+  }
+
+  @On('*.error')
+  public failed(name: string, data: unknown) {
+    console.log('error event', name, data);
+    throw 'handler broke';
+  }
+}
+
+@Schedule({ cron: '0 3 * * *', name: 'Cleanup' })
+class Cleanup implements AsenaSchedule {
+  @Inject('OrderService')
+  private orders: OrderService;
+
+  public async execute() {
+    console.log('cleanup', this.orders.place(7));
+  }
+}
+
+const next = Bun.cron.parse('*/15 9-17 * * MON-FRI', new Date('2026-01-02T17:50:00Z'));
+console.log(next?.toISOString().replace('T', ' at '));
+try {
+  Bun.cron.parse('61 * * * *');
+} catch (error) {
+  console.log((error as Error).name, (error as Error).message);
+}
+const server = await AsenaServerFactory.create({ headless: true, logger, components: [OrderService, OrderEvents, Cleanup], shutdown: { signals: false } });
+await server.start();
+const runner = await server.resolve<CronRunner>(ICoreServiceNames.CRON_RUNNER);
+console.log(runner.getJobNames(), runner.jobCount, runner.hasRunningJobs);
+await runner.runNow('Cleanup');
+await Bun.sleep(30);
+await server.stop();
+console.log('stopped', runner.hasRunningJobs);
+
+process.exit(0);
+#### asena-only-named ; needs=asena ; flags=--only-named-modules
+import { AsenaServerFactory } from '@asenajs/asena';
+import { Controller } from '@asenajs/asena/decorators';
+import { Get, Post, Put, Delete, All } from '@asenajs/asena/decorators/http';
+import { Context, createErgenecoreAdapter } from '@asenajs/ergenecore';
+import { z } from 'zod';
+let port = 0;
+const portOf = () => port;
+const show = (m: unknown) => { const s = String(m); const p = /https?:\/\/[^:]+:(\d+)/.exec(s); if (p) port = Number(p[1]); };
+const logger = { info: show, warn: show, error: (m: unknown, x: unknown) => { show(m); console.log('ERR', String(m), (x as Error)?.message ?? ''); }, profile: show };
+
+
+class CreateItem extends Context.define({
+  body: z.object({ name: z.string().min(1), tags: z.array(z.string()).default([]) }),
+  query: z.object({ notify: z.stringbool().default(false) }),
+}) {}
+
+@Controller('/items')
+class ItemController {
+  @Get('/:userId/posts/:postId')
+  public async read(context: Context) {
+    return context.send({
+      user: context.getParam('userId'),
+      post: context.getParam('postId'),
+      q: (await context.getQuery('q')) ?? 'absent',
+      empty: await context.getQuery('empty'),
+      tags: await context.getQueryAll('tag'),
+      all: context.getAllQueries(),
+      header: context.headers['x-custom'],
+    });
+  }
+
+  @Post('/')
+  public async create(context: CreateItem) {
+    return context.send({ ...context.input.body, notify: context.input.query.notify }, 201);
+  }
+
+  @Post('/parse')
+  public async parse(context: Context) {
+    const body = await context.getParseBody();
+    return context.send({ body });
+  }
+
+  @Post('/form')
+  public async form(context: Context) {
+    const form = await context.getFormData();
+    const file = form.get('file') as File;
+    return context.send({ field: form.get('field'), name: file.name, type: file.type, size: file.size, text: await file.text() });
+  }
+
+  @Post('/bytes')
+  public async bytes(context: Context) {
+    const bytes = new Uint8Array(await context.getArrayBuffer());
+    return context.send({ length: bytes.length, sum: bytes.reduce((a, b) => a + b, 0) });
+  }
+
+  @Post('/blob')
+  public async blob(context: Context) {
+    const blob = await context.getBlob();
+    return context.send({ size: blob.size, type: blob.type, text: await blob.text() });
+  }
+
+  @Get('/html')
+  public html(context: Context) {
+    context.setResponseHeader('x-one', 'first');
+    context.setResponseHeader('x-one', 'second');
+    context.appendResponseHeader('vary', 'accept');
+    context.appendResponseHeader('vary', 'origin');
+    return context.html('<h1>Hello \u00fc \u4f60</h1>');
+  }
+
+  @Get('/redirect')
+  public redirect(context: Context) {
+    return context.redirect('/items/html');
+  }
+
+  @Get('/text')
+  public text(context: Context) {
+    return context.send('plain text', { status: 202, headers: { 'x-extra': 'yes' } });
+  }
+
+  @Get('/ip')
+  public ip(context: Context) {
+    return context.send({ ip: context.getRequestIp() });
+  }
+
+  @Put('/:id')
+  public put(context: Context) {
+    return context.send({ put: context.getParam('id') });
+  }
+
+  @Delete('/:id')
+  public remove(context: Context) {
+    return context.send({ removed: decodeURIComponent(context.getParam('id')) });
+  }
+
+  @All('/any')
+  public any(context: Context) {
+    return context.send({ method: context.req.method });
+  }
+}
+
+const server = await AsenaServerFactory.create({ adapter: createErgenecoreAdapter(), logger, port: 39106, components: [ItemController] });
+await server.start();
+
+const base = `http://127.0.0.1:39106`;
+const ask = async (p: string, o: RequestInit = {}) => { const r = await fetch(base + p, o); console.log(o.method ?? 'GET', p, r.status, r.headers.get('content-type'), r.headers.get('x-one'), r.headers.get('vary'), r.headers.get('x-seen'), r.headers.get('set-cookie'), await r.text()); };
+const json = (b: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+await ask('/items/html'); await ask('/items/ip');
+await server.stop();
+process.exit(0);

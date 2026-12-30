@@ -1,0 +1,162 @@
+#### atk-date-without-name ; env=TZ=Asia/Kolkata
+import fs from "node:fs"; fs.writeFileSync("f", ""); fs.utimesSync("f", 0, 0); console.log(String(fs.statSync("f").mtime));
+#### atk-date-without-name-log ; env=TZ=Asia/Kolkata
+import { statSync, utimesSync, writeFileSync } from "node:fs"; writeFileSync("f", ""); utimesSync("f", 5, 5); const m = statSync("f").mtime; console.log(m, `${m}`, m + 1, JSON.stringify(m), m.toString());
+#### atk-date-from-cookie ; env=TZ=America/New_York
+const c = Bun.Cookie.parse("x=y; Expires=Wed, 21 Oct 2065 07:28:00 GMT"); console.log("" + c.expires);
+#### atk-date-from-yaml ; env=TZ=America/New_York
+const c = Bun.YAML.parse("a: 2020-01-01"); console.log("" + c.a, typeof c.a); const t = Bun.TOML.parse("a = 2020-01-01T10:00:00Z"); console.log("" + t.a, typeof t.a);
+#### atk-date-from-clone ; env=TZ=America/New_York
+import v8 from "node:v8"; const d = v8.deserialize(Buffer.from("/w9EAAAAAAAAAAA=", "base64")); console.log(`${d}`);
+#### atk-date-from-cert ; env=TZ=America/New_York ; needs=cert
+import { X509Certificate } from "node:crypto"; import fs from "node:fs"; const x = new X509Certificate(fs.readFileSync("cert.pem")); console.log(x.validFrom, x.validFromDate + "", x.subject, x.subjectAltName, x.checkHost("localhost"));
+#### atk-date-from-sqlite ; env=TZ=America/New_York
+import { Database } from "bun:sqlite"; console.log(new Database(":memory:").query("select datetime(0,'unixepoch','localtime') l, datetime(0,'unixepoch') u").get());
+#### atk-date-constructor ; env=TZ=America/New_York
+import fs from "node:fs"; const D = fs.statSync(".").mtime.constructor; console.log(new D(2020, 6, 1).toISOString(), new D(0)[["get", "Hours"].join("")](), D.parse("2020-01-01T00:00"));
+#### atk-tz-option-computed
+const k = ["timeZone", "Name"].join(""); for (const v of ["long", "short", "longGeneric", "shortGeneric", "longOffset"]) console.log(v, new Intl.DateTimeFormat("de", { [k]: v, timeZone: "Europe/Istanbul" }).format(0), new Date(0).toLocaleTimeString("fr", { [k]: v, timeZone: "America/New_York" }));
+#### atk-tz-option-file
+await Bun.write("o.json", '{"dateStyle":"full","timeStyle":"full","timeZone":"Asia/Tokyo"}'); const o = await Bun.file("o.json").json(); for (const l of ["en", "de", "tr", "ja"]) console.log(l, new Date(0).toLocaleString(l, o));
+#### atk-lang-from-env ; env=APP_L=de
+const l = process.env.APP_L; console.log((1234.5).toLocaleString(l), new Date(0).toLocaleDateString(l, { month: "long", weekday: "long", timeZone: "UTC" }), ["z", "ä", "a"].sort((a, b) => a.localeCompare(b, l)).join());
+#### atk-lang-from-header
+const s = Bun.serve({ port: 0, fetch: r => new Response((1234.5).toLocaleString(r.headers.get("accept-language"), { style: "currency", currency: r.headers.get("x-c") })) }); for (const [l, c] of [["ja", "JPY"], ["ar-EG", "EGP"], ["pl", "PLN"], ["en-IN", "INR"], ["xx", "USD"]]) console.log(l, await (await fetch(s.url, { headers: { "accept-language": l, "x-c": c } })).text()); await s.stop(true);
+#### atk-lang-joined
+const l = "e" + ["d"].join(""); const r = l.split("").reverse().join(""); console.log(r, new Intl.NumberFormat(r).format(1234.5), Intl.NumberFormat(r).resolvedOptions().locale);
+#### atk-lang-only-supported ; env=APP_L=sv
+const l = process.env.APP_L; console.log(Intl.DateTimeFormat.supportedLocalesOf([l, "de"]).join(), new Intl.DateTimeFormat(l).resolvedOptions().locale);
+#### atk-lang-hidden-in-string
+const table = "de|tr|ja|zz".split("|"); for (const t of table) console.log(t, new Date(0).toLocaleDateString(t, { month: "long", timeZone: "UTC" }), (0.25).toLocaleString(t, { style: "percent" }));
+#### atk-lang-two-letter-noise
+const data = { de: 1, it: 2 }; console.log(new Date(0).toLocaleDateString("tr", { dateStyle: "long", timeZone: "UTC" }), Object.keys(data).map(k => (1.5).toLocaleString(k)).join(" "));
+#### atk-intl-class-computed
+const I = Intl; for (const [a, b, l, o, m, ...v] of [["Coll", "ator", "sv", {}, "compare", "ä", "z"], ["Coll", "ator", "de-u-co-phonebk", {}, "compare", "ä", "af"], ["Segm", "enter", "th", { granularity: "word" }, "segment", "สวัสดีชาวโลก"], ["Display", "Names", "fr", { type: "language" }, "of", "de"], ["List", "Format", "ja", {}, "format", ["a", "b"]], ["Plural", "Rules", "ar", {}, "select", 11], ["Relative", "TimeFormat", "ru", {}, "format", 5, "day"], ["Duration", "Format", "de", { style: "long" }, "format", { hours: 2 }]]) { const x = new I[a + b](l, o); const r = x[m](...v); console.log(a, typeof r === "object" ? [...r].map(q => q.segment).join("|") : r); }
+#### atk-intl-destructured
+const { DateTimeFormat: D, NumberFormat: N, ...rest } = Intl; console.log(new D("tr", { dateStyle: "medium", timeZone: "UTC" }).format(0), new N("tr").format(1e6), Object.keys(rest).length, typeof rest.Collator, typeof rest[["Seg", "menter"].join("")]);
+#### atk-intl-tag
+console.log(Object.prototype.toString.call(Intl), Object.getOwnPropertyNames(Intl).sort().join(), typeof Intl);
+#### atk-english-dates
+const d = [0, 1e12, 951782400000, -1e12, 1741500000000, 253402300799000]; const zs = ["UTC", "America/New_York", "Europe/London", "Asia/Kathmandu"]; const os = [undefined, { dateStyle: "full", timeStyle: "full" }, { dateStyle: "short", timeStyle: "short" }, { weekday: "short", hour: "numeric" }, { month: "narrow" }, { year: "2-digit", month: "2-digit", day: "2-digit" }, { era: "long", year: "numeric" }, { hour: "numeric", hour12: false }, { hour: "2-digit", hourCycle: "h24", minute: "2-digit" }, { dayPeriod: "long", hour: "numeric" }, { fractionalSecondDigits: 3, second: "numeric" }, { timeZoneName: "short" }, { timeZoneName: "longOffset" }, { timeZoneName: "shortGeneric" }, { month: "long", day: "numeric" }, { calendar: "buddhist", dateStyle: "long" }, { numberingSystem: "arab", dateStyle: "short" }]; for (const l of ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-001", "en-ZA"]) for (const z of zs) for (const o of os) { let s = ""; for (const x of d) { try { s += new Date(x).toLocaleString(l, { ...o, timeZone: z }) + "|"; } catch (e) { s += e.name; } } console.log(l, z, JSON.stringify(o), s); }
+#### atk-english-numbers
+const n = [0, -0, 1, 1234.5678, -9876543.21, 1e21, 1e-7, NaN, Infinity, 0.5, 123456789012345678901234567890n]; const os = [undefined, { style: "percent" }, { style: "currency", currency: "USD" }, { style: "currency", currency: "TRY", currencyDisplay: "name" }, { style: "currency", currency: "JPY", currencySign: "accounting" }, { style: "unit", unit: "megabyte" }, { style: "unit", unit: "mile-per-hour", unitDisplay: "long" }, { notation: "compact" }, { notation: "compact", compactDisplay: "long" }, { notation: "scientific" }, { notation: "engineering" }, { maximumSignificantDigits: 3 }, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, { useGrouping: "min2" }, { signDisplay: "always" }, { roundingMode: "floor", maximumFractionDigits: 0 }, { minimumIntegerDigits: 3 }, { roundingIncrement: 5, maximumFractionDigits: 2, minimumFractionDigits: 2 }]; for (const l of ["en", "en-GB", "en-IN", "en-ZA", "en-CH"]) for (const o of os) console.log(l, JSON.stringify(o), n.map(x => { try { return x.toLocaleString(l, o); } catch (e) { return e.name; } }).join("|"));
+#### atk-english-relative
+for (const l of ["en", "en-GB"]) { for (const u of ["second", "minutes", "hour", "day", "week", "month", "quarter", "year"]) for (const o of [{}, { numeric: "auto" }, { style: "narrow" }]) console.log(l, u, [-2, -1, 0, 1, 5].map(x => new Intl.RelativeTimeFormat(l, o).format(x, u)).join("|")); for (const t of ["conjunction", "disjunction", "unit"]) for (const s of ["long", "short", "narrow"]) console.log(new Intl.ListFormat(l, { type: t, style: s }).format(["a", "b", "c"])); console.log([0, 1, 2, 3, 11, 21, 22].map(x => new Intl.PluralRules(l, { type: "ordinal" }).select(x) + new Intl.PluralRules(l).select(x)).join()); }
+#### atk-case-special
+console.log("ΑΣ ΑΣΑ".toLowerCase(), "i̇İ".toLowerCase().length, "ŉǰΐ".toUpperCase(), "iı".toLocaleUpperCase("lt"), "Ì".toLocaleLowerCase("lt"), "Άά".toLocaleUpperCase("el"), "ĳ".toLocaleUpperCase("nl"), "İI".toLocaleLowerCase("az"));
+#### atk-locale-of-items
+console.log([1234.5, new Date(0), 10n, "x", null].toLocaleString("de", { timeZone: "UTC" }), new Uint32Array([12345]).toLocaleString("fr"), ({ toLocaleString() { return "own"; } }).toLocaleString());
+#### atk-ws-deflate-foreign-client
+import net from "node:net"; const k = ["perMessage", "Deflate"].join(""); for (const w of [{}, { [k]: true }]) { const s = Bun.serve({ port: 0, fetch(r, v) { if (v.upgrade(r)) return; return new Response("no"); }, websocket: { ...w, message(c, m) { c.send(m); }, open(c) { c.send("a".repeat(500)); } } }); const c = net.connect(s.port, "127.0.0.1"); c.write("GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n\r\n"); let b = Buffer.alloc(0); c.on("data", d => { b = Buffer.concat([b, d]); }); await Bun.sleep(80); const h = b.indexOf("\r\n\r\n"); console.log(/extensions: (.*)/i.exec(String(b.subarray(0, h)))?.[1], b.length - h - 4); c.destroy(); await s.stop(true); }
+#### atk-html-route ; src=page.html=<!doctype html><p>hello<script type="module" src="./cl.ts"></script> ; src=cl.ts=document.title = "x" as string;
+import page from "./page.html"; const s = Bun.serve({ port: 0, development: false, routes: { "/": page }, fetch: () => new Response("nf", { status: 404 }) }); const r = await fetch(s.url); const t = await r.text(); console.log(r.status, r.headers.get("content-type"), t.includes("<p>hello"), /<script/.test(t)); await s.stop(true);
+#### atk-embedded-file ; src=a.txt=embedded text ; src=d.json={"k":[1,2]} ; src=w.yaml=a: 1\nb: x\n
+import p from "./a.txt" with { type: "file" }; import t from "./a.txt" with { type: "text" }; import j from "./d.json"; import y from "./w.yaml"; console.log(await Bun.file(p).text(), t, j, y, Bun.file(p).size);
+#### atk-worker-file ; both=w.ts ; src=w.ts=import os from "node:os"; self.onmessage = (e: MessageEvent) => { postMessage([e.data, os.EOL, typeof globalThis[["Web", "Socket"].join("") as never]]); };
+const w = new Worker(new URL("./w.ts", import.meta.url).href); w.onmessage = e => { console.log(e.data); w.terminate(); }; w.onerror = e => { console.log("E"); w.terminate(); }; w.postMessage(4);
+#### atk-dynamic-literal ; src=o.ts=export const a: number = 5; export default typeof WebSocket;
+const m = await import("./o.ts"); console.log(m.a, m.default); const n = await import(`./${"o"}.ts`); console.log(n.a);
+#### atk-sourcemap ; both=--sourcemap
+type A = { a: number }; interface B { b: string }
+function deep(x: A): B { throw new Error("mapped"); }
+try { deep({ a: 1 }); } catch (e) { console.log(/:2:/.test((e as Error).stack!), typeof (e as Error).stack); }
+#### atk-sourcemap-uncaught ; both=--sourcemap --minify
+type A = { a: number }; interface B { b: string }
+function deep(x: A): B { const q: any = null; return q.name.b; }
+console.log("x"); deep({ a: 1 });
+#### atk-minify ; both=--minify
+const table = { alpha: "WebSocket", beta: "Headers" }; const pick = Math.random() < 2 ? "beta" : "alpha"; console.log(typeof globalThis[table[pick] as keyof typeof globalThis], typeof Bun[(["ser", "ve"].join("")) as "serve"]);
+#### atk-define ; both=--define FLAG=true
+declare const FLAG: boolean; if (FLAG) console.log("on", typeof HTMLRewriter); else console.log(new WebSocket("ws://x"));
+#### atk-exec-argv ; both=--compile-exec-argv=--smol
+console.log(process.execArgv.join());
+#### atk-timers-rare
+const t = setInterval(() => { n++; if (n === 2) { t.refresh(); } if (n > 3) clearInterval(t); }, 2); let n = 0; const u = setTimeout(() => console.log("never"), 5000); u.unref(); console.log(t.hasRef(), u.hasRef(), typeof t[Symbol.toPrimitive]()); await Bun.sleep(30); console.log(n); const im = setImmediate((a, b) => console.log("im", a, b), 1, 2); console.log(im.hasRef()); await new Promise(r => setImmediate(r)); clearTimeout(String(u)); 
+#### atk-atomics-wait
+const a = new Int32Array(new SharedArrayBuffer(8)); console.log(Atomics.wait(a, 0, 0, 5), Atomics.wait(a, 0, 1)); const w = Atomics.waitAsync?.(a, 0, 0, 10); console.log(w ? await w.value : "none"); const x = Atomics.waitAsync?.(a, 0, 0, 1000); Atomics.notify(a, 0); console.log(x ? await x.value : "none", Atomics.pause?.());
+#### atk-watchfile
+import fs from "node:fs"; fs.writeFileSync("w", "1"); fs.watchFile("w", { interval: 20 }, (a, b) => { console.log(a.size, b.size); fs.unwatchFile("w"); }); setTimeout(() => fs.writeFileSync("w", "123"), 60);
+#### atk-socket-timeout
+const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { open(k) { k.timeout(1); }, timeout(k) { console.log("timeout"); k.end(); }, data() {}, close() { console.log("closed"); s.stop(true); } } }); await Bun.connect({ hostname: "127.0.0.1", port: s.port, socket: { data() {}, close() {} } });
+#### atk-server-methods
+const s = Bun.serve({ port: 0, idleTimeout: 1, async fetch(r, v) { v.timeout(r, 5); r.signal.addEventListener("abort", () => console.log("aborted")); if (r.url.endsWith("w")) { await Bun.sleep(300); } return new Response("k"); } }); console.log(s.pendingRequests, s.pendingWebSockets, s.development, s.id === "", String(s.url).startsWith("http")); const c = new AbortController(); setTimeout(() => c.abort(), 40); try { await fetch(s.url + "w", { signal: c.signal }); } catch (e) { console.log(e.name); } await Bun.sleep(20); s.reload({ fetch: () => new Response("new") }); console.log(await (await fetch(s.url)).text(), await (await s.fetch(new Request(s.url))).text()); s.ref(); s.unref(); console.log(s.address.family, s.subscriberCount("x"), s.publish("x", "y")); await s.stop(true);
+#### atk-server-static-head
+const s = Bun.serve({ port: 0, static: { "/a": new Response("stat", { headers: { "x-a": "1" } }) }, routes: { "/x/*": () => new Response("wild"), "/d": Bun.file(import.meta.path + "_none") , "/f": false }, fetch: () => new Response("fb") }); for (const [p, m] of [["a", "GET"], ["a", "HEAD"], ["x/1/2", "GET"], ["f", "GET"]]) { const r = await fetch(s.url + p, { method: m }); console.log(p, r.status, await r.text(), r.headers.get("etag") !== null, r.headers.get("content-length")); } await s.stop(true);
+#### atk-fifo-stdin ; stdin=abc
+import fs from "node:fs"; console.log(fs.readFileSync(0, "utf8")); console.log(fs.fstatSync(1).isFile() || fs.fstatSync(1).isFIFO());
+#### atk-stdin-stream ; stdin=xyz
+for await (const c of Bun.stdin.stream()) console.log(Buffer.from(c).toString()); 
+#### atk-stdin-raw ; stdin=k\n
+process.stdin.on("readable", () => { let c; while ((c = process.stdin.read()) !== null) console.log(String(c)); }); console.log(process.stdin.isTTY, typeof process.stdin.setRawMode, process.stdin.fd);
+#### atk-stdout-writer
+const w = Bun.stdout.writer(); w.write("a"); w.write("b".repeat(100000)); await w.end(); await Bun.write(Bun.stdout, "\nz\n"); process.stdout.write("q\n", () => console.log("cb")); 
+#### atk-spawn-many
+await new Promise(r => { Bun.spawn({ cmd: ["sh", "-c", "kill -9 $$"], onExit(a, c, s, e) { console.log(c, s, e); r(1); } }); }); const q = Bun.spawn(["cat"], { stdin: new Blob(["blob"]) }); console.log(await q.stdout.text()); const r = Bun.spawn(["cat"], { stdin: new Response("resp").body }); console.log(await new Response(r.stdout).text()); const f = Bun.spawn(["sh", "-c", "echo f"], { stdout: Bun.file("o") }); await f.exited; console.log(await Bun.file("o").text(), f.resourceUsage().maxRSS > 0); const t = Bun.spawn(["sleep", "5"], { signal: AbortSignal.timeout(20) }); await t.exited; console.log(t.signalCode); const u = Bun.spawn(["cat"], { stdin: "pipe", stdout: "pipe", maxBuffer: 3 }); u.stdin.write("123456"); u.stdin.end(); await u.exited; console.log((await u.stdout.text()).length <= 6);
+#### atk-fork-self
+import cp from "node:child_process"; if (process.argv.includes("kid")) { process.on("message", m => { process.send(m + 1, () => process.exit(3)); }); } else { try { const c = cp.fork(process.argv[1], ["kid"]); c.on("message", m => console.log("m", m)); c.on("error", e => console.log("E", e.message)); c.on("exit", x => console.log("exit", x)); c.send(1); } catch (e) { console.log(e.name, e.message); } }
+#### atk-cluster
+import cluster from "node:cluster"; import http from "node:http"; if (cluster.isPrimary) { const w = cluster.fork(); w.on("message", m => { console.log(m); w.kill(); }); cluster.on("exit", (w, c, s) => console.log("exit", s ?? c)); } else { const s = http.createServer((q, r) => r.end("w")); s.listen(0, async () => { process.send(await (await fetch("http://127.0.0.1:" + s.address().port)).text()); }); }
+#### atk-node-options-require ; env=NODE_OPTIONS=--require ./r.js ; file=r.js=console.log("preloaded")
+console.log("main");
+#### atk-bunfig ; file=bunfig.toml=preload = ["./r.js"]\n ; file=r.js=console.log("preloaded")
+console.log("main");
+#### atk-s3-from-args ; args=s3://bucket/key ; env=AWS_ACCESS_KEY_ID=a ; env=AWS_SECRET_ACCESS_KEY=b ; env=AWS_ENDPOINT=http://127.0.0.1:9
+try { console.log((await fetch(process.argv[2])).status); } catch (e) { console.log(e.name, e.code); } try { console.log(await Bun.file(process.argv[2]).exists()); } catch (e) { console.log(e.name, e.code); }
+#### atk-h2-by-name
+const s = Bun.serve({ port: 0, fetch: () => new Response("one") }); for (const p of [["http", "1.1"].join(""), "h" + String(2), ["http", 2].join(""), "zz"]) { try { console.log(p, await (await fetch(s.url, { protocol: p })).text()); } catch (e) { console.log(p, e.name, e.code, e.message); } } await s.stop(true);
+#### atk-proxy-option
+const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data(k, d) { console.log(String(d).split("\r\n")[0].replace(/:\d+/, ":P")); k.end("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nvia"); } } }); console.log(await (await fetch("http://a.invalid/x", { proxy: "http://127.0.0.1:" + s.port })).text()); process.env[["http", "proxy"].join("_")] = "http://127.0.0.1:" + s.port; process.env.NO_PROXY = ""; try { console.log(await (await fetch("http://b.invalid/y")).text()); } catch (e) { console.log(e.code); } s.stop(true);
+#### atk-regexp-without-literal
+const p = process.argv.length > 0 ? "a.c" : ""; console.log("xabcx".match(p)?.[0], "xabcx".search(p), "a1b2".split("1"), "aXa".replaceAll("X", "-"), [..."abcabc".matchAll(p)].length);
+#### atk-regexp-hidden
+const s = "xabcx"; const m = ["ma", "tch"].join(""); console.log(s[m]("a.c")?.[0]);
+#### atk-regexp-from-inspect
+console.log("abc".replace(Object("b"), "x"), "a,b;c".split(",").length); console.log(JSON.stringify([..."\u0130"]), Bun.stripANSI("\u001b[1mq"));
+#### atk-toprimitive
+import fs from "node:fs"; const d = fs.statSync(".").mtime; console.log(typeof d[Symbol.toPrimitive]("number"), typeof +d, d > 0, Object.prototype.toString.call(d));
+#### atk-print-hidden-classes
+import { createSecretKey, createHash, X509Certificate } from "node:crypto"; import { Readable } from "node:stream"; import net from "node:net"; import http from "node:http"; console.log(createSecretKey(Buffer.from("ab")), Object.prototype.toString.call(createHash("md5"))); console.log(Bun.inspect(new Readable()).includes("ReadableState"), Bun.inspect(new net.Socket()).includes("connecting"), Bun.inspect(new http.Agent()).includes("maxSockets"), Bun.inspect(process.memoryUsage()).includes("rss"), process.hrtime().length, 1 && Bun.inspect(process.env).length > 10);
+#### atk-print-response-of-fetch
+const s = Bun.serve({ port: 0, fetch: r => { console.log(Bun.inspect(r).replace(/:\d{4,5}/g, ":P").replace(/"user-agent.*\n/, "").replace(/"accept-enc.*\n/, "")); return new Response("x", { headers: { date: "d" } }); } }); const r = await fetch(s.url, { headers: { a: "1" } }); console.log(Bun.inspect(r).replace(/:\d{4,5}/g, ":P")); console.log(Bun.inspect(s).replace(/\d{4,5}/g, "P").length > 10, r.body, r.clone().headers); await s.stop(true);
+#### atk-throw-in-native-callback
+[1].forEach.call([1], () => { try { [3, 1].sort(() => { throw new Error("cmp"); }); } catch (e) { console.log(e.message); } }); try { JSON.stringify({ toJSON() { throw new RangeError("tj"); } }); } catch (e) { console.log(e.name); } try { "a".replace("a", () => { throw 5; }); } catch (e) { console.log(e); } const s = Bun.serve({ port: 0, async fetch() { await 1; return 5; } }); const r = await fetch(s.url); console.log(r.status); await s.stop(true);
+#### atk-deep-async-error
+async function a() { await null; await b(); } async function b() { await null; throw new Error("deep"); } try { await a(); } catch (e) { console.log(e.stack.split("\n").length > 1, /at (async )?(b|a)/.test(e.stack)); } process.on("unhandledRejection", e => console.log("U", e)); Promise.reject(undefined); Promise.reject({ x: 1 }); await Bun.sleep(5);
+#### atk-reporterror
+globalThis.addEventListener?.("error", e => { console.log("ev", e.message); e.preventDefault(); }); try { reportError(new Error("rep")); } catch (e) { console.log(e.name); } await Bun.sleep(5); console.log("alive");
+#### atk-global-events
+const e = globalThis.onerror; console.log(e, typeof addEventListener, typeof dispatchEvent, globalThis === self, typeof window, this === undefined);
+#### atk-navigator
+console.log(navigator.userAgent.startsWith("Bun/"), navigator.hardwareConcurrency > 0, navigator.platform.length > 0, navigator[["lang", "uage"].join("")]);
+#### atk-getter-on-class
+console.log(Object.getOwnPropertyDescriptors(Response.prototype).status?.get?.name, Object.keys(Object.getOwnPropertyDescriptors(URL.prototype)).length, Reflect.ownKeys(Blob.prototype).map(String).sort().join());
+#### atk-monkeypatch-fetch
+const old = globalThis.fetch; globalThis.fetch = (async (u: string) => new Response("fake " + u)) as never; console.log(await (await fetch("http://z/")).text()); delete (globalThis as any).fetch; console.log(typeof (globalThis as any).fetch, typeof old);
+#### atk-monkeypatch-Date
+const D = Date; globalThis.Date = class extends D { constructor(...a: any[]) { super(...(a.length ? a : [0]) as [number]); } static now() { return 7; } } as never; console.log(new Date().toISOString(), Date.now(), new D(5).getTime());
+#### atk-json-reviver
+console.log(JSON.parse('{"a":1.0,"b":[2]}', (k, v, c) => (c?.source ? c.source : v)), JSON.rawJSON ? JSON.stringify({ a: JSON.rawJSON("1e1000") }) : "", JSON.stringify("\ud800"), JSON.stringify({ a: [], b: {} }, null, "--"));
+#### atk-temporal
+if (typeof Temporal === "undefined") console.log("none"); else console.log(Temporal.PlainDate.from("2020-01-31").add({ months: 1 }).toString(), Temporal.Instant.from("2020-01-01T00:00Z").toZonedDateTimeISO("Asia/Tokyo").toString(), Temporal.Duration.from("PT90M").round({ largestUnit: "hours" }).toString());
+#### atk-temporal-hidden ; env=TZ=America/New_York
+import fs from "node:fs"; const d = fs.statSync(".").mtime; const m = ["toTemporal", "Instant"].join(""); console.log(typeof d[m], typeof d[m]?.());
+#### atk-bun-image-archive
+for (const n of ["Image", "Archive", "cron", "Terminal", "WebView", "secrets", "udpSocket", "FileSystemRouter", "openInEditor", "mmap", "ms", "generateHeapSnapshot", "unsafe", "jest", "embeddedFiles"]) console.log(n, typeof Bun[n]);
+#### atk-archive
+const a = new Bun.Archive({ "a.txt": "x", "d/b.txt": "yy" }); const b = await a.bytes(); const f = await new Bun.Archive(b).files(); console.log([...f.keys()].sort(), await f.get("d/b.txt").text()); console.log((await new Bun.Archive({ a: "z" }, { compress: ["g", "zip"].join("") }).bytes()).slice(0, 2));
+#### atk-udp
+const s = await Bun.udpSocket({ socket: { data(k, b, p, a) { console.log(String(b), a); k.close(); } } }); s.send("u", s.port, "127.0.0.1");
+#### atk-dns-shapes
+import dns from "node:dns"; console.log(typeof Bun.dns.lookup, (await Bun.dns.lookup("localhost", { family: 4 }))[0].address, dns.getDefaultResultOrder(), typeof new dns.Resolver().resolve4); try { await dns.promises.resolve("_a.invalid", "_TYPE"); } catch (e) { console.log(e.code); }
+#### atk-zlib-streams
+import z from "node:zlib"; const c = z["create" + ["Gz", "ip"].join("")]({ level: 9 }); const o = []; c.on("data", d => o.push(d)); c.on("end", () => { console.log(z.gunzipSync(Buffer.concat(o)).toString()); }); c.write("a"); c.flush(() => c.end("b")); z.brotliCompress("x", { params: { [z.constants.BROTLI_PARAM_QUALITY]: 3 } }, (e, b) => console.log(e, z.brotliDecompressSync(b).toString())); try { z.gunzipSync(Buffer.from("bad")); } catch (e) { console.log(e.code, e.errno, e.message); }
+#### atk-keep-flag ; flags=--keep=g:WebSocket,node:dns
+console.log(typeof globalThis.WebSocket, typeof process.getBuiltinModule("node:dns").lookup);
+#### atk-only-named-silent ; flags=--only-named-modules
+const n = process.env.NOPE ?? ["node", "os"].join(":"); let m; try { m = await import(n); } catch {} console.log(m ? "has os" : "falls back");
+#### atk-catch-all
+const has = n => { try { return !!process.getBuiltinModule(n); } catch { return false; } }; const h = f => { try { f(); return true; } catch { return false; } }; console.log(has(["node", "tls"].join(":")), h(() => new Function("return new WebSocket('ws://127.0.0.1:9')")()));
+#### atk-text-of-functions
+function named(a, b) { return a + b; } console.log(String(named), String(class Q { m() {} }), String(Math.max), String(Response).includes("Response"), (() => 1).toString(), named.length, (function () { return arguments.callee?.name; }).name === "");
+#### atk-many-args-memory
+console.log(Math.max(...Array.from({ length: 50000 }, (_, i) => i)), "x".repeat(1e6).length, new Array(1e6).fill(1).reduce((a, b) => a + b), Bun.inspect(new Array(1000).fill(0)).length); try { new Uint8Array(2 ** 40); } catch (e) { console.log(e.name, e.message); }

@@ -1,0 +1,82 @@
+#### size-hello
+console.log("hello");
+#### size-global-cache
+(globalThis as any).__cache ??= new Map(); console.log((globalThis as any).__cache.size);
+#### size-global-alias
+const g: any = globalThis; g.mine = 1; console.log(g.mine);
+#### size-global-root
+const root: any = typeof globalThis === "object" ? globalThis : typeof self === "object" ? self : {}; console.log(typeof root.crypto);
+#### size-global-function
+function getGlobal(): any { if (typeof globalThis !== "undefined") return globalThis; throw new Error("x"); } console.log(typeof getGlobal().crypto);
+#### size-global-define
+Object.defineProperty(globalThis, "mine", { value: 2 }); console.log((globalThis as any).mine);
+#### size-global-assign
+Object.assign(globalThis, { mine: 3 }); console.log((globalThis as any).mine);
+#### size-global-compare
+console.log(globalThis === self, (globalThis as any).window === undefined);
+#### size-typeof-websocket
+console.log(typeof WebSocket !== "undefined");
+#### size-typeof-window
+console.log(typeof window, typeof document, typeof process, typeof Bun !== "undefined");
+#### size-env-computed
+for (const k of ["HOME_X", "Y"]) console.log(process.env[k]);
+#### size-process-alias
+const p = process; console.log(typeof p.pid);
+#### size-bun-alias
+const B = Bun; console.log(B.version.length > 0);
+#### size-object-computed
+const o: any = { a: 1, b: 2 }; for (const k of ["a", "b"]) console.log(o[k]);
+#### size-class-computed-method
+class A { run() { return 1; } stop() { return 2; } } for (const m of ["run", "stop"]) console.log((new A() as any)[m]());
+#### size-date-iso
+console.log(new Date(0).toISOString());
+#### size-number-locale
+console.log((1234.5).toLocaleString());
+#### size-number-locale-de
+console.log((1234.5).toLocaleString("de"));
+#### size-date-locale-env ; env=L=de
+console.log(new Date(0).toLocaleDateString(process.env.L));
+#### size-regexp
+console.log(/a+/.test("aa"));
+#### size-fetch
+try { await fetch("http://127.0.0.1:9/"); } catch (e) { console.log((e as any).code); }
+#### size-serve
+const s = Bun.serve({ port: 0, fetch: () => new Response("x") }); console.log(s.port! > 0); s.stop(true);
+#### size-fs
+import fs from "node:fs"; console.log(fs.existsSync("_x"));
+#### size-fs-only-one
+import { readFileSync } from "node:fs"; try { readFileSync("_x"); } catch (e) { console.log((e as any).code); }
+#### size-path
+import path from "node:path"; console.log(path.join("a", "b"));
+#### size-sqlite
+import { Database } from "bun:sqlite"; console.log(new Database(":memory:").query("select 1 a").get());
+#### size-crypto-hash
+import { createHash } from "node:crypto"; console.log(createHash("sha256").update("a").digest("hex"));
+#### size-uuid ; needs=packages
+import { validate } from "uuid"; console.log(validate("x"));
+#### size-nanoid ; needs=packages
+import { nanoid } from "nanoid"; console.log(nanoid().length);
+#### size-ulid ; needs=packages
+import { ulid } from "ulid"; console.log(ulid().length);
+#### size-reflect-metadata ; needs=packages
+import "reflect-metadata"; console.log(typeof (Reflect as any).getMetadata);
+#### size-zod ; needs=packages
+import { z } from "zod"; console.log(z.string().parse("a"));
+#### size-zod-mini ; needs=packages
+import * as z from "zod/mini"; console.log(z.parse(z.string(), "a"));
+#### size-hono ; needs=packages
+import { Hono } from "hono"; const a = new Hono(); a.get("/", c => c.text("x")); console.log((await a.request("/")).status);
+#### size-commander ; needs=packages
+import { Command } from "commander"; new Command("t").action(() => console.log("a")).parse([], { from: "user" });
+#### size-chalk ; needs=packages
+import c from "chalk"; console.log(c.red("x").length > 0);
+#### size-dayjs ; needs=packages
+import d from "dayjs"; console.log(d(0).toISOString());
+#### size-lodash ; needs=packages
+import _ from "lodash"; console.log(_.chunk([1, 2, 3], 2).length);
+#### size-express ; needs=packages
+import e from "express"; console.log(typeof e());
+#### size-drizzle ; needs=packages
+import { drizzle } from "drizzle-orm/bun-sqlite"; console.log(typeof drizzle(":memory:"));
+#### size-react-ssr ; needs=packages
+import { createElement as h } from "react"; import { renderToString } from "react-dom/server"; console.log(renderToString(h("a")));

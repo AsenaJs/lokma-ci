@@ -1,0 +1,214 @@
+#### hash-by-data
+import { createHash } from "node:crypto";
+for (const n of JSON.parse('["md5","sha1","sha224","sha256","sha384","sha512","sha512-256","ripemd160","blake2b512","blake2s256","sha3-256","SHA256","RSA-SHA256","shake128"]')) { try { console.log(n, createHash(n).update("abc").digest("hex")); } catch (e) { console.log(n, e.code, e.message); } }
+#### hash-lists
+import { getHashes, getCiphers, getCurves } from "node:crypto";
+console.log(getHashes().join()); console.log(getCiphers().join()); console.log(getCurves().join());
+#### bunhasher-by-data
+for (const n of ["md4", "md5", "sha1", "sha256", "sha512-256", "blake2b256", "blake2b512", "sha3-512", "shake256", "_no"]) { try { console.log(n, new Bun.CryptoHasher(n).update("abc").digest("hex")); } catch (e) { console.log(n, e.name, e.message); } }
+#### bunhash-by-data
+for (const n of ["wyhash", "adler32", "crc32", "cityHash32", "cityHash64", "xxHash32", "xxHash64", "xxHash3", "murmur32v3", "murmur32v2", "murmur64v2", "rapidhash"]) console.log(n, String(Bun.hash[n]("hello", 1)));
+#### cipher-by-data
+import { createCipheriv, createDecipheriv } from "node:crypto";
+for (const [n, k, i] of JSON.parse('[["aes-128-cbc",16,16],["aes-256-ctr",32,16],["aes-128-gcm",16,12],["aes-256-gcm",32,12],["chacha20-poly1305",32,12],["aes-128-ecb",16,0],["des-ede3-cbc",24,8],["_none",1,1]]')) { try { const c = createCipheriv(n, Buffer.alloc(k, 1), i ? Buffer.alloc(i, 2) : null); const out = Buffer.concat([c.update("secret"), c.final()]); const tag = c.getAuthTag && /gcm|poly/.test(n) ? c.getAuthTag() : null; const d = createDecipheriv(n, Buffer.alloc(k, 1), i ? Buffer.alloc(i, 2) : null); if (tag) d.setAuthTag(tag); console.log(n, out.toString("hex"), tag?.toString("hex"), d.update(out, undefined, "utf8") + d.final("utf8")); } catch (e) { console.log(n, e.code, e.message); } }
+#### keys-by-data
+import { generateKeyPairSync, sign, verify } from "node:crypto";
+for (const [t, o] of JSON.parse('[["rsa",{"modulusLength":1024}],["ec",{"namedCurve":"prime256v1"}],["ec",{"namedCurve":"secp384r1"}],["ed25519",{}],["x25519",{}]]')) { try { const k = generateKeyPairSync(t, o); console.log(t, k.privateKey.asymmetricKeyType, k.publicKey.export({ type: "spki", format: "pem" }).split("\n")[0]); if (t !== "x25519") { const s = sign(t === "ed25519" ? null : "sha256", Buffer.from("m"), k.privateKey); console.log(verify(t === "ed25519" ? null : "sha256", Buffer.from("m"), k.publicKey, s)); } } catch (e) { console.log(t, e.code, e.message); } }
+#### subtle-by-data
+const s = crypto.subtle;
+for (const a of ["SHA-1", "SHA-256", "SHA-384", "SHA-512"]) console.log(a, Buffer.from(await s.digest(a, new Uint8Array([1]))).toString("hex"));
+for (const [a, u] of JSON.parse('[[{"name":"AES-GCM","length":128},["encrypt","decrypt"]],[{"name":"HMAC","hash":"SHA-256"},["sign","verify"]],[{"name":"ECDSA","namedCurve":"P-256"},["sign","verify"]],[{"name":"Ed25519"},["sign","verify"]],[{"name":"X25519"},["deriveBits"]],[{"name":"AES-KW","length":128},["wrapKey","unwrapKey"]]]')) { try { const k = await s[["generate", "Key"].join("")](a, true, u); const p = k.privateKey ?? k; console.log(a.name, p.type, p.usages.join(), JSON.stringify(p.algorithm), Object.keys(await s.exportKey("jwk", p)).sort().join()); } catch (e) { console.log(a.name, e.name, e.message); } }
+#### subtle-derive
+const s = crypto.subtle;
+const k = await s.importKey("raw", Buffer.from("pw"), "PBKDF2", false, ["deriveBits", "deriveKey"]);
+console.log(Buffer.from(await s.deriveBits({ name: "PBKDF2", salt: Buffer.from("s"), iterations: 10, hash: "SHA-512" }, k, 128)).toString("hex"));
+const h = await s.importKey("raw", Buffer.from("pw"), "HKDF", false, ["deriveBits"]);
+console.log(Buffer.from(await s.deriveBits({ name: "HKDF", salt: new Uint8Array(1), info: new Uint8Array(1), hash: "SHA-1" }, h, 128)).toString("hex"));
+#### password-by-data
+for (const a of JSON.parse('[{"algorithm":"bcrypt","cost":4},{"algorithm":"argon2id","memoryCost":8,"timeCost":2},{"algorithm":"argon2i","memoryCost":8,"timeCost":2},{"algorithm":"argon2d","memoryCost":8,"timeCost":2}]')) { const h = await Bun.password.hash("x", a); console.log(h.slice(0, 7), await Bun.password.verify("x", h), await Bun.password.verify("y", h)); }
+#### password-verify-only
+console.log(await Bun.password.verify("x", "$2b$04$abcdefghijklmnopqrstuuB6C0Tt0V0aPQx0yJ9xOqYb1lH1sWJ2e"));
+try { console.log(await Bun.password.verify("x", process.env.NOTSET ?? "$9$bad")); } catch (e) { console.log(e.code, e.message); }
+#### kdf-by-data
+import * as c from "node:crypto";
+console.log(c[["scrypt", "Sync"].join("")]("a", "b", 16, { N: 16 }).toString("hex"), c[["pbkdf2", "Sync"].join("")]("a", "b", 2, 16, "sha512").toString("hex"), Buffer.from(c.hkdfSync("sha256", "k", "s", "i", 16)).toString("hex"));
+console.log(c.createHmac(["sha", 384].join(""), "k").update("x").digest("base64url"));
+#### encoding-by-data
+const b = Buffer.from("héllo €", "utf8");
+for (const e of ["hex", "base64", "base64url", "latin1", "binary", "ascii", "utf16le", "ucs2", "utf-8", "UTF8"]) { const s = b.toString(e); console.log(e, JSON.stringify(s), Buffer.from(s, e).length); }
+try { b.toString("_x"); } catch (e) { console.log(e.code, e.name); }
+#### textdecoder-by-data
+const l = ["utf-8", "utf-16le", "utf-16be", "latin1", "windows-1254", "iso-8859-9", "koi8-r", "shift_jis", "euc-jp", "gbk", "gb18030", "big5", "euc-kr", "macintosh", "windows-1251", "iso-8859-2", "ibm866", "windows-874", "x-user-defined", "_none"];
+for (const e of l) { try { const d = new TextDecoder(e); console.log(e, d.encoding, JSON.stringify(d.decode(new Uint8Array([0x82, 0xa0, 0xc4, 0xe3, 0x41, 0xf0, 0xfe])))); } catch (x) { console.log(e, x.name, x.code, x.message); } }
+#### textdecoder-fatal
+const f = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+try { f.decode(new Uint8Array([0xff])); } catch (e) { console.log(e.name, e.code, e.message); }
+console.log(f.fatal, f.ignoreBOM, JSON.stringify(f.decode(new Uint8Array([0xef, 0xbb, 0xbf, 0x41]))));
+#### textdecoder-stream
+const s = new Blob([new Uint8Array([0xe2, 0x82]), new Uint8Array([0xac])]).stream().pipeThrough(new TextDecoderStream());
+let t = ""; for await (const c of s) t += c; console.log(t);
+#### gzip-by-format
+for (const f of ["gzip", "deflate", "deflate-raw"]) { const s = new Blob(["hello hello hello"]).stream().pipeThrough(new CompressionStream(f)).pipeThrough(new DecompressionStream(f)); console.log(f, await new Response(s).text()); }
+for (const f of ["brotli", "zstd", "_x"]) { try { const s = new Blob(["hello"]).stream().pipeThrough(new CompressionStream(f)).pipeThrough(new DecompressionStream(f)); console.log(f, await new Response(s).text()); } catch (e) { console.log(f, e.name, e.message); } }
+#### zlib-by-data
+import * as z from "node:zlib";
+for (const n of ["gzip", "deflate", "deflateRaw", "brotliCompress", "zstdCompress"]) { const o = { gzip: "gunzip", deflate: "inflate", deflateRaw: "inflateRaw", brotliCompress: "brotliDecompress", zstdCompress: "zstdDecompress" }; const c = z[n + "Sync"]("abcabcabcabc"); console.log(n, z[o[n] + "Sync"](c).toString()); }
+console.log(z.unzipSync(z.gzipSync("u")).toString(), z.crc32("abc"), Object.keys(z.constants).length > 100);
+#### http-encoding-by-header
+import net from "node:net";
+const bodies = { gzip: "H4sIAAAAAAAC/8tIzcnJV8gAkQBApi0BCwAAAA==", deflate: "eJzLSM3JyVfIAJEAGZEESQ==", br: "CwWAaGVsbG8gaGVsbG8D", zstd: "KLUv/SALWQAAaGVsbG8gaGVsbG8=" };
+const kinds = ["identity", "gzip", "deflate", "br", "zstd"];
+const srv = net.createServer(s => s.once("data", d => { const k = kinds[+/^GET \/(\d)/.exec(d)[1]]; const b = k === "identity" ? Buffer.from("plain") : Buffer.from(bodies[k], "base64"); s.end(Buffer.concat([Buffer.from(`HTTP/1.1 200 OK\r\nContent-Encoding: ${k}\r\nContent-Length: ${b.length}\r\nConnection: close\r\n\r\n`), b])); }));
+await new Promise(r => srv.listen(0, "127.0.0.1", r));
+for (let i = 0; i < 5; i++) { try { const r = await fetch(`http://127.0.0.1:${srv.address().port}/${i}`); console.log(kinds[i], r.status, JSON.stringify(await r.text())); } catch (e) { console.log(kinds[i], e.name, e.code); } }
+srv.close();
+#### body-by-content-type
+for (const [t, b] of [["application/x-www-form-urlencoded", "a=1&b=%20x"], ["multipart/form-data; boundary=X", "--X\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--X\r\nContent-Disposition: form-data; name=\"f\"; filename=\"q.txt\"\r\nContent-Type: text/plain\r\n\r\nfile!\r\n--X--\r\n"], ["text/plain", "x"]]) { try { const f = await new Response(b, { headers: { "content-type": t } }).formData(); for (const [k, v] of f) console.log(k, typeof v === "string" ? v : [v.name, v.type, await v.text()].join("|")); } catch (e) { console.log(e.name, e.message); } }
+#### response-bodies
+const kinds = [() => "s", () => new Blob(["b"], { type: "text/x" }), () => new URLSearchParams({ a: "1" }), () => { const f = new FormData(); f.set("a", "1"); return f; }, () => new Uint8Array([65]), () => new ArrayBuffer(1), () => new ReadableStream({ start(c) { c.enqueue(new Uint8Array([66])); c.close(); } }), () => (async function* () { yield "g"; })(), () => null];
+for (const k of kinds) { const r = new Response(k()); const t = r.headers.get("content-type"); const x = await r.text(); console.log(t?.replace(/boundary=.*/, "boundary"), x.length > 60 ? x.length > 0 : JSON.stringify(x)); }
+#### fetch-data
+const r = await fetch("data:text/plain;base64,aGk=");
+console.log(r.status, r.headers.get("content-type"), await r.text());
+console.log(await (await fetch(["da", "ta:,a%20b"].join(""))).text());
+#### fetch-blob
+const u = URL.createObjectURL(new Blob(["blobby"], { type: "text/a" }));
+const r = await fetch(u); console.log(r.headers.get("content-type"), await r.text());
+URL.revokeObjectURL(u);
+try { await fetch(u); console.log("?"); } catch (e) { console.log(e.name); }
+#### fetch-file
+await Bun.write("f.json", '{"a":1}');
+const r = await fetch("file://" + process.cwd() + "/f.json");
+console.log(r.status, r.headers.get("content-type"), await r.json());
+#### fetch-schemes
+for (const u of ["https://127.0.0.1:9/", "http://127.0.0.1:9/", "s3://b/k", "ftp://x/", "_:", "http://"]) { try { await fetch(u); console.log("?"); } catch (e) { console.log(u, e.name, e.code); } }
+#### fetch-from-args ; args=https://127.0.0.1:9/
+try { await fetch(process.argv[2]); } catch (e) { console.log(e.name, e.code); }
+#### fetch-unix
+import net from "node:net";
+const s = net.createServer(c => c.once("data", () => c.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")));
+await new Promise(r => s.listen("./s.sock", r));
+console.log(await (await fetch("http://x/", { unix: "./s.sock" })).text());
+s.close();
+#### fetch-redirect-chunked
+import net from "node:net";
+const s = net.createServer(c => c.on("data", d => { if (/^GET \/a/.test(d)) c.write("HTTP/1.1 302 Found\r\nLocation: /b\r\nContent-Length: 0\r\n\r\n"); else c.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\n3\r\nabc\r\n0\r\n\r\n"); }));
+await new Promise(r => s.listen(0, "127.0.0.1", r));
+const p = s.address().port;
+const r = await fetch(`http://127.0.0.1:${p}/a`);
+console.log(r.redirected, new URL(r.url).pathname, r.headers.getSetCookie().join(), await r.text());
+const m = await fetch(`http://127.0.0.1:${p}/a`, { redirect: "manual" }); console.log(m.status);
+try { await fetch(`http://127.0.0.1:${p}/a`, { redirect: "error" }); } catch (e) { console.log(e.code); }
+process.exit(0);
+#### fetch-abort
+const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {}, open() {} } });
+try { await fetch(`http://127.0.0.1:${s.port}/`, { signal: AbortSignal.timeout(50) }); } catch (e) { console.log(e.name, e.message); }
+const c = new AbortController(); setTimeout(() => c.abort(), 20);
+try { await fetch(`http://127.0.0.1:${s.port}/`, { signal: c.signal }); } catch (e) { console.log(e.name, e.message); }
+s.stop(true);
+#### xhr-axioslike
+const has = { x: typeof XMLHttpRequest !== "undefined", h: typeof process !== "undefined" && Object.prototype.toString.call(process) === "[object process]", f: typeof fetch === "function" && typeof Request === "function" };
+console.log(JSON.stringify(has));
+#### sqlite-functions
+import { Database } from "bun:sqlite";
+const d = new Database(":memory:");
+for (const q of ["select json_extract('{\"a\":[1,2]}','$.a[1]') x", "select upper('é') x, round(2.5) y, typeof(1.0) z", "select strftime('%Y', 0, 'unixepoch') x", "select sqrt(4) x, pow(2,3) y", "select group_concat(value) x from json_each('[1,2]')", "select printf('%05d', 3) x", "select hex(randomblob(2)) <> '' x", "select sum(x) over (order by x) s from (select 1 x union select 2)", "select 'a' regexp 'b' x", "select soundex('x') x"]) { try { console.log(JSON.stringify(d.query(q).all())); } catch (e) { console.log(e.name, e.code, e.message); } }
+#### sqlite-fts
+import { Database } from "bun:sqlite";
+const d = new Database(":memory:");
+for (const q of ["create virtual table t using fts5(a, tokenize='porter unicode61')", "insert into t values ('running dogs')", "create virtual table r using rtree(i,a,b)", "create virtual table f3 using fts3(a)"]) { try { d.run(q); console.log("ok"); } catch (e) { console.log(e.message); } }
+console.log(JSON.stringify(d.query("select highlight(t,0,'<','>') h from t where t match 'run'").all()));
+#### sqlite-api
+import { Database, constants, SQLiteError } from "bun:sqlite";
+class U { get up() { return this.n.toUpperCase(); } }
+const d = new Database(":memory:", { strict: true, safeIntegers: true });
+d.run("create table t(id integer primary key, n text, b blob, f real)");
+const i = d.prepare("insert into t(n,b,f) values ($n,$b,$f)");
+d.transaction(() => { for (const n of ["a", "b"]) i.run({ n, b: new Uint8Array([1]), f: 1.5 }); }).immediate();
+console.log(d.query("select * from t").all(), d.query("select n from t").as(U).get().up);
+const st = d.query("select id from t"); console.log(st.columnNames, st.columnTypes, st.toString(), [...st.iterate()].length, st.values());
+try { d.run("insert into t(id) values (1)"); } catch (e) { console.log(e instanceof SQLiteError, e.code, e.errno, e.message); }
+const s = d.serialize(); console.log(s.length > 100, Database.deserialize(s).query("select count(*) c from t").get());
+console.log(d.inTransaction, constants.SQLITE_OPEN_READONLY, d);
+#### node-sqlite
+import { DatabaseSync } from "node:sqlite";
+const d = new DatabaseSync(":memory:");
+d.exec("create table t(a)"); d.function?.("dbl", x => x * 2);
+d.prepare("insert into t values (?)").run(4);
+console.log(d.prepare("select a from t").all(), d.prepare("select a from t").get().a);
+#### sql-adapter-sqlite
+import { SQL } from "bun";
+const u = JSON.parse('{"u":"sqlite://:memory:"}').u;
+const q = new SQL(u);
+await q`create table t(a int, b text)`; await q`insert into t ${q([{ a: 1, b: "x" }, { a: 2, b: "y" }])}`;
+console.log(await q`select * from t where a in ${q([1, 2])}`, q.options.adapter);
+await q.begin(async t => { await t`delete from t where a = ${1}`; }); console.log((await q`select count(*) c from t`)[0].c);
+await q.close();
+#### sql-adapter-refused
+import { SQL } from "bun";
+for (const u of ["postgres://a:b@127.0.0.1:9/x", "mysql://a:b@127.0.0.1:9/x", "mariadb://a@127.0.0.1:9/x", "_what://x"]) { try { const q = new SQL(u, { max: 1, connectionTimeout: 2 }); await q`select 1`; console.log("?"); } catch (e) { console.log(u.split(":")[0], e.name, e.code); } }
+process.exit(0);
+#### sql-default-env ; env=DATABASE_URL=sqlite://:memory:
+console.log(await Bun.sql`select 1 as x`);
+#### redis-refused
+const r = new Bun.RedisClient("redis://127.0.0.1:9", { autoReconnect: false, connectionTimeout: 500, maxRetries: 0 });
+try { await r.get("x"); } catch (e) { console.log(e.name, e.code); }
+process.exit(0);
+#### s3-presign
+import { S3Client, s3 } from "bun";
+const c = new S3Client({ accessKeyId: "a", secretAccessKey: "b", bucket: "k", endpoint: "http://127.0.0.1:9" });
+const u = new URL(c.presign("x/y.png", { expiresIn: 5, method: "PUT" })); console.log(u.pathname, u.searchParams.get("X-Amz-Expires"));
+const f = c.file("t.txt"); console.log(f.name, f.type, typeof f.slice);
+try { await f.text(); } catch (e) { console.log(e.name, e.code); }
+#### mime-by-ending
+for (const e of "html css js mjs ts tsx json png jpg svg webp wasm pdf txt md mp4 woff2 xml ico zip bin unknown csv map avif".split(" ")) console.log(e, Bun.file("x." + e).type);
+#### file-methods
+await Bun.write("a.bin", new Uint8Array([1, 2, 3])); await Bun.write("a.json", '{"q":[1]}');
+const f = Bun.file("a.json"); console.log(await f[["js", "on"].join("")](), f.size, await f.exists(), (await f.arrayBuffer()).byteLength, (await f.bytes()).length, await f.slice(1, 3).text());
+const w = Bun.file("w.txt").writer(); w.write("ab"); w.write(new Uint8Array([67])); await w.end(); console.log(await Bun.file("w.txt").text());
+console.log((await Bun.file("a.bin").stat()).size); await Bun.file("a.bin").delete(); console.log(await Bun.file("a.bin").exists());
+try { await Bun.file("nope").text(); } catch (e) { console.log(e.name, e.code, e.message); }
+#### load-data-files
+await Bun.write("a.yaml", "a: 1\nb: [x, y]\n"); await Bun.write("a.toml", "a = 1\n[b]\nc = 'd'\n"); await Bun.write("a.json", '{"a":2}'); await Bun.write("a.jsonc", '{"a":3,}'); await Bun.write("a.json5", "{a:4}"); await Bun.write("a.txt", "text"); await Bun.write("a.xml", "<a>1</a>");
+for (const e of ["yaml", "toml", "json", "jsonc", "json5", "txt", "xml"]) { try { const m = await import(process.cwd() + "/a." + e); console.log(e, JSON.stringify(m.default)); } catch (x) { console.log(e, x.name, x.code); } }
+#### load-data-require ; ext=cjs
+const fs = require("fs"); const p = process.cwd();
+fs.writeFileSync("a.yaml", "a: 1\n"); fs.writeFileSync("a.toml", "a = 1\n"); fs.writeFileSync("a.json", '{"a":2}'); fs.writeFileSync("bad.json", '{"a":'); fs.writeFileSync("bad.yaml", "a: [1\n");
+for (const e of ["a.yaml", "a.toml", "a.json"]) console.log(e, JSON.stringify(require(p + "/" + e)));
+for (const e of ["bad.json", "bad.yaml"]) { try { require(p + "/" + e); console.log("?"); } catch (x) { console.log(e, x.name); } }
+#### load-with-type
+await Bun.write("a.json", '{"a":2}');
+for (const t of ["text", "json", "file", "bytes"]) { const m = await import(process.cwd() + "/a.json", { with: { type: t } }); console.log(t, t === "file" ? typeof m.default : m.default); }
+#### load-code
+await Bun.write("a.js", "export default 5"); await Bun.write("a.ts", "export default 5 as number"); await Bun.write("a.conf", "export default 6");
+for (const e of ["js", "ts", "conf"]) { try { console.log((await import(process.cwd() + "/a." + e)).default); } catch (x) { console.log("caught", x.code); } }
+#### parsers
+console.log(JSON.stringify(Bun.YAML.parse("a: &x {b: 1}\nc: *x\nd: 2020-01-01\ne: |\n  t\n")), Bun.YAML.stringify({ a: [1, { b: 2 }] }));
+console.log(JSON.stringify(Bun.TOML.parse("a = 1.5\nd = [1,2]\n[[x]]\ny=1")));
+console.log(Bun.JSON5 && JSON.stringify(Bun.JSON5.parse("{a:+1,b:.5,}")), Bun.JSONL && JSON.stringify(Bun.JSONL.parse('{"a":1}\n{"a":2}\n')));
+for (const [k, s] of [["YAML", "a: ]"], ["TOML", "a = "], ["JSON5", "{a"]]) { try { Bun[k].parse(s); console.log("?"); } catch (e) { console.log(k, e.name, e.message); } }
+#### shell-text
+import { $ } from "bun";
+const t = JSON.parse('["echo a b","seq 3","pwd | wc -l","echo hi > f && cat f","ls","mkdir -p d/e && ls -R d","touch z; rm z; ls","mv f g; cat g","basename /a/b","dirname /a/b","true && echo y","false || echo n","echo $X","echo {a,b}c","which _nope","exit 3","cd d; pwd | grep -c d","_nocmd","yes | head -n 2","cp g h; cat h","export Q=1; echo $Q","[[ -f g ]] && echo is","echo $(echo sub)"]');
+for (const c of t) { const r = await $`${{ raw: c }}`.nothrow().quiet().env({ ...process.env, X: "ex" }); console.log(c, "=>", r.exitCode, JSON.stringify(r.stdout.toString()), JSON.stringify(r.stderr.toString())); }
+#### shell-api
+import { $, ShellError } from "bun";
+console.log(await $`echo ${"a b"} ${["c", "d"]}`.text(), await $`echo '{"a":1}'`.json(), await $`printf 'a\nb'`.quiet().nothrow().text());
+for await (const l of $`echo x`.lines()) console.log("l", l);
+try { await $`exit 4`.quiet(); } catch (e) { console.log(e.name, e.exitCode, e.message); }
+console.log($.escape("a b$"), $.braces("{1,2}x"), await $`cat < ${new Response("resp")}`.text(), await $`cat < ${Buffer.from("buf")}`.text());
+#### glob
+import { Glob } from "bun";
+await Bun.write("a/b.ts", ""); await Bun.write("a/c.js", ""); await Bun.write(".h", "");
+console.log([...new Glob("**/*.{ts,js}").scanSync(".")].sort(), new Glob("!a*").match("b"), new Glob("[a-c]?").match("bz"), (await Array.fromAsync(new Glob("*").scan({ cwd: ".", dot: true, onlyFiles: false }))).sort());
+#### semver-color-misc
+console.log(Bun.semver.satisfies("1.2.3", "^1.0.0 || >2"), Bun.semver.order("1.0.0-a", "1.0.0"), ["css", "hex", "HEX", "rgb", "rgba", "hsl", "lab", "ansi", "ansi-16", "ansi-256", "ansi-16m", "number", "[rgb]", "{rgba}"].map(f => JSON.stringify(Bun.color("hsl(120,50%,50%)", f))).join());
+console.log(Bun.stringWidth("a👩‍👩‍👧日\u001b[1mz"), Bun.wrapAnsi?.("aaa bbb ccc", 4), Bun.escapeHTML('<"&\'>'), Bun.which("_nope"), Bun.fileURLToPath("file:///a%20b"), Bun.pathToFileURL("/a b").href, Bun.indexOfLine(new Uint8Array([1, 10]), 0));
+#### cookies
+const m = new Bun.CookieMap("a=1; b=%20x; c"); console.log([...m], m.get("b"), m.size); m.set("z", "1", { httpOnly: true, maxAge: 5, sameSite: "none" }); m.delete("a"); console.log(m.toSetCookieHeaders());
+const c = Bun.Cookie.parse("x=y; Path=/; Secure; Expires=Wed, 21 Oct 2065 07:28:00 GMT; Partitioned"); console.log(c.toString(), c.isExpired(), JSON.stringify(c), c);
+#### markdown-html
+console.log(Bun.markdown.html("# T\n\n- a\n- [x] b\n\n|a|b|\n|-|-|\n|1|2|\n\n`c` <b>x</b> https://a.b\n\n```js\n1\n```"));
+#### htmlrewriter
+const r = new HTMLRewriter().on("a[href^=x]", { element(e) { e.setAttribute("q", "1"); e.append("!", { html: false }); }, text(t) { if (t.lastInTextNode) t.after("<i>", { html: true }); } }).onDocument({ comments(c) { c.remove(); }, doctype(d) { console.log(d.name); }, end(e) { e.append("end"); } });
+console.log(await r.transform(new Response("<!doctype html><a href=xy>t</a><!--c-->")).text(), r.transform("<a href='x'></a>"));

@@ -1,0 +1,263 @@
+#### intl-by-data
+const d = new Date(Date.UTC(2026, 0, 5, 13, 4, 5));
+for (const l of ["en", "tr", "de-DE", "ar-EG", "fa", "ja-JP-u-ca-japanese", "th", "zh-Hant", "hi", "ru", "pt-BR", "en-US-u-nu-thai", "he-u-ca-hebrew", "xx"]) { try { console.log(l, d.toLocaleString(l, { timeZone: "UTC" }), (1234567.891).toLocaleString(l), new Intl.DateTimeFormat(l, { dateStyle: "full", timeZone: "UTC" }).format(d)); } catch (e) { console.log(l, e.name, e.message); } }
+#### intl-timezones
+const d = new Date(Date.UTC(2026, 6, 5, 13, 4, 5));
+for (const z of ["Europe/Istanbul", "europe/istanbul", "Asia/Calcutta", "Asia/Kolkata", "US/Pacific", "EST5EDT", "Etc/GMT+5", "+05:30", "UTC", "GMT", "Zulu", "Asia/Katmandu", "America/Argentina/ComodRivadavia", "Pacific/Kiritimati", "Mars/X", "PST", "Turkey", "Antarctica/Troll"]) { try { const f = new Intl.DateTimeFormat("en-GB", { timeZone: z, dateStyle: "short", timeStyle: "long" }); console.log(z, f.format(d), f.resolvedOptions().timeZone); } catch (e) { console.log(z, e.name, e.message); } }
+#### intl-kinds-computed
+const jobs = [["NumberFormat", ["de", { style: "currency", currency: "EUR" }], "format", 12.5], ["NumberFormat", ["en", { style: "unit", unit: "kilometer-per-hour" }], "format", 3], ["NumberFormat", ["en", { notation: "compact" }], "format", 123456], ["PluralRules", ["ru"], "select", 3], ["RelativeTimeFormat", ["tr", { numeric: "auto" }], "format", -1, "day"], ["ListFormat", ["fr"], "format", ["a", "b", "c"]], ["DisplayNames", ["en", { type: "region" }], "of", "TR"], ["DisplayNames", ["de", { type: "language" }], "of", "tr"], ["DisplayNames", ["en", { type: "currency" }], "of", "TRY"], ["Collator", ["sv"], "compare", "ä", "z"], ["DurationFormat", ["en"], "format", { hours: 1, minutes: 2 }], ["Locale", ["tr-Latn-TR"], "toString"]];
+for (const [k, a, m, ...v] of jobs) { try { console.log(k, new Intl[k](...a)[m](...v)); } catch (e) { console.log(k, e.name, e.message); } }
+#### intl-segmenter
+for (const g of ["grapheme", "word", "sentence"]) console.log(g, JSON.stringify([...new Intl.Segmenter("en", { granularity: g }).segment("Hi 👩‍👩‍👧. Ok? ไทยแลนด์")].map(x => x.segment)));
+#### intl-supported
+for (const k of ["calendar", "collation", "currency", "numberingSystem", "timeZone", "unit"]) { const v = Intl.supportedValuesOf(k); console.log(k, v.length > 5, v.slice(0, 5).join()); }
+console.log(Intl.getCanonicalLocales("EN-us").join(), Intl.DateTimeFormat.supportedLocalesOf(["tr", "xx", "de"]).join());
+#### intl-parts
+const f = new Intl.DateTimeFormat("de", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "2-digit", timeZone: "America/New_York", timeZoneName: "long" });
+console.log(JSON.stringify(f.formatToParts(0)), f.formatRange(0, 86400000 * 40), JSON.stringify(f.resolvedOptions()));
+#### intl-env-lang ; env=LANG=de_DE.UTF-8 ; env=LC_ALL=de_DE.UTF-8
+console.log(new Date(0).toLocaleDateString(undefined, { timeZone: "UTC", month: "long" }), (1234.5).toLocaleString(), Intl.DateTimeFormat().resolvedOptions().locale);
+#### intl-env-lang-tr ; env=LANG=tr_TR.UTF-8 ; env=LC_ALL=tr_TR.UTF-8
+console.log("i".toLocaleUpperCase(), (0.5).toLocaleString(undefined, { style: "percent" }), ["ı", "i", "h", "z", "ç", "c"].sort((a, b) => a.localeCompare(b)).join(""), Intl.NumberFormat().resolvedOptions().locale);
+#### tz-env ; env=TZ=Asia/Kolkata
+const d = new Date(0); console.log(d.getHours(), d.getTimezoneOffset(), d.toString(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+#### tz-env-odd ; env=TZ=:America/New_York
+console.log(new Date(2026, 6, 1).toString());
+#### tz-env-bad ; env=TZ=Nowhere/X
+console.log(new Date(0).toString());
+#### tz-set-at-run
+for (const z of ["Asia/Tokyo", "Europe/London", "UTC", "EST"]) { process.env.TZ = z; console.log(z, new Date(2026, 6, 1, 12).toISOString(), new Date(0).toString()); }
+#### date-parse
+process.env.TZ = "UTC";
+for (const s of ["2026-01-02", "Jan 2 2026", "2 January 2026 10:00 PST", "Fri, 02 Jan 2026 00:00:00 GMT", "2026-01-02T10:00+03:00", "2026/1/2", "x", "12:00", "2026-1-2", "Jan 32 2026"]) console.log(s, String(Date.parse(s)));
+#### regexp-from-text
+const s = "aB1 é Ω漢字 ı İ ſ K 😀_";
+for (const [p, f] of [["\\p{L}+", "gu"], ["\\p{Script=Greek}", "gu"], ["\\p{Script_Extensions=Han}+", "gu"], ["\\p{Emoji_Presentation}", "gu"], ["[\\p{L}--[a-z]]", "gv"], ["\\p{RGI_Emoji}", "gv"], ["k", "giu"], ["(?<x>\\d)(?=\\s)", "d"], ["(?<=B)1", "g"], ["\\p{Uppercase}", "gu"], ["(?i:b)", "g"], ["\\w", "giu"], ["[^\\P{Lu}]", "gu"]]) { try { console.log(p, f, JSON.stringify(s.match(new RegExp(p, f)))); } catch (e) { console.log(p, e.name, e.message); } }
+for (const b of ["(", "[b-a]", "\\p{X}", "a**"]) { try { new RegExp(b, "u"); } catch (e) { console.log(e.name, e.message); } }
+#### normalize-by-data
+for (const f of JSON.parse('["NFC","NFD","NFKC","NFKD","_"]')) { try { console.log(f, [..."é①ﬁ가"[["norm", "alize"].join("")](f)].map(c => c.codePointAt(0).toString(16)).join()); } catch (e) { console.log(e.name, e.message); } }
+console.log(["b", "a", "Z", "é", "e"].sort(new Intl.Collator("fr").compare).join(), "a".localeCompare("B"), "résumé".localeCompare("resume", "en", { sensitivity: "base" }));
+#### inspect-objects
+class A { #p = 1; x = 1; get g() { return 1; } static s = 2; }
+const c = { a: 1 }; c.self = c;
+const list = [new Map([[1, { a: [1] }]]), new Set(["a"]), new A(), A, c, Symbol("s"), 10n, -0, [1, , 3], [undefined, null], new Date(0), new Date(NaN), /x/gi, () => 1, async function f() {}, function* g() {}, class extends A {}, Promise.resolve(4), Promise.reject(new Error("no")).catch(() => {}) && Promise.resolve(), new WeakMap(), new WeakSet(), new Uint8Array(3), new Float64Array([1.5]), new ArrayBuffer(2), new DataView(new ArrayBuffer(1)), Object.create(null), Object.create({ q: 1 }), new Proxy({ z: 1 }, {}), new Number(3), new String("s"), new Boolean(false), Object(Symbol("q")), [][Symbol.iterator](), new Map([[1, 2]]).entries(), (function* () {})(), globalThis.Math, JSON, Reflect, { [Symbol("k")]: 1, "a-b": 2 }, { get a() { return 1; }, set a(v) {}, set b(v) {} }, "a\n'\"", ["a\n'\""], new Array(200).fill(7), "x".repeat(20), { a: { b: { c: { d: {} } } } }];
+for (const x of list) console.log(x);
+#### inspect-web
+const f = new FormData(); f.append("a", "1"); f.append("b", new File(["x"], "n.txt"));
+for (const x of [new Headers({ a: "b", "set-cookie": "c=1" }), new Response("x", { status: 201, headers: { a: "b" } }), new Request("http://a/b", { method: "POST", body: "x" }), new URL("http://u:p@a:1/b?c#d"), new URLSearchParams("a=1&a=2"), new Blob(["ab"], { type: "t/x" }), new File(["x"], "n", { lastModified: 0 }), f, new AbortController(), AbortSignal.abort("r"), new Event("e"), new TextEncoder(), new TextDecoder(), new ReadableStream(), new WritableStream(), new TransformStream(), Buffer.from("ab"), new MessageChannel().port1 && 1, new DOMException("m", "AbortError").name, Bun.file("x"), crypto, performance && 1, new Bun.Glob("*"), new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))]) { if (x instanceof Event) console.log(x.type); else console.log(x); }
+#### inspect-functions-of-others
+for (const x of [fetch, Bun.serve, Response, Buffer, setTimeout, process.nextTick, URL, queueMicrotask]) console.log(x, x.name, x.length);
+#### inspect-util
+import util from "node:util";
+class T { [util.inspect.custom](d, o) { return "custom" + d; } }
+console.log(util.inspect({ a: new Map([[{}, new T()]]), b: [1, [2, [3, [4]]]], c: "x".repeat(200) }, { depth: 1, compact: false, colors: true, showHidden: true, sorted: true, maxStringLength: 10, breakLength: 40 }));
+console.log(util.format("%s %d %i %f %j %o %O %c %% %x", "a", "3", 4.5, "1.5", { a: 1 }, [1], { b: 2 }, "css", 9, "extra"), util.format("%s", { a: { b: 1 } }, Symbol("a"), 5n, -0));
+console.log(util.inspect(new Error("e", { cause: "c" })).split("\n")[0], util.inspect(new AggregateError([new Error("i")], "m")).includes("[errors]"), util.inspect(Object.create({ constructor: { name: "Q" } })), util.inspect(new (class extends Map {})([[1, 2]])));
+#### inspect-errors
+const e = new TypeError("outer", { cause: new RangeError("inner") }); e.extra = { a: 1 }; e.stack = "TypeError: outer\n    at x"; e.cause.stack = "RangeError: inner";
+console.log(Bun.inspect(e).includes("inner"), Bun.inspect(e).includes("extra"));
+const a = new AggregateError([new Error("one"), new Error("two")], "all"); console.log(Bun.inspect(a).includes("one"), Bun.inspect(a).includes("two"));
+#### inspect-table
+console.log(Bun.inspect.table([{ a: 1, b: "日本" }, { a: [1], c: null }], ["a", "b"], { colors: true })); console.table(new Map([["a", 1]])); console.table([[1, 2], [3]]); console.table(5); console.table([]); console.table({ x: { y: 1 } }, ["y"]);
+#### format-percent
+console.log("%s|%d|%i|%f|%j|%o|%O|%c|%%", "s", 1.5, 1.5, "2", { a: 1 }, { b: 1 }, { c: 1 }, "color: red", "more", { d: 1 });
+#### error-messages
+const tries = [() => null.x, () => undefined.foo.bar, () => { const a = {}; a.b.c(); }, () => ({}).f(), () => { x; let x = 1; }, () => nope, () => eval("const c = 1; c = 2"), () => new (class A { constructor() { null[Symbol.iterator]; } })(), () => [...5], () => new 5(), () => JSON.parse("{a"), () => JSON.parse(""), () => BigInt("x"), () => 1n + 1, () => "x".repeat(-1), () => new Array(-1), () => (1).toFixed(200), () => Symbol() + "", () => { "use strict"; Object.freeze([1]).push(2); }, () => decodeURIComponent("%"), () => new Proxy({}, null), () => { class A { #x; static t(o) { return o.#x; } } A.t({}); }, () => { const { a } = null; }, () => Reflect.construct(1), () => { let o = {}; o.o = o; JSON.stringify(o); }, () => structuredClone(Symbol()), () => new Uint8Array(new ArrayBuffer(3), 1, 5), () => { (function f() { f(); })(); }, () => { throw { a: 1 }; }, () => [].reduce((a, b) => a), () => new Intl.NumberFormat("en", { style: "currency" }), () => new Date(NaN).toISOString(), () => "a".normalize("x"), () => "a".matchAll(/a/), () => Object.defineProperty(1, "a", {}), () => new (class extends null {})(), () => instanceofx()];
+for (const [i, t] of tries.entries()) { try { t(); console.log(i, "?"); } catch (e) { console.log(i, e?.name, e?.message); } }
+#### error-stack-shape
+function inner() { return new Error("m"); }
+const s = inner().stack.split("\n"); console.log(s[0], /inner/.test(s[1]), s.length > 1);
+const o = {}; Error.captureStackTrace(o); console.log(typeof o.stack);
+Error.prepareStackTrace = (e, c) => c.map(x => typeof x.getLineNumber() + (x.getFunctionName() ?? "")).join(); console.log(new Error("q").stack.includes("number")); 
+Error.stackTraceLimit = 0; Error.prepareStackTrace = undefined; console.log(new Error("z").stack);
+#### uncaught-error
+console.log("before");
+function boom() { throw new TypeError("boom", { cause: new Error("why") }); }
+boom();
+#### uncaught-rejection
+console.log("before"); process.on("exit", c => console.log("exit", c));
+Promise.reject(new RangeError("late"));
+await new Promise(r => setTimeout(r, 50)); console.log("not here");
+#### uncaught-object
+throw { code: 5, toString() { return "obj"; } };
+#### uncaught-handlers
+process.on("uncaughtException", (e, o) => console.log("UE", e.message, o)); process.on("unhandledRejection", (e, p) => console.log("UR", e.message, p instanceof Promise));
+setTimeout(() => { throw new Error("a"); }, 1); Promise.reject(new Error("b")); queueMicrotask(() => { throw new Error("c"); }); process.nextTick(() => { throw new Error("d"); });
+#### exit-events
+process.on("beforeExit", c => { console.log("before", c); }); process.once("exit", c => console.log("exit", c, process.exitCode)); process.exitCode = 7;
+#### signals-computed
+for (const s of ["USR2", "HUP", "TERM", "INT", "WINCH"]) { const n = "SIG" + s; await new Promise(r => { process.once(n, (a, b) => { console.log(a, b); r(); }); process.kill(process.pid, n); }); }
+try { process.kill(process.pid, "SIGNO"); } catch (e) { console.log(e.code, e.message); } console.log(process.kill(process.pid, 0));
+#### signal-death ; exit=any
+console.log("x"); process.kill(process.pid, "SIGTERM"); setTimeout(() => {}, 1000);
+#### emit-warning
+process.on("warning", w => console.log(w.name, w.code, w.message)); process.emitWarning("careful", "DeprecationWarning", "D1"); process.emitWarning(new Error("e"));
+import EE from "node:events"; const e = new EE(); for (let i = 0; i < 12; i++) e.on("x", () => {});
+await new Promise(r => setTimeout(r, 5));
+#### env-node-debug ; env=NODE_DEBUG=mine,http
+import util from "node:util"; const l = util.debuglog("mine"); l("shown %d", 1); console.log(l.enabled, util.debuglog("other").enabled);
+#### env-node-options ; env=NODE_OPTIONS=--no-warnings --max-old-space-size=100
+console.log(process.execArgv.length, process.env.NODE_OPTIONS);
+#### env-no-color ; env=NO_COLOR=1
+import util from "node:util"; console.log(Bun.color("red", "ansi"), util.styleText("red", "x"), Bun.enableANSIColors);
+#### env-force-color ; env=FORCE_COLOR=1
+import util from "node:util"; console.log({ a: 1 }, "s", [true]); console.log(JSON.stringify(util.styleText("red", "x")), Bun.enableANSIColors); console.error(new Error("x").message);
+#### env-node-env ; env=NODE_ENV=production
+console.log(process.env.NODE_ENV, process.env["NODE" + "_ENV"], Object.keys(process.env).includes("NODE_ENV"));
+#### env-dotenv ; file=.env=A=1\nB="two $A"\nC='$A'\n ; file=.env.local=D=4\n ; file=.env.production=E=5\n
+console.log(process.env.A, process.env.B, process.env.C, process.env.D, process.env.E, Bun.env.A);
+#### env-verbose-fetch ; env=BUN_CONFIG_VERBOSE_FETCH=curl
+const s = Bun.serve({ port: 0, fetch: () => new Response("ok") }); await (await fetch(s.url, { method: "POST", body: "x" })).text(); await s.stop(true); console.log("done");
+#### env-be-bun ; env=BUN_BE_BUN=1 ; args=--version ; exit=any
+console.log("program ran");
+#### env-bun-options ; env=BUN_OPTIONS=--smol
+console.log("ran");
+#### env-inspect ; env=BUN_INSPECT=ws://127.0.0.1:0/x
+console.log("ran");
+#### env-jsc-options ; env=BUN_JSC_useJIT=0
+let n = 0; for (let i = 0; i < 1e5; i++) n += i % 7; console.log(n);
+#### env-proxy ; env=HTTP_PROXY=http://127.0.0.1:9 ; env=NO_PROXY=
+try { await fetch("http://a.invalid/"); } catch (e) { console.log(e.code); }
+#### env-channel ; env=NODE_CHANNEL_FD=99 ; exit=any
+console.log(typeof process.send, process.connected);
+#### env-cluster-id ; env=NODE_UNIQUE_ID=1 ; exit=any
+import cluster from "node:cluster"; console.log(cluster.isWorker, cluster.isPrimary);
+#### args-flags ; args=--inspect --version -e 1 --cpu-prof=x --help
+console.log(process.argv.slice(2).join("|"), process.execArgv.length, Bun.argv.length);
+#### stdin-text ; stdin=l1\nl2\n
+console.log(JSON.stringify(await Bun.stdin.text()));
+#### stdin-console ; stdin=a\nb\n
+for await (const l of console) console.log("l", l);
+#### stdin-readline ; stdin=q1\nq2\n
+import rl from "node:readline"; const r = rl.createInterface({ input: process.stdin }); for await (const l of r) console.log("r", l);
+#### stdin-prompt ; stdin=name\ny\n
+console.log(prompt("who?"), confirm("sure?"));
+#### stdin-events ; stdin=data
+process.stdin.setEncoding("utf8"); process.stdin.on("data", d => console.log("d", d)); process.stdin.on("end", () => console.log("end")); process.stdin.on("close", () => console.log("close"));
+#### worker-text
+import { Worker } from "node:worker_threads";
+const w = new Worker('const {parentPort,workerData}=require("node:worker_threads");parentPort.postMessage([workerData,typeof fetch,typeof require("node:"+"os").cpus])', { eval: true, workerData: { a: 1n } });
+w.on("message", m => console.log(m)); w.on("error", e => console.log("E", e.message)); w.on("exit", c => console.log("exit", c));
+#### worker-blob
+const w = new Worker(URL.createObjectURL(new Blob(["postMessage([typeof WebSocket, typeof Bun.serve, 1+1]); self.onmessage = e => { postMessage(new globalThis[e.data]('a=1').get('a')); }"], { type: "application/javascript" })));
+let n = 0; w.onmessage = e => { console.log(e.data); if (n++) w.terminate(); else w.postMessage("URLSearchParams"); }; w.onerror = e => { console.log("E", e.message); w.terminate(); };
+#### worker-data-url
+try { const w = new Worker("data:text/javascript,postMessage(typeof%20HTMLRewriter)"); w.onmessage = e => { console.log(e.data); w.terminate(); }; w.onerror = e => { console.log("E"); w.terminate(); }; } catch (e) { console.log(e.name); }
+#### worker-throws
+import { Worker } from "node:worker_threads"; const w = new Worker("throw new TypeError('in worker')", { eval: true }); w.on("error", e => console.log(e.name, e.message)); w.on("exit", c => console.log(c));
+#### channels
+const { port1, port2 } = new MessageChannel(); port2.onmessage = e => { console.log(e.data); port2.close(); }; port1.postMessage({ m: new Map([[1, new Set([2])]]), d: new Date(0), e: new RangeError("r").name, b: new Uint8Array(2), r: /x/g, n: 1n });
+const a = new BroadcastChannel("c"), b = new BroadcastChannel("c"); b.onmessage = e => { console.log("bc", e.data); a.close(); b.close(); }; a.postMessage("hi");
+#### structured-clone
+class Q { a = 1; } const x = structuredClone({ m: new Map([[1, new Set([2])]]), d: new Date(0), e: new RangeError("r", { cause: 1 }), b: new Blob(["z"]), q: new Q(), t: new Float32Array([1]), o: Object(1n) });
+console.log(x.m, x.d, x.e.name, x.e.message, x.b.size, x.q, x.t, x.o); const ab = new ArrayBuffer(4); structuredClone(ab, { transfer: [ab] }); console.log(ab.byteLength);
+#### serve-basic
+const s = Bun.serve({ port: 0, routes: { "/r/:id": r => new Response(r.params.id), "/j": Response.json({ a: 1 }), "/m": { POST: async r => new Response((await r.json()).x) } }, fetch(r, srv) { const u = new URL(r.url); if (u.pathname === "/ip") return new Response(srv.requestIP(r).family); if (u.pathname === "/c") { r.cookies.set("n", "v"); return new Response(r.cookies.get("a")); } if (u.pathname === "/s") return new Response(new ReadableStream({ async pull(c) { c.enqueue("st"); await 1; c.close(); } })); if (u.pathname === "/g") return new Response((async function* () { yield "g1"; yield "g2"; })()); return new Response("nf", { status: 404 }); } });
+for (const [p, o] of [["/r/7"], ["/j"], ["/m", { method: "POST", body: '{"x":"y"}' }], ["/ip"], ["/c", { headers: { cookie: "a=b" } }], ["/s"], ["/g"], ["/zz"], ["/m"]]) { const r = await fetch(new URL(p, s.url), o); console.log(p, r.status, await r.text(), r.headers.get("content-type"), r.headers.get("set-cookie")); }
+await s.stop(true);
+#### serve-error-page
+const s = Bun.serve({ port: 0, development: true, fetch() { throw new Error("oops-text"); } }); const r = await fetch(s.url); const t = await r.text(); console.log(r.status, r.headers.get("content-type"), t.includes("oops-text")); await s.stop(true);
+const q = Bun.serve({ port: 0, development: false, fetch() { throw new Error("oops-text"); } }); const z = await fetch(q.url); console.log(z.status, JSON.stringify(await z.text())); await q.stop(true);
+const e = Bun.serve({ port: 0, error(x) { return new Response("E:" + x.message); }, fetch() { throw new Error("oops-text"); } }); console.log(await (await fetch(e.url)).text()); await e.stop(true);
+#### serve-file-range
+await Bun.write("f.html", "<p>0123456789"); const s = Bun.serve({ port: 0, fetch: r => new Response(r.url.endsWith("n") ? Bun.file("_none") : Bun.file("f.html")) });
+for (const h of [{}, { range: "bytes=2-4" }]) { const r = await fetch(s.url, { headers: h }); console.log(r.status, r.headers.get("content-type"), r.headers.get("content-range"), await r.text()); } console.log((await fetch(s.url + "n")).status); await s.stop(true);
+#### serve-options-from-json
+await Bun.write("o.json", '{"port":0,"hostname":"127.0.0.1","idleTimeout":5}'); const o = await Bun.file("o.json").json(); const s = Bun.serve({ ...o, fetch: () => new Response("j") }); console.log(await (await fetch(s.url)).text(), s.protocol); await s.stop(true);
+#### serve-websocket
+const s = Bun.serve({ port: 0, fetch(r, v) { return v.upgrade(r, { data: 5 }) ? undefined : new Response("no"); }, websocket: { perMessageDeflate: true, open(w) { w.subscribe("t"); w.send("open" + w.data); }, message(w, m) { w.publish("t", "p"); w.send(typeof m === "string" ? m.toUpperCase() : m); if (m === "bye") w.close(4001, "done"); }, close(w, c, r) { console.log("srv", c, r); } } });
+const w = new WebSocket(s.url.href.replace("http", "ws")); w.binaryType = "arraybuffer"; const got = []; w.onmessage = e => got.push(typeof e.data === "string" ? e.data : e.data.byteLength); w.onopen = () => { w.send("a".repeat(3000)); w.send(new Uint8Array(4)); w.send("bye"); };
+await new Promise(r => { w.onclose = e => { console.log("cl", e.code, e.reason, e.wasClean); r(); }; }); console.log(got.map(x => String(x).slice(0, 6)).join()); await s.stop(true);
+#### serve-tls-from-files ; needs=cert
+const s = Bun.serve({ port: 0, tls: { key: Bun.file("key.pem"), cert: Bun.file("cert.pem") }, fetch: r => new Response(new URL(r.url).protocol) });
+console.log(await (await fetch(s.url, { tls: { rejectUnauthorized: false } })).text()); try { await fetch(s.url); console.log("?"); } catch (e) { console.log(e.code); } console.log(await (await fetch(s.url, { tls: { ca: await Bun.file("cert.pem").text(), checkServerIdentity() {} } })).text()); await s.stop(true);
+#### serve-tls-options-json ; needs=cert
+import fs from "node:fs"; const o = JSON.parse('{"tls":{"key":"key.pem","cert":"cert.pem"}}'); for (const k in o.tls) o.tls[k] = fs.readFileSync(o.tls[k], "utf8");
+const s = Bun.serve(Object.assign({ port: 0, fetch: () => new Response("t") }, o)); process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; console.log(await (await fetch(s.url)).text(), s.protocol); await s.stop(true);
+#### serve-tls-second-key ; needs=cert
+const k = ["t", "ls"].join(""); const s = Bun.serve({ port: 0, [k]: { key: await Bun.file("key.pem").text(), cert: await Bun.file("cert.pem").text() }, fetch: () => new Response("ok") }); console.log(s.url.protocol); console.log(await (await fetch(s.url, { [k]: { rejectUnauthorized: false } })).text()); await s.stop(true);
+#### node-https ; needs=cert
+import https from "node:https"; import fs from "node:fs"; const s = https.createServer({ key: fs.readFileSync("key.pem"), cert: fs.readFileSync("cert.pem") }, (q, r) => { r.setHeader("X-A", "1"); r.end(q.socket.encrypted + q.url); });
+await new Promise(r => s.listen(0, "127.0.0.1", r)); https.get({ port: s.address().port, host: "127.0.0.1", path: "/p", rejectUnauthorized: false }, r => { console.log(r.statusCode, r.headers["x-a"]); r.on("data", d => console.log(String(d))); r.on("end", () => { s.close(); process.exit(0); }); });
+#### node-tls ; needs=cert
+import tls from "node:tls"; import fs from "node:fs"; const s = tls.createServer({ key: fs.readFileSync("key.pem"), cert: fs.readFileSync("cert.pem"), ALPNProtocols: ["x"] }, c => c.end("hello " + c.alpnProtocol)); await new Promise(r => s.listen(0, "127.0.0.1", r));
+const c = tls.connect({ port: s.address().port, host: "127.0.0.1", ca: fs.readFileSync("cert.pem"), ALPNProtocols: ["x"], checkServerIdentity: () => undefined }, () => console.log(c.authorized, c.getProtocol(), c.getPeerCertificate().subject?.CN)); c.on("data", d => console.log(String(d))); c.on("close", () => s.close());
+#### node-http
+import http from "node:http"; const s = http.createServer((q, r) => { let b = ""; q.on("data", d => b += d); q.on("end", () => { r.writeHead(201, "Made", { "X-B": ["1", "2"] }); r.write(q.method + b); r.end(); }); }); await new Promise(r => s.listen(0, r));
+const c = http.request({ port: s.address().port, method: "PUT", headers: { "Transfer-Encoding": "chunked" }, agent: new http.Agent({ keepAlive: true }) }, r => { console.log(r.statusCode, r.statusMessage, r.headers["x-b"]); r.setEncoding("utf8"); r.on("data", d => console.log(d)); r.on("end", () => { s.close(); s.closeAllConnections(); process.exit(0); }); }); c.write("body"); c.end(); console.log(http.STATUS_CODES[418], http.METHODS.length > 20);
+#### node-http-upgrade
+import http from "node:http"; const s = http.createServer(); s.on("upgrade", (q, k) => { k.write("HTTP/1.1 101 S\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n"); k.end("raw"); }); await new Promise(r => s.listen(0, r)); const c = http.get({ port: s.address().port, headers: { Connection: "Upgrade", Upgrade: "x" } }); c.on("upgrade", (r, k) => { console.log(r.statusCode); k.on("data", d => { console.log(String(d)); process.exit(0); }); }); c.on("error", e => { console.log(e.code); process.exit(1); });
+#### node-http2
+import h2 from "node:http2"; const s = h2.createServer(); s.on("stream", (t, h) => { t.respond({ ":status": 200, "x-p": h[":path"] }); t.end("h2"); }); await new Promise(r => s.listen(0, r)); const c = h2.connect("http://127.0.0.1:" + s.address().port); const q = c.request({ ":path": "/z" }); q.on("response", h => console.log(h[":status"], h["x-p"])); q.setEncoding("utf8"); let b = ""; q.on("data", d => b += d); q.on("end", () => { console.log(b); c.close(); s.close(); });
+#### sockets
+const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { open(k) { k.data = 1; }, data(k, d) { k.write("e" + d); k.end(); }, close() { console.log("sclose"); } } }); await new Promise(r => Bun.connect({ hostname: "127.0.0.1", port: s.port, socket: { open(k) { k.write("hey"); }, data(k, d) { console.log(String(d)); }, close() { r(); }, error() {} } })); s.stop(true);
+try { await Bun.connect({ hostname: "127.0.0.1", port: 9, socket: { data() {} } }); } catch (e) { console.log(e.code, e.name); }
+#### udp-dns
+import dns from "node:dns"; import dgram from "node:dgram";
+console.log((await dns.promises.lookup("localhost", { family: 4 })).address, dns.getServers().length >= 0); try { await dns.promises.lookup("_x.invalid"); } catch (e) { console.log(e.code, e.syscall); }
+const a = dgram.createSocket("udp4"); a.on("message", (m, r) => { console.log(String(m), r.family); a.close(); }); a.bind(0, "127.0.0.1", () => a.send("u", a.address().port, "127.0.0.1"));
+#### child-exec
+import cp from "node:child_process"; console.log(cp.execSync("echo a; exit 0").toString(), cp.spawnSync("sh", ["-c", "echo e >&2; exit 3"], { encoding: "utf8" })); await new Promise(r => cp.exec("exit 5", e => { console.log(e.code, e.message); r(1); })); try { cp.execFileSync("_nope"); } catch (e) { console.log(e.code, e.syscall); } const c = cp.spawn("cat"); c.stdout.on("data", d => console.log(String(d))); c.on("close", (a, b) => console.log("cl", a, b)); c.stdin.end("piped");
+#### child-self
+if (process.env.KID) { process.send?.({ got: process.env.KID }); process.on("message", m => { process.send({ back: m, d: m.d instanceof Date }); process.disconnect(); }); } else { const p = Bun.spawn({ cmd: process.argv[1].includes("bunfs") || process.execPath.includes("prog") ? [process.execPath] : [process.execPath, process.argv[1]], env: { ...process.env, KID: "1" }, serialization: "advanced", stdout: "inherit", ipc(m, s) { console.log(m); if (m.got) s.send({ d: new Date(0), m: new Map([[1, 2]]) }); } }); console.log(await p.exited); }
+#### bun-spawn
+const p = Bun.spawn(["sh", "-c", "cat; echo err >&2; exit 2"], { stdin: "pipe", stderr: "pipe" }); p.stdin.write("in"); p.stdin.end(); console.log(await p.stdout.text(), await new Response(p.stderr).text(), await p.exited, p.signalCode); const t = Bun.spawnSync({ cmd: ["sleep", "5"], timeout: 30, killSignal: "SIGKILL" }); console.log(t.signalCode, t.success, t.exitedDueToTimeout); try { Bun.spawn(["_nope"]); } catch (e) { console.log(e.code, e.message); }
+#### streams-node
+import { Readable, Transform, pipeline, PassThrough, compose } from "node:stream"; import { pipeline as pp } from "node:stream/promises"; import * as cons from "node:stream/consumers"; import { createGzip, createGunzip } from "node:zlib";
+await pp(Readable.from(["a", "b"]), new Transform({ transform(c, e, cb) { cb(null, String(c).toUpperCase()); } }), createGzip(), createGunzip(), async function* (s) { for await (const x of s) yield x; }, async s => console.log(await cons.text(s))); console.log(await Readable.from([1, 2, 3]).map(x => x * 2).filter(x => x > 2).toArray()); console.log(await new Response(Readable.toWeb(Readable.from([Buffer.from("w")]))).text()); try { await pp(Readable.from([1]), new PassThrough()); } catch (e) { console.log(e.code, e.message); }
+#### streams-web
+const [a, b] = new ReadableStream({ start(c) { c.enqueue(1); c.enqueue(2); c.close(); } }).tee(); console.log(await Array.fromAsync(a), await Array.fromAsync(b.pipeThrough(new TransformStream({ transform(x, c) { c.enqueue(x + 1); } })))); const r = new ReadableStream({ type: "bytes", pull(c) { c.enqueue(new Uint8Array([1, 2, 3])); c.close(); } }).getReader({ mode: "byob" }); console.log(await r.read(new Uint8Array(2)), new CountQueuingStrategy({ highWaterMark: 2 }).size()); console.log(await Bun.readableStreamToText(new Blob(["q"]).stream()), await Bun.readableStreamToJSON(new Blob(["[1]"]).stream()));
+#### fs-many
+import fs from "node:fs"; fs.mkdirSync("a/b", { recursive: true }); fs.writeFileSync("a/x", "1"); fs.appendFileSync("a/x", "2"); fs.symlinkSync("x", "a/l"); fs.cpSync("a", "c", { recursive: true }); console.log(fs.readdirSync("c", { recursive: true, withFileTypes: true }).map(d => d.name + d.isDirectory() + d.isSymbolicLink()).sort(), fs.readFileSync("a/x", "latin1"), fs.realpathSync("a/l").endsWith("a/x"), fs.statSync("a/x").size, fs.existsSync("q")); for (const [m, ...x] of [["readFileSync", "nope"], ["rmdirSync", "a"], ["mkdirSync", "a"], ["readdirSync", "a/x"], ["openSync", "x/y", "r"], ["readFileSync", 1.5], ["accessSync", "q"], ["readFileSync", "a/x", "_enc"]]) { try { fs[m](...x); } catch (e) { console.log(m, e.name, e.code, e.message.replace(/'\/.*'/, "P"), e.syscall, e.errno); } } const s = fs.createReadStream("a/x", { start: 1 }); for await (const c of s) console.log(String(c)); for await (const d of await fs.promises.opendir("a")) console.log(typeof d.name); fs.rmSync("a", { recursive: true }); console.log(fs.globSync("*"), fs.constants.O_RDONLY);
+#### fs-watch
+import fs from "node:fs"; const w = fs.watch(".", (e, f) => { console.log(e === "rename" || e === "change", f); w.close(); }); setTimeout(() => fs.writeFileSync("n", ""), 30);
+#### assert-messages
+import assert from "node:assert"; for (const f of [() => assert.deepStrictEqual({ a: 1, b: [1, 2] }, { a: 1, b: [1, 3] }), () => assert.strictEqual("a\nb", "a\nc"), () => assert(0), () => assert.equal(1, 2, "msg"), () => assert.throws(() => {}), () => assert.match("a", /b/), () => assert.deepEqual(new Map([[1, 2]]), new Map([[1, 3]])), () => assert.notStrictEqual(1, 1), () => assert.fail(), () => assert.ifError(new Error("i"))]) { try { f(); console.log("?"); } catch (e) { console.log(e.name, e.code, e.message); } }
+#### util-computed
+import util from "node:util"; for (const n of ["isPromise", "isMap", "isProxy", "isDate", "isUint8Array", "isGeneratorFunction", "isAsyncFunction", "isBoxedPrimitive", "isNativeError", "isExternal", "isModuleNamespaceObject", "isKeyObject"]) console.log(n, util.types[n](Promise.resolve()), util.types[n](new Map()), util.types[n](async () => {})); console.log(util.parseArgs({ args: ["-f", "--bar=b", "p"], options: { f: { type: "boolean", short: "f" }, bar: { type: "string" } }, allowPositionals: true }), util.stripVTControlCharacters("\u001b[1mx"), util.getSystemErrorName(-2), util.isDeepStrictEqual([1], [1]), util.toUSVString("\ud800"), new util.MIMEType("a/b;c=d").params.get("c")); console.log(await util.promisify(setTimeout)(1, "v"), util.callbackify(async () => 1).length, util.deprecate(() => 2, "old", "D9")());
+#### async-context
+import { AsyncLocalStorage, AsyncResource, executionAsyncId } from "node:async_hooks"; import dc from "node:diagnostics_channel"; const s = new AsyncLocalStorage(); s.run(5, () => { setTimeout(() => console.log("t", s.getStore()), 1); queueMicrotask(() => console.log("m", s.getStore())); process.nextTick(() => console.log("n", s.getStore())); (async () => { await 1; console.log("a", s.getStore()); })(); }); console.log(s.getStore(), typeof executionAsyncId(), new AsyncResource("X").type ?? "X"); dc.subscribe("c", m => console.log("dc", m)); dc.channel("c").publish(1);
+#### perf-timers
+import { performance as p, PerformanceObserver, monitorEventLoopDelay } from "node:perf_hooks"; import t from "node:timers/promises"; const o = new PerformanceObserver(l => { console.log(l.getEntries().map(e => e.name + e.entryType).join()); o.disconnect(); }); o.observe({ entryTypes: ["mark", "measure"] }); p.mark("a"); p.measure("m", "a"); console.log(await t.setTimeout(1, "x"), typeof p.timeOrigin, p.getEntriesByName("a").length, typeof p.toJSON()); let n = 0; for await (const x of t.setInterval(1, 7)) { if (++n > 2) break; } console.log(n, await Bun.sleep(1));
+#### dispose
+{ using a = { [Symbol.dispose]() { console.log("d1"); } }; await using b = { async [Symbol.asyncDispose]() { console.log("d2"); } }; console.log("body"); } const s = new DisposableStack(); s.defer(() => console.log("def")); s.dispose(); try { using x = { [Symbol.dispose]() { throw new Error("in d"); } }; throw new Error("out"); } catch (e) { console.log(e.name, e.error.message, e.suppressed.message); }
+#### finalizers
+let n = 0; const r = new FinalizationRegistry(() => n++); (function () { for (let i = 0; i < 100; i++) r.register({ i }, i); })(); const w = new WeakRef({}); for (let i = 0; i < 5; i++) { Bun.gc(true); await Bun.sleep(1); } console.log(n > 50, w.deref() === undefined);
+#### ffi
+import { dlopen, FFIType, suffix, ptr, CString, JSCallback, toArrayBuffer } from "bun:ffi"; const n = process.platform === "darwin" ? "libSystem.B.dylib" : "libc.so.6"; const l = dlopen(n, { strlen: { args: [FFIType.cstring], returns: "u64" }, abs: { args: ["int"], returns: "int" }, qsort: { args: ["ptr", "u64", "u64", "function"], returns: "void" }, getenv: { args: ["cstring"], returns: "cstring" } }); console.log(l.symbols.strlen(Buffer.from("abc\0")), l.symbols.abs(-4), suffix.length > 1); const a = new Int32Array([3, 1, 2]); const cb = new JSCallback((x, y) => new Int32Array(toArrayBuffer(x, 0, 4))[0] - new Int32Array(toArrayBuffer(y, 0, 4))[0], { args: ["ptr", "ptr"], returns: "int" }); l.symbols.qsort(ptr(a), 3, 4, cb.ptr); console.log(a, typeof String(l.symbols.getenv(Buffer.from("PATH\0")))); cb.close(); l.close(); try { dlopen("_no.so", {}); } catch (e) { console.log(e.name, e.code); }
+#### addon-missing ; ext=cjs
+try { require("./_none.node"); } catch (e) { console.log(e.code); } try { process.dlopen({ exports: {} }, "/_none.node"); } catch (e) { console.log(e.name, e.code); }
+#### wasm-named
+const b = Uint8Array.from(atob("AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags="), c => c.charCodeAt(0)); const { instance, module } = await WebAssembly.instantiate(b); console.log(instance.exports.add(2, 3), WebAssembly.Module.exports(module), WebAssembly.validate(b)); let s = 0; for (let i = 0; i < 20000; i++) s = instance.exports.add(s, i); console.log(s); try { new WebAssembly.Module(new Uint8Array([1])); } catch (e) { console.log(e.name); } const r = new Response(b, { headers: { "content-type": "application/wasm" } }); console.log((await WebAssembly.instantiateStreaming(r)).instance.exports.add(1, 1));
+#### wasm-computed
+const W = globalThis["ylbmessAbeW".split("").reverse().join("")]; const b = Uint8Array.from(atob("AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags="), c => c.charCodeAt(0)); console.log(new W.Instance(new W.Module(b)).exports.add(2, 3));
+#### wasm-feature-fallback
+let k; try { k = typeof WebAssembly === "object" && WebAssembly.validate(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0)); } catch { k = false; } console.log(k ? "wasm path" : "js path");
+#### plugin-runtime
+Bun.plugin({ name: "x", setup(b) { b.module("virt", () => ({ exports: { a: 4 }, loader: "object" })); } }); console.log((await import(["vi", "rt"].join(""))).a);
+#### transpiler
+console.log(new Bun.Transpiler({ loader: "tsx" }).transformSync("const a: number = <b>1</b>;").includes("number"), new Bun.Transpiler().scan("import x from 'y'").imports);
+#### hot-builtins
+const m = new Map(), s = new Set(), a = []; let t = 0, str = ""; for (let i = 0; i < 60000; i++) { m.set(i % 97, i); s.add(i % 31); t += m.get(i % 50) ?? 0; t += s.has(i % 40) ? 1 : 0; a.push(i); if (a.length > 50) a.shift(); str = String.fromCharCode(65 + i % 26); t += str.charCodeAt(0) + "abc".indexOf(str.toLowerCase()) + Math.max(i, 5) + Math.floor(i / 3) + a.includes(i) + "a,b".split(",").length + Object.keys({ a: 1, b: 2 }).length + [3, 1, 2].sort().length + "x".concat(str).slice(1).length + (Array.isArray(a) ? 1 : 0) + parseInt("12") + Number("3.5") + JSON.stringify({ i }).length + (/b(\d)/.exec("ab" + i % 10)?.[1] | 0); } console.log(t, m.size, s.size, a.length);
+#### hot-exceptions
+let c = 0; function f(x) { if (x % 3 === 0) throw new RangeError("r" + x % 5); return x; } for (let i = 0; i < 30000; i++) { try { c += f(i); } catch (e) { c += e.message.length; } finally { c ^= 1; } } console.log(c); function* g(n) { for (let i = 0; i < n; i++) yield i; } let q = 0; for (let i = 0; i < 300; i++) for (const x of g(50)) q += x; console.log(q); try { for (let i = 0; i < 1e5; i++) { const o = i < 99999 ? { a: 1 } : null; q += o.a; } } catch (e) { console.log(e.name, e.message, q); }
+#### hot-numbers
+function mix(a, b) { return (a * 31 + b) | 0; } let h = 1, f = 0.5, u = 0, big = 1n; for (let i = 0; i < 300000; i++) { h = mix(h, i); f = Math.sin(f) + i * 1e-6; u = (u + (h >>> 3)) >>> 0; } for (let i = 1; i < 60; i++) big = big * BigInt(i) % 1000000007n; const ta = new Float32Array(100); for (let i = 0; i < 100000; i++) ta[i % 100] += i / 3; console.log(h, f.toFixed(9), u, big, ta[5], Math.hypot(3, 4), Math.fround(1.1), Math.clz32(5), Math.imul(3, 5), 5 % -3, -5 % 5, 2 ** 0.5);
+#### hot-classes
+class V { #a; constructor(a) { this.#a = a; } get a() { return this.#a; } add(o) { return new V(this.a + o.a); } static of(x) { return new this(x); } } class W extends V { add(o) { return super.add(o).add(V.of(1)); } } let v = new W(0); for (let i = 0; i < 50000; i++) v = new W(v.add(V.of(i % 3)).a); console.log(v.a); const p = new Proxy({}, { get: (t, k) => k.length }); let z = 0; for (let i = 0; i < 50000; i++) { const { ab, ...r } = { ab: i, c: 1 }; z += p["k" + i % 100] + ab % 2 + r.c; } console.log(z); console.log([..."ab"].map((x, i) => x + i).reduceRight((a, b) => a + b));
+#### hot-async
+let t = 0; const f = async i => { await null; if (i % 100 === 0) throw new Error("x"); return i; }; for (let i = 0; i < 20000; i++) t += await f(i).catch(() => -1); console.log(t, (await Promise.allSettled([f(0), f(1)])).map(x => x.status).join(), await Promise.any([f(0), f(3)])); for await (const x of (async function* () { for (let i = 0; i < 1000; i++) yield i; })()) t += x; console.log(t);
+#### hot-replaced-builtin
+let t = 0; const old = Array.prototype.push; for (let i = 0; i < 30000; i++) { const a = []; a.push(i); t += a.length; if (i === 20000) Array.prototype["pu" + "sh"] = function (x) { return old.call(this, x, x); }; } Array.prototype.push = old; console.log(t); const mf = Math.floor; let u = 0; for (let i = 0; i < 30000; i++) { u += Math.floor(1.5); if (i === 9999) Math[["flo", "or"].join("")] = () => 7; } Math.floor = mf; console.log(u);
+#### misc-bun
+console.log(Bun.deepEquals({ a: [1, undefined] }, { a: [1] }), Bun.deepMatch({ a: 1 }, { a: 1, b: 2 }), Bun.peek(Promise.resolve(3)), Bun.randomUUIDv7().length, Bun.nanoseconds() > 0, Bun.gzipSync("a").length > 5, String.fromCharCode(...Bun.inflateSync(Bun.deflateSync("zz"))), Bun.zstdDecompressSync(Bun.zstdCompressSync("s")).toString(), Bun.main.length > 1, typeof Bun.revision, Bun.CSRF.verify(Bun.CSRF.generate("s"), { secret: "s" }), Bun.sha("a", "hex"), typeof Bun.origin, Bun.isMainThread);
+#### events
+const t = new EventTarget(); t.addEventListener("x", e => { console.log(e.type, e.detail, e.cancelable, e.defaultPrevented); }, { once: true }); t.dispatchEvent(new CustomEvent("x", { detail: 4 })); t.dispatchEvent(new Event("x")); import EE, { once, on } from "node:events"; const e = new EE({ captureRejections: true }); setTimeout(() => e.emit("q", 1, 2), 1); console.log(await once(e, "q")); try { new EE().emit("error", new Error("un")); } catch (x) { console.log(x.message); } try { new EE().emit("error", { a: 1 }); } catch (x) { console.log(x.code, x.message); }
+#### url-many
+console.log(new URL("http://ünï.com/ä?q=ö#x").href, URL.canParse("x:"), new URL("../b", "http://a/c/d").href); import url from "node:url"; import qs from "node:querystring"; import pc from "node:punycode"; console.log(url.parse("http://u:p@h:1/p?q=1#h").host, url.format({ protocol: "http", host: "a", query: { b: 1 } }), url.domainToASCII("español.com"), url.domainToUnicode("xn--fsq.com"), qs.stringify({ a: [1, 2] }), qs.parse("a=1&a=2"), pc.encode("ü")); console.log(new URLPattern({ pathname: "/a/:b" }).exec("http://x/a/c")?.pathname.groups);
+#### v8-serialize
+import v8 from "node:v8"; console.log(v8.deserialize(v8.serialize({ a: new Map([[1, 2n]]) })), typeof v8.getHeapStatistics().used_heap_size); import { serialize, deserialize } from "bun:jsc"; console.log(deserialize(serialize([new Date(0)])));
+#### repl-inspector-wasi
+import { WASI } from "node:wasi"; import inspector from "node:inspector"; import tty from "node:tty"; import trace from "node:trace_events"; console.log(typeof new WASI({ version: "preview1" }).start, inspector.url(), tty.isatty(1), typeof trace.createTracing);
+#### eventsource
+const s = Bun.serve({ port: 0, fetch: () => new Response("event: a\ndata: 1\nid: 5\n\ndata: x\n\n", { headers: { "content-type": "text/event-stream" } }) }); if (typeof EventSource === "undefined") console.log("none"); else { const e = new EventSource(s.url); e.addEventListener("a", m => console.log("a", m.data, m.lastEventId)); e.onmessage = async m => { console.log(m.data); e.close(); await s.stop(true); }; } if (typeof EventSource === "undefined") await s.stop(true);
