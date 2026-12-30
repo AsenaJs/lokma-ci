@@ -29,7 +29,8 @@ const lane = async () => {
   while (next < count) {
     const n = next++;
     if (n === count >> 2) begun = performance.now();
-    sum = (sum + Number(Bun.hash(`${n} ${await (await fetch(server.url + n)).text()}`) % 1000003n)) % 1000003;
+    const text = await (await fetch(server.url + n)).text();
+    sum = (sum + Number(Bun.hash(`${n} ${text}`) % 1000003n)) % 1000003;
   }
 };
 await Promise.all(Array.from({ length: width }, lane));

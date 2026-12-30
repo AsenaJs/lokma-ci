@@ -5,7 +5,7 @@ on:
     inputs:
       image:
         type: choice
-        options: [macos-15, macos-latest, macos-14, macos-26]
+        options: [macos-15, macos-latest, macos-26]
         default: macos-15
 
 permissions: {}

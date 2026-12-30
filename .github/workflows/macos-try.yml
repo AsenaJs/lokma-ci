@@ -19,7 +19,7 @@ on:
         required: true
       label:
         type: choice
-        options: [macos-latest, macos-15, macos-14, macos-26, ubuntu-24.04-arm]
+        options: [macos-latest, macos-15, macos-26, ubuntu-24.04-arm]
         default: macos-15
 
 permissions:
