@@ -99,6 +99,11 @@ case $part in
     sort "$kept/orders.txt" | uniq -c | cut -c1-200
     rm -f "$kept/ports"
     ;;
+  plans)
+    cc -O1 -o "$kept/clock" "$here/plans/clock.c" && "$kept/clock"
+    rm -f "$kept/clock"
+    is 'rehearsed calls' python3 "$here/plans/turns.py" "$program" "$here/plans" 8
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
