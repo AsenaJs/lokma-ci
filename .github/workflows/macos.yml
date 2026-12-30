@@ -337,7 +337,11 @@ jobs:
           restore-keys: tools-1-macos-arm64-
       - name: Tools
         run: bash ci/release/macos.sh prepare
+      - name: B/file-system-router with the real stock Bun beside it
+        timeout-minutes: 20
+        run: bash ci/release/try/router.sh "$PWD/program/lokma" "$PWD/kept/tools/bun/bun" "$PWD/lokma/src/lokma/cut/programs/B/b31.ts"
       - name: The race of B/watch-recursive, thirty times each
+        if: ${{ always() }}
         timeout-minutes: 10
         run: bash ci/release/try/watch-race.sh "$PWD/program/lokma" "$PWD/kept/tools/bun/bun" "$PWD/lokma/src/lokma/cut/programs/B/b40.ts"
 
