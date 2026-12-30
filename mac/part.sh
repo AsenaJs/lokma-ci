@@ -53,7 +53,7 @@ case $part in
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
-    is numbers python3 "$here/numbers.py" "$program" "$kept"
+    is numbers python3 "$here/prices.py" "$program" "$kept"
     ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
