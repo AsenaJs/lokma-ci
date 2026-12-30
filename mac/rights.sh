@@ -33,7 +33,7 @@ rights cs.allow-jit cs.allow-unsigned-executable-memory > both.plist
 rights app-sandbox > sandbox.plist
 rights app-sandbox cs.allow-unsigned-executable-memory > sandbox-unsigned.plist
 rights app-sandbox cs.allow-jit > sandbox-jit.plist
-cp "$source/entitlements.plist" ours.plist
+rights cs.allow-jit cs.allow-unsigned-executable-memory cs.disable-executable-page-protection cs.allow-dyld-environment-variables cs.disable-library-validation > ours.plist
 one() {
   local name=$1 wanted=$2 what file code out count
   shift 2

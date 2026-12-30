@@ -45,10 +45,11 @@ if (!isMainThread) {
     for (let i = lane; !over(); i++) {
       const stays = i % 2 === 0, seed = i % 64;
       const worker = new Worker(new URL(import.meta.url), { workerData: { seed, stays, rounds: 200 } });
+      const ended = new Promise(done => worker.once("exit", done));
       const said = await new Promise((done, failed) => (worker.once("message", done), worker.once("error", failed)));
       if (said !== expected[seed]) wrong++ || console.log("WRONG worker", seed, said.slice(0, 200));
       if (stays) (await Bun.sleep(i % 7), await worker.terminate(), stopped++);
-      else await new Promise(done => worker.once("exit", done));
+      else await ended;
       workers++;
     }
   };

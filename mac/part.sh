@@ -68,6 +68,20 @@ case $part in
     three load-compiled 60 "$kept/two" 10
     rm -f "$kept/one" "$kept/two"
     ;;
+  stuck)
+    for form in "32 0 none" "0 3 none" "0 3 all" "0 1 all" "4 1 some" "32 3 none" "32 3 some"; do
+      for who in lokma-off lokma stock; do
+        which=$program
+        [ $who != stock ] || which=$stock
+        way=delivered
+        [ $who != lokma-off ] || way=off
+        code=0
+        said=$(env $(of $way) SAMPLE="$kept/${form// /-}.$who.sample" perl -e 'alarm shift; exec @ARGV or exit 127' 40 "$which" "$here/programs/stuck.mjs" 5 $form 2>&1) || code=$?
+        echo "| $form | $who | $code | $(echo "$said" | tail -3 | tr '\n' ' ' | cut -c1-700) |"
+        [ $code = 0 ] || [ $who = stock ] || wrong=1
+      done
+    done
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
