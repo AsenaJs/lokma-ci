@@ -30,7 +30,7 @@ on:
         type: string
         default: ''
       whole:
-        description: "What is done with it: measure is React, a validation, a server with Drizzle and tsc; attacks-0-4 the first of four shares of attacks/; programs is run.ts"
+        description: "What is done with it: measure is React, a validation, a server with Drizzle and tsc; attacks-0-4 the first of four shares of attacks/; programs is run.ts; alone-workers is workers.js of it alone, eight times without and with the second compiler, to be read"
         type: string
         default: '["measure","programs","attacks-0-4","attacks-1-4","attacks-2-4","attacks-3-4"]'
         required: true
@@ -143,6 +143,15 @@ jobs:
             measure)
               bash ci/patch/whole.sh "$program" lokma 9 | tee whole.md
               cat whole.md >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            alone-*)
+              script=${PART#alone-}
+              for turn in 1 2 3 4 5 6 7 8; do
+                for second in 0 1; do
+                  said=$(LOKMA_JIT=1 LOKMA_JIT2=$second "$program" "lokma/src/quickjs/tests/jit/$script.js" 2>&1) || said="$said, ended with $?"
+                  echo "LOKMA_JIT2=$second $(tail -1 <<< "$said")"
+                done
+              done
               ;;
             programs) cd lokma && bun src/quickjs/tests/jit/run.ts "$program" "$PROGRAMS" ;;
             attacks-*-*)
