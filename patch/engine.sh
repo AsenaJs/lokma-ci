@@ -25,7 +25,7 @@ else
   mkdir -p "$work/engine"
   cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
   cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
-  cp -R "$source/src/quickjs/jit" "$work/jit"
+  for part in jit jit2 plans; do [ ! -d "$source/src/quickjs/$part" ] || cp -R "$source/src/quickjs/$part" "$work/$part"; done
   (cd "$work/engine" && clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true -I. \
     -o "$work/run-test262" run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread) || { say "engine jit=$how was not built"; exit 1; }
   export LOKMA_JIT=$how
