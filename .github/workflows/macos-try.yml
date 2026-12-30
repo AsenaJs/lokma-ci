@@ -26,8 +26,28 @@ permissions:
   actions: read
 
 jobs:
+  ready:
+    name: the package is there
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      LABEL: ${{ inputs.label }}
+      RUN: ${{ inputs.run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          [ -n "$RUN" ] || exit 0
+          name=package-macos-arm64
+          [[ $LABEL == macos* ]] || name=package-linux-arm64
+          for turn in $(seq 180); do
+            ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' | grep -qx $name || exit 0
+            sleep 30
+          done
+          exit 1
+
   try:
     name: ${{ matrix.part }}
+    needs: ready
     runs-on: ${{ inputs.label }}
     timeout-minutes: 330
     strategy:
