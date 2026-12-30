@@ -194,8 +194,8 @@ case $part in
   exam) is exam env -u RUN bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
-    IFS=- read -r _ share shares <<< "$part"
-    is suite bash "$here/suite.sh" "$share" "$shares" "$program" "$stock" "$kept"
+    IFS=- read -r _ share shares slice <<< "$part"
+    is suite env SLICE="$slice" bash "$here/suite.sh" "$share" "$shares" "$program" "$stock" "$kept"
     ;;
   speed) is speed bash "$here/speed.sh" "$program" "$source" "$stock" ;;
   *) echo "no part $part"; exit 2 ;;

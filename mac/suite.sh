@@ -34,6 +34,9 @@ git -C "$root/bun" fetch -q --depth 1 origin "$COMMIT" && git -C "$root/bun" che
 mkdir -p "$HOME/tester/install" "$HOME/tester/home"
 (cd "$root/bun" && for folder in . test; do (cd $folder && env -i HOME="$HOME/tester/install" PATH="$root/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$stock" install --frozen-lockfile 2>&1 | tail -3); done)
 python3 "$here/../suite/split.py" list "$shares" "$share" "$files" | grep -v '^test/js/sql/\|^test/js/valkey/' > "$out/part.list"
+if [ -n "${SLICE:-}" ]; then
+  awk -v one="${SLICE%-*}" -v all="${SLICE#*-}" 'NR % all == one' "$out/part.list" > "$out/slice.list" && mv "$out/slice.list" "$out/part.list"
+fi
 wc -l < "$out/part.list"
 node=$(dirname "$(command -v node)") python=$(dirname "$(command -v python3)")
 one() {
