@@ -1,0 +1,25 @@
+name: Toys on a Mac
+
+run-name: toys on a Mac, ${{ github.sha }}
+
+on:
+  push:
+    branches: [sealed-macos-toy]
+
+permissions: {}
+
+jobs:
+  toys:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Files
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Run them
+        run: bash ci/probe/toy/run.sh
