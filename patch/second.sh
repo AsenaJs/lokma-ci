@@ -74,7 +74,7 @@ back() {
   clang -O1 -g1 "${flags[@]}" "$tests/back.c" "$source"/src/quickjs/engine/{libregexp,libunicode}.c -lm -o "$work/back" || fails 'back was not built'
 }
 scripts='second conditions captured looks returns properties joins loops literals names inline'
-more='bits unwound called-once calls corners edges empty sizes lent callbacks'
+more='bits unwound called-once corners empty sizes lent callbacks grown borrow'
 case $part in
   small)
     back
@@ -115,11 +115,11 @@ case $part in
     for script in $scripts $more; do
       [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
     done > "$work/list"
-    for script in numbers random interrupted rounds facts finallies known matrix engine-calls called-once-random; do
+    for script in numbers random interrupted rounds facts finallies known matrix engine-calls called-once-random growing through; do
       [ -f "$tests/jit/$script.js" ] || continue
       for ((i = 0; i < programs; i += 50)); do
         echo "ask $script $i $i 50"
-        case $script in rounds | facts | finallies | called-once-random) echo "early $script $i $i 50" ;; esac
+        case $script in rounds | facts | finallies | called-once-random | growing | through) echo "early $script $i $i 50" ;; esac
       done
     done >> "$work/list"
     xargs -P "$threads" -L 1 bash -c 'compare "$@"' _ < "$work/list"
