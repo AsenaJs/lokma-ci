@@ -139,11 +139,7 @@ case $part in
   plain-*)
     names=${part#plain-}
     export ASAN_OPTIONS=handle_abort=1
-<<<<<<< HEAD
-    sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep --line-buffered -a -E '^ok .* \([a-z0-9_]*\): |^FAIL|FATAL|ERROR|^ *#[0-9]|error:|Undefined symbols'
-=======
     LIMIT_SECONDS=900 sh "$tests/run.sh" ${names//+/ } 2>&1 | tee "$work/units" | grep -a -E '^ok .* \([a-z0-9_]*\): |^FAIL|FATAL|ERROR|^ *#[0-9]|error:|Undefined symbols'
->>>>>>> claims-jit
     grep -a -q -E '^FAIL|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails "$names without the second compiler" || right "$names without the second compiler"
     ;;
   engine)
