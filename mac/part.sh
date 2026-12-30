@@ -146,7 +146,7 @@ case $part in
     grep -a -q '^ok    jit (asan_jit2)' "$kept/unit.txt" || wrong=1
     ;;
   named-*) names=${part#named-}; units ${names//+/ } ;;
-  exam-plans) is 'exam with every call rehearsed' env LOKMA_REHEARSE=2 EXAM_NETWORK=1 bash "$here/../exam/run.sh" "$program" "$([ "$(uname -s)" = Darwin ] && echo macos-arm64 || echo linux-arm64)" ;;
+  exam-plans) is 'exam with every call rehearsed' env -u RUN LOKMA_REHEARSE=2 EXAM_NETWORK=1 bash "$here/../exam/run.sh" "$program" "$([ "$(uname -s)" = Darwin ] && echo macos-arm64 || echo linux-arm64)" ;;
   plans262)
     upstream=$here/../../quickjs-ng work=$(mktemp -d)
     [ -d "$upstream" ] || { git init -q "$upstream" && git -C "$upstream" fetch -q --depth 1 https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git -C "$upstream" checkout -q FETCH_HEAD; } || wrong=1
@@ -169,7 +169,7 @@ case $part in
       done
     done
     ;;
-  exam) is exam bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
+  exam) is exam env -u RUN bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
     IFS=- read -r _ share shares <<< "$part"
