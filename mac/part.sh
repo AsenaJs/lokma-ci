@@ -114,6 +114,7 @@ case $part in
     cc -shared -fPIC -O1 -o "$kept/many.dylib" "$here/ffi/many.c" || wrong=1
     for who in "$program" "$stock"; do echo "== $([ "$who" = "$stock" ] && echo the stock bun || echo lokma)"; "$who" "$here/ffi/many.mjs" "$kept/many.dylib" 2>&1 | cut -c1-240; done
     ;;
+  tests-ffi) FILES=test/js/bun/ffi is 'tests of bun:ffi' bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept" ;;
   tinycc)
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
