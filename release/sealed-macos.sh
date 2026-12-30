@@ -14,6 +14,11 @@ const server = Bun.serve({ port: 0, fetch: () => new Response("served") });
 console.log(await (await fetch(server.url)).text());
 await server.stop(true);
 T
+cat > answers.js <<'T'
+const server = Bun.serve({ port: 0, async fetch(request) { const url = new URL(request.url); if (url.pathname === "/json") return Response.json({ a: 1 }); return new Response("hello"); } });
+console.log(await (await fetch(server.url)).text());
+await server.stop(true);
+T
 cat > files.mjs <<'T'
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -42,7 +47,7 @@ try() {
   fi
 }
 
-for one in "hello.js|hello" "server.ts|served" "files.mjs|kept ca978112 zipped"; do
+for one in "hello.js|hello" "server.ts|served" "answers.js|hello" "files.mjs|kept ca978112 zipped"; do
   program=${one%%|*} wanted=${one#*|}
   try "$program" plain "" "$wanted"
   try "$program" uncut "" "$wanted" --sealed --no-cut
