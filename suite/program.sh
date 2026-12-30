@@ -22,11 +22,11 @@ if [ -n "${RUN_ID:-}" ]; then
   [[ $RUN_ID =~ ^[0-9]+$ ]] || fail "run_id is the number of a run"
   workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .path)
   [[ $workflow == .github/workflows/release.yml* ]] || fail "run $RUN_ID is not a run of the release"
-  job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name == "build linux-x64" and .conclusion == "success") | .id][0] // empty')
-  [ -n "$job" ] || fail "run $RUN_ID has no finished build of linux-x64"
+  job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name == "build '"$SYSTEM"'" and .conclusion == "success") | .id][0] // empty')
+  [ -n "$job" ] || fail "run $RUN_ID has no finished build of $SYSTEM"
   package=$(mktemp -d)
-  gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name package-linux-x64 --dir "$package"
-  packed=("$package"/*lokma-linux-x64-*.tgz)
+  gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "package-$SYSTEM" --dir "$package"
+  packed=("$package"/*lokma-"$SYSTEM"-*.tgz)
   name=$(basename "${packed[0]}")
   curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -o "$package/log.txt" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs"
   sum=$(grep -a -E "[0-9a-f]{64} +[^ ]*/$name" "$package/log.txt" | tail -1 | grep -oE '[0-9a-f]{64}' | tail -1) || fail "the log of the build names no sum for $name"
