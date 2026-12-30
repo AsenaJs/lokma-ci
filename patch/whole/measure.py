@@ -15,7 +15,7 @@ wrap = os.environ.get("WRAP", "").split()
 def once(arguments, second, log=None):
     env = {**os.environ, "NODE_ENV": "production", "LOKMA_JIT2": str(second)}
     if log:
-        env["LOKMA_JIT2_LOG"] = log
+        env["LOKMA_JIT2_LOG"], env["LOKMA_JIT_LOG"] = log, log + ".first"
     before, began = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic()
     ended = subprocess.run([*wrap, program, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
     wall, after = time.monotonic() - began, resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -35,6 +35,9 @@ for number, (name, (arguments, code_wanted, words, times)) in enumerate(PROGRAMS
         continue
     _, _, logged, _ = once(arguments, 1, log)
     code = [int(row[5]) for row in (line.split("\t") for line in open(log)) if row[0] in ("code", "round")] if os.path.exists(log) else []
+    full = [line.strip() for path in (log, log + ".first") if os.path.exists(path) for line in open(path, errors="replace") if "no room" in line]
+    if full:
+        print(f"{name}: the memory for code was full: {full[:2]}")
     if not code:
         print(f"{name}: nothing was compiled, both columns are the same program")
         wrong = True
