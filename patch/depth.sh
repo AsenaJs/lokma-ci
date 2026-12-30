@@ -5,7 +5,6 @@ set -uo pipefail
 source=$(cd "$1" && pwd)
 commit=$(git -C "$source" rev-parse HEAD)
 tests=$source/src/quickjs/tests
-sed -i.before 's/timeout 60 /timeout 600 /' "$tests/run.sh"
 python3 - "$tests/promise.c" <<'P'
 import sys
 path = sys.argv[1]
@@ -27,5 +26,5 @@ open(path, "w").write("\n".join(lines))
 P
 [ $? = 0 ] || exit 1
 for how in --quick ''; do
-  sh "$tests/run.sh" $how promise 2>&1 | grep -a -E '^FAIL +promise \(|^DEPTH|error:' | paste -d' ' - - | sed "s/^/@@ $commit $(uname -sm | tr ' ' '-') /"
+  LIMIT_SECONDS=600 sh "$tests/run.sh" $how promise 2>&1 | grep -a -E '^FAIL +promise \(|^DEPTH|error:' | paste -d' ' - - | sed "s/^/@@ $commit $(uname -sm | tr ' ' '-') /"
 done
