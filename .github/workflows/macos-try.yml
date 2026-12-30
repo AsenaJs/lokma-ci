@@ -52,10 +52,10 @@ jobs:
       - name: Source
         run: bash ci/patch/source.sh "$COMMIT" lokma
       - name: Compiler and Bun
-        if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') }}
+        if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named') }}
         run: bash ci/patch/compiler.sh
       - name: Package and Bun beside it
-        if: ${{ inputs.run != '' && !(contains(matrix.part, 'units') || contains(matrix.part, 'jit')) }}
+        if: ${{ inputs.run != '' && !(contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named')) }}
         run: |
           sums=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159
           system=linux-arm64 bun=bun-linux-aarch64

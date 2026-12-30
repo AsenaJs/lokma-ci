@@ -16,6 +16,11 @@ is() {
   if "$@"; then echo "@@ ok    $name"; else echo "@@ WRONG $name, ended with $?"; wrong=1; fi
 }
 within() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+units() {
+  ASAN_OPTIONS=handle_abort=1 LIMIT_SECONDS=900 JIT2=0 sh "$source/src/quickjs/tests/run.sh" "$@" 2>&1 | tee "$kept/units.txt"
+  grep -a '^ok' "$kept/units.txt" | grep -c 'checks, 0 failures' | sed 's/$/ are right/'
+  if grep -a '^FAIL  \|^skip  the JIT' "$kept/units.txt" || ! grep -a -q '^ok' "$kept/units.txt"; then wrong=1; fi
+}
 of() {
   case $1 in
     off) echo LOKMA_JIT=0 LOKMA_REHEARSE=0 ;;
@@ -41,7 +46,7 @@ case $part in
   units-*)
     IFS=- read -r _ share shares <<< "$part"
     names=$(python3 "$here/../patch/split.py" "$source/src/quickjs/tests" "$here/../patch/took.tsv" "$shares" "$share" | tr '\n' + | sed 's/+$//')
-    JIT2=0 bash "$here/../patch/second.sh" "$source" - "plain-$names" 0 || wrong=1
+    units ${names//+/ }
     ;;
   random)
     PATH=$(dirname "$stock"):$PATH is run.ts "$stock" "$source/src/quickjs/tests/jit/run.ts" "$program" "${PROGRAMS:-4000}"
@@ -69,7 +74,8 @@ case $part in
     is numbers python3 "$here/prices.py" "$program" "$kept"
     ;;
   asks) bash "$here/../probe/mac-rights.sh" "$here/../probe/mac-rights.c" ;;
-  jit) JIT2=0 bash "$here/../patch/second.sh" "$source" - plain-jit+jit_threads 0 || wrong=1 ;;
+  jit) units jit jit_threads ;;
+  named-*) names=${part#named-}; units ${names//+/ } ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
     IFS=- read -r _ share shares <<< "$part"

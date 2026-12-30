@@ -73,10 +73,11 @@ one 'hardened, allow-unsigned-executable-memory' any --options runtime --entitle
 one 'hardened, both' any --options runtime --entitlements both.plist
 one 'hardened, disable-executable-page-protection' any --options runtime --entitlements pages.plist
 one 'hardened, library, kill, no entitlements' any --options runtime,library,kill,hard
-one 'app sandbox' any --entitlements sandbox.plist --identifier dev.lokma.try
-one 'app sandbox, hardened' any --options runtime --entitlements sandbox.plist --identifier dev.lokma.try
-one 'app sandbox, hardened, unsigned memory' any --options runtime --entitlements sandbox-unsigned.plist --identifier dev.lokma.try
-one 'app sandbox, hardened, allow-jit' any --options runtime --entitlements sandbox-jit.plist --identifier dev.lokma.try
+one 'enforcement' off --options 0x1000
+one 'enforcement, hard, kill' off --options 0x1300
+one 'enforcement, hard, kill, runtime, as a hardened program on a real Mac' off --options 0x11300
+one 'the same with our entitlements' any --options 0x11300 --entitlements ours.plist
+csrutil status
 echo "--- sandbox-exec, no right to change memory"
 printf '(version 1)(allow default)(deny dynamic-code-generation)\n' > deny.sb
 sandbox-exec -f deny.sb ./delivered -p '`${process.versions.jit} ${(() => { let s = 0; for (let i = 0; i < 1e5; i++) s += i % 3; return s; })()}`'

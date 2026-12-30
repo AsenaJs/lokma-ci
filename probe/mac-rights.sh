@@ -20,15 +20,13 @@ one() {
   code=$?
   [ $code = 0 ] || echo "ended with $code"
 }
+csrutil status; nvram boot-args 2>&1 | head -1; sw_vers -productVersion
 echo "as the linker signs it: $(./plain)"
-for options in "" "--options runtime" "--options kill,hard" "--options runtime,library,kill,hard"; do
+for options in "" "--options runtime" "--options kill,hard" "--options runtime,library,kill,hard" "--options 0x1000" "--options 0x1300" "--options 0x11300"; do
   one "$options" "$options"
   one "$options" "$options" cs.allow-jit
   one "$options" "$options" cs.allow-unsigned-executable-memory
   one "$options" "$options" cs.disable-executable-page-protection
   one "$options" "$options" cs.allow-jit cs.allow-unsigned-executable-memory
   one "$options" "$options" cs.allow-jit cs.allow-unsigned-executable-memory cs.disable-executable-page-protection cs.allow-dyld-environment-variables cs.disable-library-validation
-  one "$options" "$options" app-sandbox
-  one "$options" "$options" app-sandbox cs.allow-jit
-  one "$options" "$options" app-sandbox cs.allow-unsigned-executable-memory
 done
