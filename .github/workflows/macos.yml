@@ -27,12 +27,21 @@ on:
         description: The trimmable link, whose tables a cut needs. It keeps what the linker was given as an artifact
         type: boolean
         default: false
+      only_rust:
+        description: Only the half on Linux, for a run on a Mac later
+        type: boolean
+        default: false
+      rust_run:
+        description: Number of a run that has made the half on Linux of the same commit; empty makes it here
+        type: string
+        default: ''
       exam_of_cut:
         description: With the trimmable link, build and run all programs of the cut, with and without it. About 40 minutes
         type: boolean
         default: false
 
-permissions: {}
+permissions:
+  actions: read
 
 env:
   COMMIT: ${{ inputs.commit }}
@@ -41,6 +50,7 @@ env:
 jobs:
   rust:
     name: Rust for macOS
+    if: ${{ !inputs.rust_run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     outputs:
@@ -118,13 +128,14 @@ jobs:
   build:
     name: build macos-arm64
     needs: rust
+    if: ${{ !cancelled() && !inputs.only_rust && (needs.rust.result == 'success' || inputs.rust_run) }}
     runs-on: ${{ inputs.label }}
     timeout-minutes: 300
     defaults:
       run:
         shell: bash
     env:
-      COMMIT: ${{ needs.rust.outputs.commit }}
+      COMMIT: ${{ needs.rust.outputs.commit || inputs.commit }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -137,6 +148,8 @@ jobs:
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
           name: rust-macos-arm64
+          run-id: ${{ inputs.rust_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Unpack it
         run: |
           zstd -dc rust.tar.zst | tar -xf -
