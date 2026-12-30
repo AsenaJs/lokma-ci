@@ -153,7 +153,8 @@ case $part in
     is 'run-test262 is built' bash -c 'cd "$1/engine" && clang -O2 -std=gnu17 -D_GNU_SOURCE -funsigned-char -w -DQUICKJS_NG_BUILD -DLOKMA_JIT -DLOKMA_PLANS -DP_IS_ON=1 -DJS_KEEPS_SHAPES=true -I. -o ../run run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread' _ "$work"
     for way in 0 2; do
       for jit in 0 1; do
-        (cd "$upstream" && LOKMA_JIT=$jit LOKMA_REHEARSE=$way "$work/run" -m -c test262.conf -t "$(getconf _NPROCESSORS_ONLN)" -a) > "$kept/262.$way.$jit.log" 2>&1
+        (cd "$upstream" && LOKMA_JIT=$jit LOKMA_REHEARSE=$way "$work/run" -m -c test262.conf -t "$(getconf _NPROCESSORS_ONLN)" -a) > "$kept/262.$way.$jit.log" 2> "$kept/262.$way.$jit.err"
+        cat "$kept/262.$way.$jit.err" >> "$kept/262.$way.$jit.log"
         grep -a '^test.*js:' "$kept/262.$way.$jit.log" | sort > "$kept/262.$way.$jit.rows"
         echo "@@ LOKMA_REHEARSE=$way LOKMA_JIT=$jit: $(grep -a -o 'Result: [0-9]*/[0-9]* errors' "$kept/262.$way.$jit.log" | tail -1)"
         grep -a -q 'Result: ' "$kept/262.$way.$jit.log" || wrong=1
