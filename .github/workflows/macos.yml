@@ -23,11 +23,16 @@ on:
         type: choice
         options: [macos-latest, macos-15]
         default: macos-latest
+      trimmable:
+        description: The trimmable link, whose tables a cut needs. It keeps what the linker was given as an artifact
+        type: boolean
+        default: false
 
 permissions: {}
 
 env:
   COMMIT: ${{ inputs.commit }}
+  TRIMMABLE: ${{ inputs.trimmable && 'on' || 'off' }}
 
 jobs:
   rust:
@@ -178,6 +183,18 @@ jobs:
             kept/downloads
             kept/npm
           key: parts-1-macos-build-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: What the linker was given and made
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
+        run: bash ci/release/macos.sh link-inputs
+      - name: Keep it
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: link-macos-arm64
+          path: link.tar.zst
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
       - name: What a failed build leaves
         if: ${{ failure() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

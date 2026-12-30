@@ -11,7 +11,7 @@ build=$source/build/release
 given=$root/given
 llvm_version=23.1.1
 bun_version=1.5.0
-options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=off --static-sqlite=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
+options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=${TRIMMABLE:-off} --static-sqlite=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
 
 fetched() {
   curl -sSfL --retry 5 --retry-all-errors --connect-timeout 30 -o "$3" "$1"
@@ -92,6 +92,15 @@ prepare() {
   "$tools/bun/bun" --version
   "$tools/llvm/bin/clang" --version | head -n 1
   "$tools/llvm/bin/ld64.lld" --version
+}
+
+link_inputs() {
+  [ -d "$build" ] || { echo "there is no build folder" >&2; exit 0; }
+  cd "$build"
+  rm -rf bun-profile.dSYM cache
+  du -sh .
+  tar -cf - . | zstd -T0 -3 -q -o "$root/link.tar.zst"
+  ls -l "$root/link.tar.zst"
 }
 
 build_there() {
@@ -258,7 +267,8 @@ case ${1:-} in
   rust) rust ;;
   prepare) prepare ;;
   build) build_there ;;
+  link-inputs) link_inputs ;;
   pack) pack ;;
   proof) proof "${2:?the path of lokma}" ;;
-  *) echo "usage: macos.sh rust | prepare | build | pack | proof <path of lokma>" >&2; exit 2 ;;
+  *) echo "usage: macos.sh rust | prepare | build | link-inputs | pack | proof <path of lokma>" >&2; exit 2 ;;
 esac
