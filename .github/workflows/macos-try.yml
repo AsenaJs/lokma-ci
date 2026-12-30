@@ -1,53 +1,80 @@
 name: One question to a Mac
 
-run-name: ${{ inputs.script }}, package of run ${{ inputs.run }}
+run-name: ${{ inputs.parts }}, package of run ${{ inputs.run }}
 
 on:
   workflow_dispatch:
     inputs:
-      script:
-        description: Name of a script in release/try, without .sh
+      parts:
+        description: Parts of mac/part.sh as JSON, each on a machine of its own
         type: string
         required: true
       run:
-        description: Number of the run that keeps the package
+        description: Number of the run that keeps the package, empty for parts that need none
+        type: string
+        default: ""
+      commit:
+        description: Commit of AsenaJs/lokma, 40 digits
         type: string
         required: true
       label:
         type: choice
-        options: [macos-latest, macos-15]
-        default: macos-latest
+        options: [macos-latest, macos-15, ubuntu-24.04-arm]
+        default: macos-15
 
 permissions:
   actions: read
 
 jobs:
   try:
+    name: ${{ matrix.part }}
     runs-on: ${{ inputs.label }}
-    timeout-minutes: 15
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
     defaults:
       run:
         shell: bash
     env:
-      SCRIPT: ${{ inputs.script }}
+      PART: ${{ matrix.part }}
+      COMMIT: ${{ inputs.commit }}
+      RUN: ${{ inputs.run }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Scripts of this workflow
         run: |
           git init -q ci
           git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git -C ci checkout -q FETCH_HEAD
-      - name: Package
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with:
-          name: package-macos-arm64
-          path: packed
-          run-id: ${{ inputs.run }}
-          github-token: ${{ github.token }}
-      - name: Bun beside it
+      - name: Source
+        run: bash ci/patch/source.sh "$COMMIT" lokma
+      - name: Compiler and Bun
+        if: ${{ startsWith(matrix.part, 'units') }}
+        run: bash ci/patch/compiler.sh
+      - name: Package and Bun beside it
+        if: ${{ inputs.run != '' && !startsWith(matrix.part, 'units') }}
         run: |
-          tar -xzf packed/*.tgz
-          curl -sSfL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aarch64.zip
-          echo "f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67  bun.zip" | shasum -a 256 -c -
+          sums=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159
+          system=linux-arm64 bun=bun-linux-aarch64
+          [ "$(uname -s)" != Darwin ] || { system=macos-arm64 bun=bun-darwin-aarch64 sums=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67; }
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name package-$system --dir packed
+          tar -xzf packed/*"${system/macos/darwin}"*.tgz
+          curl -sSfL --retry 3 -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/$bun.zip
+          echo "$sums  bun.zip" | shasum -a 256 -c -
           unzip -q bun.zip
+          mv $bun stock
+          package/bin/lokma --revision
+          package/bin/lokma -p process.versions.jit
       - name: The question
-        run: bash "ci/release/try/$SCRIPT.sh" "$PWD/package/bin/lokma" "$PWD/bun-darwin-aarch64/bun"
+        run: bash ci/mac/part.sh "$PART" "$PWD/package/bin/lokma" "$PWD/stock/bun" "$PWD/lokma" "$PWD/kept"
+      - name: What was said
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: said-${{ strategy.job-index }}
+          path: kept
+          if-no-files-found: ignore
+          retention-days: 14
