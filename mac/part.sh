@@ -114,6 +114,13 @@ case $part in
     cc -shared -fPIC -O1 -o "$kept/many.dylib" "$here/ffi/many.c" || wrong=1
     for who in "$program" "$stock"; do echo "== $([ "$who" = "$stock" ] && echo the stock bun || echo lokma)"; "$who" "$here/ffi/many.mjs" "$kept/many.dylib" 2>&1 | cut -c1-240; done
     ;;
+  tinycc)
+    commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
+    sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
+    git -C "$source" sparse-checkout add /patches/tinycc/
+    curl -sSfL --retry 3 -o tinycc.tar.gz "https://github.com/oven-sh/tinycc/archive/$commit.tar.gz" && echo "$sum  tinycc.tar.gz" | shasum -a 256 -c - && tar -xzf tinycc.tar.gz || exit 1
+    is 'arguments on the stack' bash "$here/ffi/tinycc.sh" "$PWD/tinycc-$commit" "$kept/tinycc" "$source/patches/tinycc"
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
