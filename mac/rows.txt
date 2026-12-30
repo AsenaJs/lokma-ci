@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Every attack script of the speed team over a whole program, for each release.
+
+usage: slot.sh every-attack.py <program> <program before> <folder in memory> <part>/<parts> [words of names]
+       every-attack.py --table <folder in memory>
+
+Each row runs in the stock `bun`, in the program before and in the program with LOKMA_JIT unset, 1 and 0. The program before runs with the
+same setting again when something differs, and both run twice then, so that a row that never says the same twice is told from one that has
+changed. Times and sizes are left out of the comparison. What counts is `changed`: a line that is other than before in the same setting. It
+needs an explanation or it is a mistake. `bun` counts the lines that differ from the stock one, most of them are known. A new attack script
+gets a row here; one that nobody has written down is named at the end of the table. SKIP="name name" leaves scripts out that somebody else runs, REST=1 runs what no part has done yet.
+"""
+import difflib, glob, json, os, re, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__)); HUB = os.path.dirname(os.path.dirname(HERE))
+
+ROWS = """
+joined-calls 9000 25 | late-cleanups | first-letters 2000 60 | first-letters-hard | group-names 0 240 | closed-reads 0 200 | closed-writes | closed-length.mjs | registry-itself.mjs | weak-symbols.mjs | tokens 0 60 | host-objects 9000 100 | mock-that-waits.mjs known | mock-that-waits.mjs new | answers-counts | answers-description | answers-names 3 | answers-names 11 | answers-same | answers-taken | answers-who | arrays-fixed
+arrays-random 20000 1000 | arrays-random 30000 1000 | await-deaths | await-deaths weak | await-random 9000 400 | await-stacks
+await-ends worker | await-ends exit | await-ends realms | await-ends vm | await-ends snapshot | await-ends thrown
+blocks | blocks memory | born-host | born 20000 1000 | closed-lists 5000 100 | conditions 9000 300 | conditions-stop
+death | death 9 | drain 0 | drain 0 pump | drain 1 | drain 2 | each-start 3000 40 | eval-texts 700 40 | flat-texts 77 | frames | index-names | inside 71
+json-held proto | json-held class | json-held once | json-held never | json-held realmparse | json-held realmwrite | json-held realm
+json-host 33 | json-layouts 79 | json-names | last-element 20000 600 | leave 0 4000 | lengths | lengths-odd | lent-exits | lent-matrix 0 4
+lent-random 8000 400 | lists 9000 100 | literals-random 20000 500 | map-loops 9000 400 | match-split 44 | match-split-worlds | nested-new
+new-forms 21 | no-list | no-list-taken | older-mistakes | ordinary 20000 600 | promises-border | promises-escape | promises-graph
+promises-held | promises-memory | promises-order | promises-random 90000 1200 | promises-random 91200 800 deaths | promises-stop
+promises-two-loops | promises-workers | properties-assign | properties-assign-room | properties-chain | properties-churn 5 | properties-host
+properties-instanceof | properties-literals | properties-private | properties-random 12 | properties-random 13 | properties-room
+properties-table 14 | properties-table 15 | properties-taken | properties-worlds | properties-writes | properties-stops.mjs | push
+properties-memory mixed 2 | properties-memory one 2 | properties-memory symbols 2 | properties-memory deep 2 | properties-memory random 2
+regexp-answers 5 | replace-changed | replace-changed match | replace-changed split | replace-random 88 | returns 9000 500
+rings | rings-random 20000 300 | room 900 20 | room-large | room-places 900 100 | room-workers | ropes-bigint | ropes-compare | ropes-equal
+ropes-keys | ropes-linear | ropes-random 41 | ropes-stops | settle-host | settle 9000 300 | sizes | stops | table-turns 700 25
+text-answers 6 | text-or-symbol | then-later 9000 200 | write-by-shape
+cells.mjs receivers | cells.mjs fields | cells.mjs death | cells.mjs first | cells.mjs server | cells.mjs memory | classes.mjs
+options.mjs 900 200 | known/fixed.js | known/random.js 700 60 | known/random.js 800 60 | known/host.mjs | remembered/fixed.js
+remembered/random.js 700 60 | remembered/random.js 800 60 | remembered/host/live.mjs | remembered/host/lives.mjs | remembered/host/main.mjs
+import-in-eval/a/main.mjs | stops/host.mjs 0 150
+"""
+LEFT_OUT = {
+    "arrays-memory": "asks for `withMemory`, the engine alone", "eval-memory": "asks for `withMemory`, the engine alone",
+    "eval-rooms": "asks for `withMemory`, the engine alone", "regexp-rooms": "asks for `withMemory`, the engine alone",
+    "texts": "asks for `withMemory` in its third program, the engine alone (attack-texts.sh)", "room-refused": "asks for `withMemory`, the engine alone", "host-objects-long": "a minute for each kind, its memory is read by hand", "tokens-memory": "asks for `withMemory`, the engine alone", "each-start-cost": "counts calls of C, needs a program that counts",
+    "rings-hot": "run it by hand with `--hot`, it writes its own file", "hot-mocks-late.mjs": "as `hot-mocks.mjs`", "hot-mocks.mjs": "starts its own programs with `--hot`, run it with each and compare", "outside.mjs": "times and memory, its rows are read by hand",
+}
+SETTINGS = [None, "1", "0"]
+BROKEN = re.compile(r"Assertion|panicked|panic:|ERROR: |JIT: a function|Segmentation|SIGSEGV|SIGABRT|SIGILL|SIGTRAP|dumped core|unreachable code|stopped by signal|limited: stopped|over the limit")
+
+
+def file_of(name):
+    return f"spikes/speed/attack-{name}" if "." in name else f"spikes/speed/attack-{name}.js"
+
+
+FIRST = "known arrays-memory returns lent leave nested-new new-forms answers remembered frames push sizes promises await settle then-later drain rings death born room blocks stops cells classes import-in-eval each-start table-turns".split()
+
+
+def rows():
+    """Calls, promises, memory and workers first, properties and texts last."""
+    every = [row.split() for line in ROWS.strip().splitlines() for row in line.split("|")]
+    return sorted(every, key=lambda words: next((i for i, name in enumerate(FIRST) if words[0].startswith(name)), len(FIRST)))
+
+
+def run(program, words, jit, folder, label):
+    env = dict(os.environ, LIMIT_MEMORY="1500M", LIMIT_SECONDS="100", BUN_DEBUG_QUIET_LOGS="1", BUN_ENABLE_CRASH_REPORTING="0")
+    env.pop("LOKMA_JIT", None)
+    if jit is not None:
+        env["LOKMA_JIT"] = jit
+    base = f"{folder}/{'_'.join(words).replace('/', '.')}.{label}"
+    with open(base, "w") as out, open(base + ".err", "w") as err:
+        code = subprocess.run(["tools/limited", "run", program, file_of(words[0]), *words[1:]], cwd=HUB, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err).returncode
+    text = open(base, errors="replace").read()
+    text = re.sub(r"\b\d[\d.,]*\s?(ms|ns|µs|us|s|MB|KB|MiB|KiB)\b", "<n>", text).replace(os.path.realpath(program), "<program>").replace(program, "<program>")
+    broken = next((line for line in open(base + ".err", errors="replace") if BROKEN.search(line)), "")
+    return {"code": code, "lines": text.splitlines(), "broken": broken.strip()[:160]}
+
+
+def other(a, b):
+    if a["code"] != b["code"]:
+        return max(1, count(a, b))
+    return count(a, b)
+
+
+def count(a, b):
+    if a["lines"] == b["lines"]:
+        return 0
+    return sum(1 for line in difflib.unified_diff(a["lines"], b["lines"], lineterm="", n=0) if line[:1] == "+" and line[:3] != "+++")
+
+
+def attack(words, program, before, folder):
+    stock = run("bun", words, None, folder, "bun")
+    old = {None: run(before, words, None, folder, "before")}
+    row = {"name": " ".join(words), "bun code": stock["code"], "lines": len(stock["lines"]), "settings": []}
+    for jit in SETTINGS:
+        label = "unset" if jit is None else jit
+        now = run(program, words, jit, folder, label)
+        changed, steady, where = other(old[None], now), True, ""
+        if changed:
+            if jit not in old:
+                old[jit] = run(before, words, jit, folder, f"before.{label}")
+            changed = other(old[jit], now)
+        if changed:
+            again, earlier = run(program, words, jit, folder, f"{label}.again"), run(before, words, jit, folder, f"before.{label}.again")
+            steady = not other(now, again) and not other(old[jit], earlier)
+            where = next((line for line in difflib.unified_diff(old[jit]["lines"], now["lines"], lineterm="", n=0) if line[:1] == "+" and line[:3] != "+++"), "")[:140]
+        row["settings"].append({"jit": label, "code": now["code"], "lines": len(now["lines"]), "bun": other(stock, now), "before from bun": other(stock, old[None]), "changed": changed, "steady": steady, "where": where, "broken": now["broken"] or (f"stopped by signal {-now['code']}" if now["code"] < 0 else "")})
+    return row
+
+
+def table(folder):
+    done = [json.loads(line) for path in sorted(glob.glob(f"{folder}/part-*.json")) for line in open(path)]
+    done = list({row["name"]: row for row in done}.values())
+    for row in done:
+        for x in row["settings"]:
+            x["broken"] = x["broken"] if BROKEN.search(x["broken"]) else ""
+    print("| Script | Lines | Exit, `bun` and ours | Other than `bun` (unset, 1, 0) | Changed since before | Note |\n|---|---:|---|---|---|---|")
+    for row in done:
+        s = row["settings"]
+        stock = f"the stock bun was stopped by signal {-row['bun code']}, nothing to compare with" if row["bun code"] < 0 else ""
+        note = "; ".join(filter(None, dict.fromkeys(([stock] + [x["broken"] for x in s] + ["never the same twice" if not x["steady"] else "" for x in s] + [x["where"] for x in s]))))
+        print(f"| `{row['name']}` | {row['lines']} | {row['bun code']}, {'/'.join(str(x['code']) for x in s)} | {'/'.join(str(x['bun']) for x in s)} | {'/'.join(str(x['changed']) for x in s)} | {note.replace('|', '/')} |")
+    names = {" ".join(words) for words in rows()}
+    missing = sorted(names - {row["name"] for row in done})
+    print(f"\n{len(done)} rows, {sum(1 for r in done if any(x['changed'] for x in r['settings']) and all(x['steady'] for x in r['settings']))} changed, {sum(1 for r in done if any(not x['steady'] for x in r['settings']))} never the same twice, {sum(1 for r in done if any(x['broken'] for x in r['settings']))} broken off, not run: {', '.join(missing) or 'none'}")
+    known = {words[0] for words in rows()} | set(LEFT_OUT)
+    here = {re.sub(r"^attack-|\.js$", "", os.path.basename(p)) for p in glob.glob(f"{HERE}/attack-*.js") + glob.glob(f"{HERE}/attack-*.mjs")}
+    print("without a row: " + (", ".join(sorted(here - known)) or "none"))
+    for name, reason in LEFT_OUT.items():
+        print(f"left out: `{name}`, {reason}")
+
+
+if len(sys.argv) == 3 and sys.argv[1] == "--table":
+    table(sys.argv[2])
+elif len(sys.argv) < 5:
+    sys.exit(__doc__)
+else:
+    program, before, folder = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])
+    part, parts = map(int, sys.argv[4].split("/"))
+    os.makedirs(folder, exist_ok=True)
+    skip = os.environ.get("SKIP", "").split()
+    chosen = [words for i, words in enumerate(rows()) if (any(w in " ".join(words) for w in sys.argv[5:]) if sys.argv[5:] else i % parts == part) and words[0] not in skip]
+    if os.environ.get("REST"):
+        done = {json.loads(line)["name"] for path in glob.glob(f"{folder}/part-*.json") for line in open(path)}
+        chosen = [words for words in rows() if " ".join(words) not in done and words[0] not in skip]
+    with open(f"{folder}/part-{part}.json", "w") as out:
+        for words in chosen:
+            out.write(json.dumps(attack(words, program, before, folder)) + "\n")
+            out.flush()

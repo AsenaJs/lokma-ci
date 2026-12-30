@@ -1,0 +1,9 @@
+/** Does the room of the loops come back when their functions go? `attack-loops-room.mjs <new|vm|both> [generations] [places]`: each generation makes so many functions `place_<generation>_<n>` with a long callback, runs them until they have a second listing, and drops them, by `new Function` or in a context of `node:vm` of its own. LOKMA_JIT_LOG says which of them got their loop: if the count did not come back, later generations would get none. */
+import vm from "node:vm";
+const [way = "new", count = "24", many = "12"] = process.argv.slice(2), generations = +count, places = +many;
+const body = n => Array.from({ length: 20 }, (_, i) => `if (x.k === ${1000 + i * 7 + n % 5}) { r = r + "never" + x.k + ${i}; if (typeof r === "number") throw new Error("no" + r); } else if (x.k > ${i}) r += ${i % 3};`).join(" ");
+const text = (g, n) => `"use strict"; return function place_${g}_${n}(list) { const a = list.map((x, i) => { let r = x.v; ${body(n)} return r; }); if (list.length > 90) return a; return a.reduce((s, x) => s + x, 0); };`;
+const list = Array.from({ length: 3 }, (_, i) => ({ v: i, k: i * 9 })), warm = l => { let s = 0; for (let r = 0; r < 1700; r++) for (let i = 0; i < l.length; i++) s += l[i](list); return s; }; for (let i = 0; i < 60; i++) warm([l => l.length, l => l.length + 1]);
+let sum = 0; const errors = [];
+for (let g = 0; g < generations; g++) { let l; if (way === "new" || (way === "both" && g % 2)) l = Array.from({ length: places }, (_, n) => new Function(text(g, n))()); else { const world = vm.createContext({}); l = Array.from({ length: places }, (_, n) => vm.runInContext(`(() => { ${text(g, n)} })()`, world)); } sum += warm(l); if (g % 3 === 0) try { l[0]([null]); } catch (e) { errors.push(e.stack.length); if (errors.length > 2) errors.shift(); } l = undefined; await new Promise(r => setImmediate(r)); Bun.gc(true); await new Promise(r => setTimeout(r, 2)); Bun.gc(true); }
+console.log("DONE", generations, sum, errors.length);

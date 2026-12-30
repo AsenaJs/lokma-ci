@@ -1,0 +1,25 @@
+/// Functions that `bind` makes late: every change in a runtime of its own, because after three changes nothing waits any more in one. Each case is a worker. The output has to be that of the stock bun.
+/// Behind them: workers that are stopped or end by themselves while thousands of functions wait, and objects of two contexts of node:vm.
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import vm from "node:vm";
+const says = f => { try { return `${String(f.name)}/${String(f.length)}`; } catch (e) { return e.message; } }, K = () => class { constructor(n) { this.n = n; this.m = this.m.bind(this); this.k = this.k.bind(this); } m(a, b) { return this.n; } k() { return this; } };
+const cases = {
+  nothing: () => {}, name: f => Object.defineProperty(f, "name", { value: "other" }), length: f => Object.defineProperty(f, "length", { value: 7 }), both: f => Object.defineProperties(f, { name: { value: "x" }, length: { value: 1 } }), "no name": f => delete f.name, "no length": f => delete f.length,
+  reflect: f => Reflect.defineProperty(f, "name", { value: "r" }), "a getter": f => Object.defineProperty(f, "name", { get: () => "asked" }), "a getter for the length": f => Object.defineProperty(f, "length", { get: () => 9 }), prototype: f => Object.setPrototypeOf(f, Object.create(Function.prototype)), "no prototype": f => Object.setPrototypeOf(f, null),
+  "by reflect": f => Reflect.setPrototypeOf(f, Array.prototype), ["__proto__"]: f => { f.__proto__ = { bind: Function.prototype.bind }; }, writable: f => { Object.defineProperty(f, "name", { writable: true }); f.name = "written"; }, "through a proxy": f => { Object.defineProperty(new Proxy(f, {}), "name", { value: "p" }); }, frozen: f => Object.freeze(f), sealed: f => Object.seal(f), more: f => { f.more = 1; },
+  "not configurable": f => { Object.defineProperty(f, "name", { configurable: false }); try { Object.defineProperty(f, "name", { value: "z" }); } catch {} }, assign: f => { try { "use strict"; f.name = "refused"; } catch {} }, "a plugin for errors": f => { const e = {}; Error.captureStackTrace(e, f); }, "util.inherits": f => { function P() {} try { require("node:util").inherits(f, P); } catch {} },
+  promisify: f => { try { require("node:util").promisify(f); } catch {} }, mimic: f => { for (const k of ["name", "length"]) Object.defineProperty(f, k, { ...Object.getOwnPropertyDescriptor(function mimic(a, b, c, d) {}, k) }); }, collection: () => Bun.gc(true), snapshot: () => { Bun.generateHeapSnapshot(); }, inspect: () => { Bun.inspect(new (K())(1)); }, "one of many": (f, C) => { const l = Array.from({ length: 5000 }, (_, i) => new C(i)); Object.defineProperty(f, "name", { value: "m" }); if (says(l[4999].m) !== "bound m/2") throw new Error(says(l[4999].m)); },
+};
+if (isMainThread) {
+  const ask = (data, stop) => new Promise(done => { const w = new Worker(new URL(import.meta.url), { workerData: data }); let said = "silent"; w.on("message", m => { said = m; if (stop) w.terminate(); }); w.on("error", e => { said = `error ${e.message}`; }); w.on("exit", () => done(said)); });
+  const names = Object.keys(cases); for (let i = 0; i < names.length; i += 6) for (const line of await Promise.all(names.slice(i, i + 6).map(n => ask({ name: n })))) console.log(line);
+  console.log("stopped while they wait:", (await Promise.all(Array.from({ length: 6 }, (_, i) => ask({ waits: i }, i % 2)))).join());
+  const box = vm.createContext({}), inside = vm.runInContext("(class { constructor(n) { this.n = n; this.m = this.m.bind(this); } m() { return [this.n, this instanceof Object]; } })", box); let last; for (let i = 0; i < 3000; i++) last = new inside(i);
+  console.log("another context:", String(last.m()), says(last.m), Object.getPrototypeOf(last.m) === Function.prototype, Object.getPrototypeOf(last.m) === vm.runInContext("Function.prototype", box));
+  const across = class { constructor(f) { this.f = f; this.f = this.f.bind(this); } }, theirs = vm.runInContext("(function theirs(a) { return typeof this })", box); for (let i = 0; i < 3000; i++) last = new across(theirs); console.log("a function of another context:", last.f(), says(last.f), Object.getPrototypeOf(last.f) === Function.prototype);
+} else if (workerData.name) {
+  const C = K(); let o; for (let i = 0; i < 3000; i++) o = new C(i); const other = new C(-1); let threw = ""; try { cases[workerData.name](C.prototype.m, C); } catch (e) { threw = ` threw ${e.name} ${e.message}`; } let later; try { later = new C(5); } catch (e) { later = null; threw += ` later ${e.name}`; }
+  const shape = f => `${says(f)} ${Object.getPrototypeOf(f) === Function.prototype}`; parentPort.postMessage(`${workerData.name}: ${shape(o.m)} | ${shape(other.m)} | ${later && shape(later.m)} | ${shape(o.k)} | ${o.m()} ${other.k() === other} ${Object.keys(o)}${threw}`);
+} else {
+  const C = K(); globalThis.all = []; for (let i = 0; i < 20000; i++) all.push(new C(i)); all.push(all[7].m); parentPort.postMessage(`waits ${all.at(-1)()}`); if (workerData.waits % 3 == 0) process.exit(0); for (let i = 0; i < 1e9 && workerData.waits % 2; i++) all[i % 20000] = new C(i);
+}

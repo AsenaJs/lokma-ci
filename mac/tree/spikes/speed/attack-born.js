@@ -1,0 +1,76 @@
+/** Objects and arrays that are born with their values (0109) and die in one walk (0108): `script.js <first> <count>`. One line for each program: a number computed from all that it saw, and how many things did not die.
+ *  Literals of 0 to 40 fields in which later values change the variables that earlier ones have read, throw, yield, wait, collect or use up the memory; what is born is then changed in kind, held weakly and dropped.
+ *  `SHOW=1` prints the programs and what they saw, `CALLS=n` how often each runs. It loads no module, so the engine alone can run it. Every loop has an end of its own. */
+const [first = 0, count = 200] = process.argv.slice(2).map(Number), { SHOW } = process.env, CALLS = +(process.env.CALLS ?? 7);
+let state = 0;
+const next = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const below = n => Math.floor(next() * n), one = l => l[below(l.length)], maybe = p => next() < p, many = (n, f, s = ", ") => Array.from({ length: n }, f).join(s);
+let kind = "", depth = 0, ids = 0, seen = Object.create(null), said = 0, budget = 0, mute = false, tally = {};
+const NAMES = ["k0", "k1", "k2", "k3", "k4", "k5", "k6", "long_name", "toString", "constructor", "length", "then", "name"], OWN = ["a", "b", "p", "q"], LENT = ["c0", "c1", "c2"];
+const text = (v, d = 0) => { if (typeof v === "function") return "f:" + (typeof v.name === "string" ? v.name : "?"); if (typeof v === "string") return "'" + v.slice(0, 30) + "'"; if (typeof v === "bigint") return v + "n"; if (Object.is(v, -0)) return "-0"; if (typeof v !== "object" || v === null) return String(v); if (v instanceof Error) return v.name; if (d > 4) return "..";
+  if (typeof v.id === "number" && v instanceof Thing) return "o" + v.id; const p = Object.getPrototypeOf(v), ds = Reflect.ownKeys(v).slice(0, 50).map(k => { const q = Object.getOwnPropertyDescriptor(v, k); return String(k) + (q.get ? "G" : "") + (q.set ? "S" : "") + +!!q.writable + +q.enumerable + +q.configurable + ":" + (q.get || q.set ? "" : text(q.value, d + 1)); }); return (Array.isArray(v) ? "A" : p === null ? "N" : p === Object.prototype ? "" : "P") + (Object.isExtensible(v) ? "" : "!") + "{" + ds + "}"; };
+const say = (...v) => { if (--budget < 0) throw new RangeError("enough"); if (!mute && said < 3000) { let line = ""; for (let i = 0; i < v.length; i++) line += (i ? "," : "") + text(v[i]); seen[said++] = line; } return v[0]; };
+class Thing { constructor(id) { this.id = id; } get own() { say("own", this.id); return mk(); } valueOf() { return this.id; } toString() { return "t" + this.id; } }
+const mk = () => new Thing(++ids), fail = n => { tally.thrown = (tally.thrown ?? 0) + 1; throw n === 0 ? new RangeError("no") : mk(); }, churn = n => { const l = []; for (let i = 0; i < n; i++) l.push({ x: i, y: [i] }, [i, { i }]); return l.length; };
+const collect = v => { tally.collected = (tally.collected ?? 0) + 1; globalThis.Bun?.gc(true); return v; };
+/** Only in the engine alone: runs `f`, which has variables of its own, with less and less missing memory. Nothing of it is seen, so that all programs still say the same. No `eval` there: a compiler without memory reads past the end of its code, which is older than what is looked at here. */
+const pinch = (f, from) => { const kept = ids; mute = true; for (let bytes = from % 24 * 8; bytes < 3600; bytes += 72 + bytes % 56) { budget = 900; if (withMemory(bytes, f) !== "refused") break; tally.refused = (tally.refused ?? 0) + 1; } mute = false; ids = kept; };
+const own = () => one(OWN), lent = () => one(LENT), any = () => (maybe(0.5) ? lent() : own()), small = () => one(["0", "1", "-1", "2.5", "'t'", "null", "undefined", "true", "-0", "7n", "'k1'", "''"]);
+/** Something that changes what another value has read already, or that ends the birth. */
+const change = () => one([() => `(${any()} = mk())`, () => `(${any()} = ${small()})`, () => `(${lent()} = mk(), ${lent()})`, () => "set()", () => "set()", () => `(${own()} = null, churn(3))`, () => `(() => { ${any()} = mk(); return ${any()}; })()`, () => `([${any()}, ${any()}] = [${any()}, mk()])`, () => `({ k0: ${any()}, ...${any()} } = { k0: mk(), k1: ${any()} })`, () => `(${any()} += 't')`, () => `${any()}++`, () => "(arguments[2] = mk())", () => "(arguments[3] = 5, q)", () => `mk().own`, () => `\`${"$"}{{ toString: set }}\``, () => `(${any()} ??= mk())`, () => `[...give(${any()})]`, () => `collect(${any()})`, () => `churn(9)`, () => `new Take(${any()}, set())`, () => `(delete box.k0, box = { k0: ${any()} }, box)`, () => `eval("${any()} = mk()")`])();
+const wait = () => (kind.includes("*") ? `(yield ${any()})` : kind ? one([`(await ${any()})`, `(await null)`, `(await Promise.reject(${any()}))`]) : change());
+const value = () => { if (++depth > 4) { depth--; return any(); } const v = one([any, any, any, any, lent, lent, own, small, () => "mk()", change, change, wait, () => literal(), () => literal(), () => array(), () => `() => ${any()}`, () => `function () { return ${any()}; }`, () => "class { static s = mk(); }", () => `(${own()} ? ${value()} : ${value()})`, () => `(${any()} && ${value()})`, () => `say(${value()})`, () => `take(${value()}, ${value()}, ${any()})`, () => (maybe(0.25) ? `fail(${below(2)})` : any()), () => `(n % 3 === 2 && fail(${below(2)}))`, () => `typeof ${any()}`, () => `[${any()}, ${value()}][n & 1]`, () => `(n & 1 ? ${literal()} : ${any()})`])(); depth--; return v; };
+const array = () => `[${many(one([0, 1, 1, 2, 2, 3, 4, 8, 9, 15]), () => (maybe(0.06) ? `...give(${any()})` : maybe(0.04) ? "" : value()))}]`;
+const plain = () => `${one(NAMES)}: ${value()}`;
+const field = () => (maybe(0.72) ? plain() : one([any, any, () => `${below(12)}: ${value()}`, () => `"${one(["0", "01", "a b", "\\u006b1", "4294967295", "-1"])}": ${value()}`, () => `[${one(["'k' + n", "sym", "say('k3')", "n", "mk()"])}]: ${value()}`, () => `...${one([any(), "null", literal(), "spy()", "[mk(), 2]"])}`, () => `${one(NAMES)}() { return super.toString; }`, () => `get ${one(NAMES)}() { return ${any()}; }`, () => `set ${one(NAMES)}(v) { ${any()} = v; }`, () => `async *${one(NAMES)}() {}`, () => `get [say('k2')]() { return 1; }`, () => `__proto__: ${one(["null", any(), "Take.prototype", "{ up: mk() }"])}`, () => "__proto__() {}"])());
+const literal = () => { if (++depth > 4) { depth--; return `{ z: ${any()} }`; } const size = one([0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 12]), wide = maybe(0.06), f = wide ? Array.from({ length: 30 + below(8) }, (_, i) => `w${i}: ${maybe(0.4) ? value() : any()}`) : Array.from({ length: size }, maybe(0.5) ? (_, i) => `f${i}: ${value()}` : field); depth--; return `{ ${f.join(", ")} }`; };
+/** Literals of 30 fields so deep that about 1,000 values wait, with functions and classes in the values, which have literals of their own that are as deep. */
+const deepLiteral = (levels, bottom, tag) => { let s = bottom; for (let i = 0; i < levels; i++) s = `{ ${many(29, (_, j) => `${tag}${j}: ${j === 7 ? "mk" : j === 9 ? `() => ({ i: ${i}, k: ${j} })` : i + j}`)}, z: ${s}${i % 11 === 5 ? `, late: ${i}, 5: ${i}` : ""} }`; return s; };
+const around = at => { const inner = deepLiteral(30 + at % 9, "7", "i"), f = new Function("mk", `return ${deepLiteral(32 + at % 5, `(() => { const o = ${inner}; class C { p = ${deepLiteral(36, "8", "p")}; } return { o, p: new C().p, q: { a: 1, b: 2 } }; })()`, "f")};`); let v = f(mk), sum = 0, names = 0; for (let round = 0; round < 3; round++) { v = f(mk); const walk = o => { for (; o && typeof o === "object"; o = o.z ?? (o.o ? (walk(o.o), walk(o.p), null) : null)) { names += Object.keys(o).length; if (typeof o.f9 === "function") sum += o.f9().i; if (o.late !== undefined && (Object.keys(o)[0] !== "5" || o.late !== o[5])) sum = NaN; } }; walk(v); } return [sum, names]; };
+/** A built-in function that could not be made at its first use for want of memory stays `undefined`, which is older than what is looked at here. So all are made before. */
+if (globalThis.withMemory) for (const name of Reflect.ownKeys(globalThis)) { const o = globalThis[name]; for (const x of [o, o?.prototype]) if (x && x !== globalThis && (typeof x === "object" || typeof x === "function") && name !== "lines") for (const key of Reflect.ownKeys(x)) { try { x[key]; } catch {} } }
+const TWISTS = [
+  o => { Object.defineProperty(o, "k1", { get: () => o, configurable: true, enumerable: true }); return o; }, o => { const v = o.k0; Object.defineProperty(o, "k0", { get: () => v, configurable: true }); Object.defineProperty(o, "k0", { value: v, writable: true, enumerable: true }); return o; },
+  o => { Object.defineProperty(o, "k2", { set(v) { this.k3 = v; }, configurable: true }); o.k2 = mk(); return o; }, o => { for (let i = 0; i < 12; i++) o["g" + i] = mk(); for (let i = 0; i < 12; i += 2) delete o["g" + i]; return o; }, o => Object.freeze(o), o => { delete o.k0; o.k0 = mk(); return o; }, o => { o.self = o; o.list = [o, { o }]; return o; }, o => ({ ...o, k9: o }),
+  o => { Object.setPrototypeOf(o, { k0: mk(), get up() { return 1; } }); return o; }, o => { o.__defineGetter__("long_name", mk); o.__defineSetter__("long_name", say); delete o.long_name; o.long_name = [mk()]; return o; }, o => { if (Array.isArray(o)) { o.push(mk()); o.unshift(o.pop(), 1); o.length = 2; o[9] = mk(); } return o; }, o => { Object.defineProperty(o, "k3", { value: mk(), writable: false }); return o; }, o => o, o => o,
+];
+const drop = o => { const w = new WeakRef(o), m = new WeakMap([[o, { o, v: mk() }]]), s = new WeakSet([o]); tally.weak = (tally.weak ?? 0) + 1; let r = w.deref() === o && m.get(o).o === o && s.has(o); let chain = o; for (let i = 0; i < 40; i++) chain = i & 1 ? [chain, mk()] : { chain, get g() { return i; }, v: mk() }; chain = null; o = null; return r; };
+const NAMED = ["mk", "say", "fail", "churn", "collect", "take", "give", "spy", "Take", "sym"], sym = Symbol("s"), take = (...l) => l[0];
+const give = v => { let i = 0; return { [Symbol.iterator]() { return this; }, next() { return i++ < 2 ? { done: false, value: { i, v } } : { done: true, value: undefined }; }, return() { say("closed"); return {}; } }; };
+const spy = () => ({ get k0() { return say("spied"); }, k1: mk() });
+class Take { constructor(...l) { this.l = l; return l[0] && typeof l[0] === "object" && l.length > 2 ? l[0] : { k0: l[0], k1: this, k2: l.length }; } }
+const program = () => {
+  const how = one(["return", "return", "assign", "call", "new", "branch", "try", "loop"]), l = maybe(0.8) ? literal() : array(), strict = maybe(0.35) ? '"use strict"; ' : "";
+  const body = how === "return" ? `return ${l};` : how === "assign" ? `a = ${l}; b = ${literal()}; return [a, b, ${any()}];` : how === "call" ? `return take(${l}, ${value()}, ${literal()});` : how === "new" ? `return new Take(${l}, ${literal()});` : how === "branch" ? `const r = n & 1 ? ${l} : ${literal()}; return r;` : how === "try" ? `try { return [${any()}, ${l}, ${value()}]; } catch (e) { say("caught", e); return ${literal()}; } finally { say("finally", ${any()}); }` : `let r = null; for (let i = 0; i < 4; i++) { r = { r: n ? null : r, i, l: ${l} }; if (i === n) continue; ${any()} = r; } return r;`;
+  const code = strict ? body.replaceAll(/eval\("([^"]*)"\)/g, "($1)") : body;
+  return `let c0 = mk(), c1 = [1, mk()], c2 = "text"; let box = { k0: 1 }; const set = () => { c0 = mk(); c1 = { k1: c0 }; c2 = null; return c0; }; const inner = ${kind.startsWith("async") ? "async " : ""}function${kind.includes("*") ? "*" : ""} (n, p, q, extra) { ${strict}let a = [n, mk()], b = p; ${code} }; return { inner, state: () => [c0, c1, c2, box] };`;
+};
+const settle = async p => { let r = "waits"; p.then(v => { r = v; }, e => { r = e; say("rejected", e); }); for (let i = 0; i < 24; i++) await null; return r; };
+const births = {}; let deaths = 0, made = 0; const registry = new FinalizationRegistry(() => { deaths++; });
+async function run(at) {
+  state = Math.imul(at + 1, 2654435761); depth = 0; ids = 0; seen = Object.create(null); said = 0; budget = 1e9;
+  kind = one(["", "", "", "", "*", "async"]); const source = program(), above = maybe(0.12) ? below(3) : -1; let made1, twin; const make = (code = source) => new Function(...NAMED, code)(mk, say, fail, churn, collect, take, give, spy, Take, sym);
+  try { made1 = make(); } catch (e) { console.log(at, "no program", e.name); if (SHOW) console.log(source); return; }
+  for (let i = 0; i < 5; i++) { const cut = source.slice(0, 40 + below(source.length - 40)) + one(["", "}", ",", ":", "...", "[", "get"]); try { new Function(...NAMED, cut); tally.readable = (tally.readable ?? 0) + 1; } catch (e) { tally.cut = (tally.cut ?? 0) + 1; } }
+  if (at % 97 === 0) say("around the limit", around(at));
+  if (above === 0) Object.defineProperty(Object.prototype, "k1", { set(v) { say("SET", v); }, get() { return "up"; }, configurable: true }); if (above === 1) Object.defineProperty(Object.prototype, "f1", { value: 1, writable: false, configurable: true }); if (above === 2) Object.defineProperty(Array.prototype, 1, { set(v) { say("SET1", v); }, configurable: true });
+  try {
+    for (let n = 0; n < CALLS; n++) {
+      budget = 900; let r;
+      try {
+        const start = (m = made1) => m.inner(n, n % 3 ? mk() : { k0: n }, "q" + n, [n]);
+        if (kind.includes("*")) { const it = start(), end = n % 5; let step = it.next(); for (let i = 0; i < 12 && !step.done; i++) { if (end === 1 && i === 1) { step = it.return(mk()); } else if (end === 2 && i === 1) { step = it.throw(mk()); } else if (end === 3 && i === 1) { say("left", step.value); collect(); break; } else { made1.state(); step = it.next(mk()); } } r = step.value; }
+        else if (kind) r = await settle(start()); else r = start();
+      } catch (e) { r = e; budget = 1e9; say("threw", e); }
+      budget = 1e9;
+      say(n, r, made1.state());
+      if (globalThis.withMemory && n > 1) { const before = ids; twin ??= make(source.replaceAll(/eval\("([^"]*)"\)/g, "($1)")); ids = before; const given = { k0: n }; pinch(() => { const x = twin.inner(n, given, "q", [n]); if (kind.includes("*") && !kind.startsWith("async")) for (let i = 0; i < 4; i++) x.next(given); return 1; }, at + n); budget = 1e9; }
+      if (r && typeof r === "object") { try { const t = TWISTS[(n + at) % TWISTS.length](r); say("twisted", t); say(drop(t)); if (n === 5) { made++; registry.register(t, 0); } } catch (e) { say("twist threw", e); } r = null; }
+    }
+  } finally { mute = false; delete Object.prototype.k1; delete Object.prototype.f1; delete Array.prototype[1]; }
+  made1 = twin = null; let h = 5381; for (let k = 0; k < said; k++) for (let s = seen[k], i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) | 0;
+  if (SHOW) console.log(source + "\n" + Object.values(seen).join("\n")); console.log(at, h >>> 0, said);
+}
+for (let at = first; at < first + count; at++) { try { await run(at); } catch (e) { console.log(at, "escaped", e.name, String(e.message).slice(0, 80)); } }
+if (globalThis.withMemory) { collect(); await null; await null; collect(); for (let i = 0; i < 9; i++) await null; if (deaths < made) console.log("LEFT", made - deaths, "of", made); }
+console.log("the last line", JSON.stringify(tally), "made", made);

@@ -1,0 +1,39 @@
+/** Random work with `resolve` and `reject`: stored beside their promise, swapped, called in every order, again, from inside of a getter of `then` that lets go of
+ *  everything, after a throw, for subclasses and for constructors that are none: `script.js <first> <count>`. One line for each program, the order of all that
+ *  happened. `SHOW=1` prints it, `DEATHS=1` counts what died without a collection (only engines that count references). Loads no module. */
+const [first = 0, count = 200] = process.argv.slice(2).map(Number), { SHOW, DEATHS } = process.env; let state = 0;
+const next = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const below = n => Math.floor(next() * n), one = l => l[below(l.length)], collect = () => globalThis.Bun?.gc?.(true); let seen = [], ids = 0, budget = 0, depth = 0, made = 0, dead = 0; const registry = new FinalizationRegistry(() => { dead++; });
+const names = new WeakMap(), text = v => (v === null || (typeof v !== "object" && typeof v !== "function") ? String(v) : v instanceof Error ? v.name : names.has(v) ? "n" + names.get(v) : Array.isArray(v) ? "[" + v.map(text) + "]" : typeof v === "function" ? "f" : "{" + Object.keys(v).slice(0, 4).filter(k => k !== "then").map(k => k + ":" + (typeof v[k] === "object" ? "o" : typeof v[k])) + "}");
+const say = (...v) => { if (--budget < 0) throw new RangeError("enough"); if (seen.length < 3000) seen.push(v.map(text).join()); }, name = v => { const id = ++ids; names.set(v, id); made++; registry.register(v, 0); return v; };
+class Kept extends Promise { static get [Symbol.species]() { return Promise; } constructor(run) { let a, b; super((x, y) => { a = x; b = y; run?.(x, y); }); this.resolve = a; this.reject = b; } }
+class Swapped extends Promise { constructor(run) { super((x, y) => { run(y, x); }); } } class Early extends Promise { constructor(run) { super((x, y) => { x("early"); run(x, y); }); } }
+class Throws extends Promise { constructor(run) { super((x, y) => { run(x, y); throw new TypeError("executor"); }); } } class Asks extends Promise { then(a, b) { say("then"); return super.then(a, b); } }
+const makers = [
+  () => { const p = new Kept(); return { p, a: p.resolve, b: p.reject }; }, () => { const d = Promise.withResolvers(); d.promise.d = d; return { p: d.promise, a: d.resolve, b: d.reject }; }, () => { let a, b; const p = new Promise((x, y) => { a = x; b = y; }); return { p, a, b }; }, () => { const d = Kept.withResolvers(); return { p: d.promise, a: d.resolve, b: d.reject }; }, () => { const d = Asks.withResolvers(); d.resolve.p = d.promise; d.reject.p = d.promise; return { p: d.promise, a: d.resolve, b: d.reject }; },
+  () => { const d = Swapped.withResolvers(); return { p: d.promise, a: d.resolve, b: d.reject }; }, () => { let a, b; const p = new Early((x, y) => { a = x; b = y; }); return { p, a, b }; }, () => { let a, b; const p = new Throws((x, y) => { a = x; b = y; }); return { p, a, b }; }, () => { let a; const p = new Promise(x => { a = x; }); p.a = a; return { p, a, b: null }; }, () => { let b; const p = new Promise((_, y) => { b = y; }); return { p, a: null, b }; },
+  () => { let a, b; const C = function (run) { return new Promise((x, y) => { a = x; b = y; run(x, y); }); }; const p = Promise.withResolvers.call(C).promise; return { p, a, b }; }, () => { let a, b; const got = [], C = function (run) { run(v => { got.push(v); }, v => { got.push(v); }); this.got = got; }; const o = Promise.resolve.call(C, 5); const p = new Promise((x, y) => { a = x; b = y; }); p.o = o; return { p, a, b }; },
+];
+let held = [], functions = [];
+const holder = () => one(held), put = h => { name(h.p); held[below(held.length)] = h; return h; }, handler = tag => { const id = ++ids; return v => { say(tag + id, v); if (below(5) === 0) act(); if (below(7) === 0) throw new RangeError("h"); return below(4) ? v : value(); }; };
+const inner = f => { if (depth > 3) return; depth++; try { f(); } finally { depth--; } };
+const value = () => { const id = ++ids; switch (below(17)) { case 0: return id; case 1: return undefined; case 2: return name({ id }); case 3: return holder()?.p; case 4: return name({ then(a, b) { say("t" + id); a(id); b(id); } }); case 5: return name({ then(a, b) { say("t" + id); functions.push(a, b); } }); case 6: return name({ then(a) { say("t" + id); throw new EvalError("then"); } }); case 7: return name({ get then() { say("g" + id); inner(act); return undefined; }, id }); case 8: return name({ get then() { say("g" + id); inner(act); inner(act); return a => { a(id); }; } }); case 9: return name({ get then() { say("g" + id); throw new SyntaxError("getter"); } }); case 10: return name({ get then() { say("g" + id); held.fill(null); functions = []; collect(); return undefined; }, id }); case 11: return Promise.resolve(id); case 12: return new Kept(a => { a(id); }); case 13: return Promise.reject(id); case 14: return new Proxy({}, { get(t, k) { if (k === "then") { say("p" + id); inner(act); } return undefined; } }); case 15: return (async () => { await 0; return id; })(); default: return "v" + id; } };
+const act = () => {
+  if (--budget < 0) return; const h = holder(), kind = below(30);
+  if (kind < 3 || !h) { put(one(makers)()); return; }
+  switch (kind) {
+    case 3: case 4: case 5: case 6: case 7: say("a", h.a?.(value())); break; case 8: case 9: case 10: say("b", h.b?.(value())); break; case 11: h.a?.(h.p); break; case 12: { const { a, b, p } = h; a?.({ get then() { say("again"); a(1); b?.(2); a(p); held.fill(null); functions = []; collect(); return undefined; }, again: 1 }); break; }
+    case 13: h.p.then(handler("x"), handler("y")).then(handler("z"), handler("w")); break; case 14: h.p.catch(handler("c")); break; case 15: h.p.finally(() => { say("f"); }).then(() => {}, () => {}); break; case 16: (async () => { try { say("w", await h.p); } catch (e) { say("e", e); } })(); break; case 17: (async () => h.p)().then(handler("r"), handler("q")); break;
+    case 18: held[held.indexOf(h)] = null; break; case 19: h.a = null; delete h.p.resolve; delete h.p.d; break; case 20: h.b = null; delete h.p.reject; delete h.p.d; break; case 21: functions.push(h.a, h.b); held[held.indexOf(h)] = null; break; case 22: if (functions.length) functions.splice(below(functions.length), 1)[0]?.(value()); break; case 23: collect(); break;
+    case 24: Promise[one(["all", "race", "any", "allSettled"])]([h.p, value()]).then(handler("m"), handler("n")); break; case 25: { const [x, y] = [h.a, h.b]; h.a = y; h.b = x; break; } case 26: h.p.then(h.a, h.b); break; case 27: { const g = holder(); if (g) g.p.then(h.a, h.b); break; } case 28: h.a?.call(h.p, h.a); break; default: for (const f of functions.splice(0)) f?.(value());
+  }
+};
+globalThis.process?.on?.("unhandledRejection", () => {});
+for (let program = first; program < first + count; program++) {
+  state = program * 7919 + 41; for (let i = 0; i < 4; i++) next(); seen = []; ids = 0; depth = 0; held = [null, null, null, null]; functions = [];
+  for (let round = 0; round < 7; round++) { budget = 60; for (let i = 0; i < 6; i++) { try { act(); } catch (e) { seen.push("!" + text(e)); } } budget = 200; for (let i = 0; i < 12; i++) await 0; seen.push("."); }
+  budget = 200; held.fill(null); functions = []; for (let i = 0; i < 20; i++) await 0;
+  const all = seen.join(" "); let hash = 0; for (let i = 0; i < all.length; i++) hash = (Math.imul(hash, 31) + all.charCodeAt(i)) | 0; if (SHOW) console.log(all); console.log(program, seen.length, hash >>> 0); if (process.memoryUsage.rss() > 200e6) { console.log("too much memory at", program); break; }
+}
+if (DEATHS) { for (let i = 0; i < 20; i++) await 0; console.log("without a collection", made - dead, "of", made, "are left"); }
+process.exit(0);

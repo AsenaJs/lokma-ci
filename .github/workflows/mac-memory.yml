@@ -32,3 +32,6 @@ jobs:
           cc -O1 -o far ci/probe/mac-far.c && ./far
           echo "--- far addresses with the address sanitizer"
           cc -O1 -fsanitize=address -o far-asan ci/probe/mac-far.c && ./far-asan
+          echo "--- signatures and rights"
+          sysctl -n machdep.cpu.brand_string kern.osversion
+          bash ci/probe/mac-rights.sh ci/probe/mac-rights.c

@@ -1,0 +1,7 @@
+/** Does a program with many places of `map` and `reduce` get slower when each callback moves into the function around it? `attack-loops-many.mjs <places> <calls> [s|m|l]` makes so many functions, each with a `map` and a `reduce` whose callbacks are short, middle or long, half of whose branches never run, and calls them in turns. Prints DONE, the calls and nanoseconds; the counter of instructions stands outside. */
+const [places = 100, calls = 200000, size = "m"] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4]], lines = { s: 0, m: 6, l: 20 }[size];
+const body = n => Array.from({ length: lines }, (_, i) => `if (x.k === ${1000 + i * 7 + n % 5}) { r = r + "never" + x.k + ${i}; if (typeof r === "number") throw new Error("no" + r); } else if (x.k > ${i}) r += ${i % 3};`).join(" ");
+const make = n => new Function("list", `"use strict"; const base = ${n}; const a = list.map((x, i) => { let r = x.v + base; ${body(n)} return r; }); return a.reduce((s, x) => s + x, 0);`);
+const all = Array.from({ length: places }, (_, n) => make(n)), lists = Array.from({ length: 16 }, (_, j) => Array.from({ length: 2 + j % 5 }, (_, i) => ({ v: i + j, k: i * 11 + j })));
+let sum = 0; for (let r = 0; r < 1500; r++) for (let i = 0; i < places; i++) sum += all[i](lists[(r + i) & 15]);
+const from = performance.now(); for (let i = 0; i < calls; i++) sum += all[(i * 7) % places](lists[i & 15]); console.log("DONE", calls, ((performance.now() - from) / calls * 1e6).toFixed(1), sum % 1000003);

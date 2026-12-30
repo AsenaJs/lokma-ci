@@ -1,0 +1,9 @@
+/** Stops in the middle of the short ways: `worker.terminate()`, a timeout of `node:vm` in a realm that goes on afterwards. Every loop has an end of its own. The times go to stderr. */
+const { Worker, isMainThread, workerData, parentPort } = require("node:worker_threads"), vm = require("node:vm");
+if (!isMainThread) { for (let i = 0; i < 9; i++) { "q".replace(/q/g, "r"); JSON.stringify(JSON.parse('{"a":1,"b":{"c":2}}')); } const t = "a".repeat(6e6); parentPort.postMessage("begins"); if (workerData === "replace") t.replace(/a/g, "b"); else if (workerData === "empty") t.replace(/x*/g, "b"); else for (let i = 0; i < 1e6; i++) JSON.stringify(JSON.parse('{"a":1,"b":{"c":2}}')); parentPort.postMessage("ends"); }
+else (async () => {
+  for (const kind of ["replace", "empty", "json"]) for (let i = 0; i < 2; i++) await new Promise(done => { const w = new Worker(__filename, { workerData: kind }); let t0, seen = []; w.on("message", m => { seen.push(m); if (m === "begins") setTimeout(() => { t0 = performance.now(); w.terminate(); }, 5); }); w.on("exit", () => { const ms = performance.now() - t0; console.error(kind, Math.round(ms), "ms"); console.log(kind, seen.join(), ms < 300); done(); }); });
+  const c = vm.createContext({ t: "a".repeat(6e6) }); vm.runInContext("var rx = /a/g; for (let i = 0; i < 9; i++) 'q'.replace(/q/g, 'r')", c);
+  for (let i = 0; i < 12; i++) { let e = "no stop"; try { vm.runInContext("t.replace(rx, 'b')", c, { timeout: 5 }); } catch (x) { e = x.code; } console.log(e, vm.runInContext("rx.lastIndex > 0", c), vm.runInContext("'xaxa'.replace(rx, 'b') + rx.lastIndex + RegExp.leftContext + 'xaxa'.replace(/a/g, 'c')", c)); }
+  const text = '{"a":1,"b":{"c":2,"d":"text"},"e":[1,2]}'; let n = 0; const t1 = performance.now(); for (let i = 0; i < 200000; i++) n += JSON.parse(text).b.c; console.log(n); console.error("200,000 documents read", Math.round(performance.now() - t1), "ms");
+})();
