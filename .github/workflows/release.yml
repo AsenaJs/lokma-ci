@@ -25,6 +25,11 @@ on:
         description: Compile everything, take no finished parts of an earlier run
         type: boolean
         default: false
+      mac:
+        description: The kind of Mac that builds and tries the package for macOS. Take the other one when none comes
+        type: choice
+        options: [macos-latest, macos-15]
+        default: macos-latest
 
 permissions: {}
 
@@ -180,14 +185,14 @@ jobs:
     needs: source
     if: ${{ inputs.system == 'macos-arm64' || inputs.system == 'all' }}
     concurrency:
-      group: release-macos-arm64
+      group: release-macos-arm64-${{ inputs.mac }}
       cancel-in-progress: false
     permissions:
       actions: read
     uses: ./.github/workflows/macos.yml
     with:
       commit: ${{ needs.source.outputs.commit }}
-      label: macos-latest
+      label: ${{ inputs.mac }}
       trimmable: true
 
   kept:
@@ -208,7 +213,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-latest"}')[matrix.system] }}
+    runs-on: ${{ matrix.system == 'macos-arm64' && inputs.mac || fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.system] }}
     timeout-minutes: 90
     defaults:
       run:
@@ -244,7 +249,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["linux-x64","linux-arm64","macos-arm64"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-latest"}')[matrix.system] }}
+    runs-on: ${{ matrix.system == 'macos-arm64' && inputs.mac || fromJSON('{"linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.system] }}
     timeout-minutes: 45
     defaults:
       run:
