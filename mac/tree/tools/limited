@@ -1,3 +1,34 @@
-#!/bin/bash
-shift
-exec perl -e 'alarm shift; exec @ARGV or exit 127' "${LIMIT_SECONDS:-100}" "$@"
+#!/usr/bin/env python3
+"""usage: limited run <program> ...   ends a program that takes more than LIMIT_MEMORY or LIMIT_SECONDS, as the tool of the same name does at home"""
+import os, re, signal, subprocess, sys, time
+
+number, unit = re.fullmatch(r"(\d+)([MG])", os.environ.get("LIMIT_MEMORY", "2G")).groups()
+most, seconds = int(number) * (1024 if unit == "M" else 1048576), int(os.environ.get("LIMIT_SECONDS", "60"))
+if os.getpgid(0) != os.getpid():
+    os.setpgid(0, 0)
+child = subprocess.Popen(sys.argv[2:])
+began, last = time.monotonic(), 0
+for name in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(name, lambda n, _: child.send_signal(n))
+why = None
+while True:
+    try:
+        code = child.wait(0.02 if time.monotonic() - began < 1 else 0.2)
+        break
+    except subprocess.TimeoutExpired:
+        now = time.monotonic()
+        if now - began > seconds:
+            why = "the clock"
+        elif now - last > 0.7:
+            last = now
+            rows = (line.split() for line in subprocess.run(["ps", "-axo", "pgid=,rss="], capture_output=True, text=True).stdout.splitlines())
+            if sum(int(rss) for group, rss in rows if int(group) == os.getpgid(0)) > most:
+                why = "its memory"
+        if why:
+            print(f"limited: stopped by {why}", file=sys.stderr, flush=True)
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            os.killpg(0, signal.SIGKILL)
+if code < 0:
+    signal.signal(-code, signal.SIG_DFL) if -code not in (9, 17, 19) else None
+    os.kill(os.getpid(), -code)
+sys.exit(code)

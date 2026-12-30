@@ -24,10 +24,10 @@ SETTINGS = {"off": "0", "delivered": None, "each": "1"}
 def run(which, words, setting):
     file = f"spikes/speed/attack-{words[0]}" + ("" if "." in words[0] else ".js")
     env = {k: v for k, v in os.environ.items() if not k.startswith("LOKMA_")}
-    env.update(BUN_DEBUG_QUIET_LOGS="1", BUN_ENABLE_CRASH_REPORTING="0", NO_COLOR="1")
+    env.update(BUN_DEBUG_QUIET_LOGS="1", BUN_ENABLE_CRASH_REPORTING="0", NO_COLOR="1", LIMIT_MEMORY="1500M", LIMIT_SECONDS="230")
     if SETTINGS[setting]:
         env["LOKMA_JIT"] = SETTINGS[setting]
-    child = subprocess.Popen([which, file, *words[1:]], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    child = subprocess.Popen(["tools/limited", "run", which, file, *words[1:]], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
         out, err = child.communicate(timeout=240)
         code = child.returncode
