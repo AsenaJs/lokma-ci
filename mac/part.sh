@@ -130,6 +130,7 @@ case $part in
     ;;
   bodies) bash "$here/bodies/run.sh" "$program" "$stock" "$kept" ;;
   bodies-turns) bash "$here/bodies/turns.sh" "$program" "$stock" "$kept" ;;
+  bodies-same) TURNS=${TURNS:-12} bash "$here/bodies/same.sh" "$program" "$stock" "$kept"; bash "$here/bodies/turns.sh" "$program" "$stock" "$kept" ;;
   tinycc)
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
