@@ -43,6 +43,21 @@ one() {
     "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$out/$name.tsv" --failures "$out/$name.failures" > "$out/$name.log" 2>&1
   echo "$name: $(grep 'cases pass' "$out/$name.log" || tail -3 "$out/$name.log")"
 }
+if [ -n "${TURNS:-}" ]; then
+  IFS='|' read -r file name <<< "$AGAIN"
+  for turn in $(seq "$TURNS"); do
+    for way in off delivered stock; do
+      who=bun-lokma more=()
+      [ $way != off ] || more=(LOKMA_JIT=0 LOKMA_REHEARSE=0)
+      [ $way != stock ] || who=bun
+      code=0
+      (cd "$root/bun" && env -i ${more[@]+"${more[@]}"} HOME="$HOME/tester/home" USER="$USER" PATH="$root/bin:$node:$python:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 TMPDIR=/tmp NO_COLOR=1 BUN_ENABLE_CRASH_REPORTING=0 \
+        "$root/bin/timeout" 60 "$root/bin/$who" test "./$file" -t "$name" > "$kept/turn.$turn.$way" 2>&1) || code=$?
+      echo "$way ended with $code, $(grep -c '^(pass)' "$kept/turn.$turn.$way") right, $(grep -c '^(fail)' "$kept/turn.$turn.$way") wrong"
+    done
+  done | tee "$kept/turns.txt" | sort | uniq -c
+  exit 0
+fi
 if [ -n "${LOOK:-}" ]; then
   while IFS='|' read -r file name; do
     for who in bun-lokma bun; do
