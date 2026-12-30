@@ -12,7 +12,6 @@ commit=$(git -C "$source" rev-parse HEAD)
 say() { echo "@@ $commit $*"; }
 quoted() { tr '\r' '\n' | sed 's/^/| /'; }
 tests=$source/src/quickjs/tests
-sed -i.before 's/timeout 60 /timeout 600 /' "$tests/run.sh"
 if [[ $3 =~ ^[0-9]+$ ]]; then
   mapfile -t mine < <(python3 "$here/split.py" "$tests" "$here/took.tsv" "$2" "$3")
   part="units $(($3 + 1))/$2"
@@ -28,7 +27,7 @@ wrong=0
 one() {
   local unit=$1 modes=$3 log=$logs/$1.$2 status mode line
   shift 3
-  sh "$tests/run.sh" "$@" "$unit" > "$log" 2>&1
+  LIMIT_SECONDS=600 sh "$tests/run.sh" "$@" "$unit" > "$log" 2>&1
   status=$?
   for mode in $modes; do
     line=$(grep -a -m1 -E "^ok +$unit \($mode\): [0-9]+ checks, 0 failures$" "$log" | grep -a -o -E '[0-9]+ checks' | head -1)
