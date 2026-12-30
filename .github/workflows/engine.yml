@@ -103,7 +103,7 @@ jobs:
           uname -sm
           clang --version
           bun --version
-          [[ $UNITS =~ ^[a-z0-9_\ ]*$ ]] || { echo "units are names of files"; exit 1; }
+          [[ $UNITS =~ ^[a-z0-9_\ -]*$ ]] || { echo "units are names of files"; exit 1; }
           case $TESTS in
             jit) sh src/quickjs/tests/run.sh --quick jit ;;
             quick) sh src/quickjs/tests/run.sh --quick $UNITS ;;
