@@ -32,8 +32,8 @@ new = [line for line in b if line in set(d) and line not in set(a) and line not 
 kind = "OTHER" if lost else "changing"
 print(f"{kind} {name}: {a[-2]}, {b[-2]}, {c[-2]}, {d[-2]}")
 if lost or new:
-    for line in lost[:4]: print("    <", line[:300])
-    for line in new[:4]: print("    >", line[:300])
+    for line in lost[:16]: print("    <", line[:300])
+    for line in new[:16]: print("    >", line[:300])
 END
 }
 export -f within run one
