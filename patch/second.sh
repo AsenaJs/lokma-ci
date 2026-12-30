@@ -135,6 +135,11 @@ case $part in
     fi
     say "${#mine[@]} units ${mine[*]:-all}"
     sed -i.before 's/time=280/time=1200/' "$tests/run.sh"
+    if [ -n "${ONE_MODE:-}" ]; then
+      sed -i.before 's/^  modes="$modes shares"$/  :/' "$tests/run.sh"
+      grep -q 'modes shares' "$tests/run.sh" && fails 'the mode shares is still there'
+      say 'without the mode shares, which has the first JIT alone'
+    fi
     LIMIT_SECONDS=${LIMIT_SECONDS:-600} JIT2=only sh "$tests/run.sh" ${mine[@]+"${mine[@]}"} 2>&1 | tee "$work/units" | grep -a -v '^ok'
     grep -a -c '^ok .* ([a-z0-9_]*): [0-9]* checks, 0 failures' "$work/units" | sed 's/$/ units are right/'
     grep -a -q '^FAIL\|^skip  the JIT' "$work/units" || ! grep -a -q '^ok' "$work/units" && fails units || right units

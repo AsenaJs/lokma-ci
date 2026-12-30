@@ -15,7 +15,7 @@ on:
         default: ubuntu-24.04-arm
         required: true
       parts:
-        description: What runs behind the small programs, each part on a machine of its own. [] for none of these and no small programs
+        description: What runs behind the small programs, each part on a machine of its own. small,checked,units-0-2|units-1-2,engine does these one after the other on one machine, two with | between them side by side. [] for none of these and no small programs
         type: string
         default: '["checked","units-0-3","units-1-3","units-2-3","engine","speed"]'
         required: true
@@ -29,8 +29,12 @@ on:
         description: "Number of a run of Release for the same commit: tries its whole program"
         type: string
         default: ''
+      built_from:
+        description: The commit of that program, if it is another one than that of the tests
+        type: string
+        default: ''
       whole:
-        description: "What is done with it: measure is React, a validation, a server with Drizzle and tsc; attacks-0-4 the first of four shares of attacks/; programs is run.ts; alone-workers is workers.js of it alone, eight times without and with the second compiler, to be read"
+        description: "What is done with it: measure is React, a validation, a server with Drizzle and tsc; attacks-0-4 the first of four shares of attacks/; programs is run.ts; small, checked, engine and units-0-2|units-1-2 are the parts from above; with commas between them one machine does several one after the other; alone-workers is workers.js of it alone, eight times without and with the second compiler, to be read"
         type: string
         default: '["measure","programs","attacks-0-4","attacks-1-4","attacks-2-4","attacks-3-4"]'
         required: true
@@ -48,7 +52,7 @@ defaults:
 jobs:
   small:
     name: small programs first
-    if: ${{ inputs.parts != '[]' }}
+    if: ${{ inputs.parts != '[]' && !contains(inputs.parts, 'small,') }}
     runs-on: ${{ inputs.system }}
     timeout-minutes: 30
     env:
@@ -74,18 +78,19 @@ jobs:
             git -C "$1" checkout -q FETCH_HEAD
           }
           at quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
-          [ "$PART" != engine ] || at quickjs-ng/test262 https://github.com/tc39/test262.git "$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')"
+          [[ $PART != *engine* ]] || at quickjs-ng/test262 https://github.com/tc39/test262.git "$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')"
       - name: Tests
         run: |
           uname -sm
           clang --version | head -1
-          bash ci/patch/second.sh lokma quickjs-ng "$PART" "$PROGRAMS"
+          bash ci/patch/row.sh lokma quickjs-ng "$PART" "$PROGRAMS"
 
   second:
     name: ${{ matrix.part }}
     needs: small
+    if: ${{ !cancelled() && inputs.parts != '[]' && (needs.small.result == 'success' || contains(inputs.parts, 'small,')) }}
     runs-on: ${{ inputs.system }}
-    timeout-minutes: 60
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +105,7 @@ jobs:
     name: whole program, ${{ matrix.part }}
     if: ${{ inputs.release != '' }}
     runs-on: ${{ inputs.system }}
-    timeout-minutes: 60
+    timeout-minutes: 330
     permissions:
       actions: read
     strategy:
@@ -110,6 +115,7 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       COMMIT: ${{ inputs.commit }}
+      BUILT_FROM: ${{ inputs.built_from || inputs.commit }}
       SYSTEM: ${{ fromJSON('{"ubuntu-24.04-arm":"linux-arm64","macos-15":"macos-arm64"}')[inputs.system] }}
     steps:
       - name: This repository
@@ -127,8 +133,18 @@ jobs:
           run-id: ${{ inputs.release }}
           github-token: ${{ github.token }}
       - name: Compiler and Bun
-        if: ${{ matrix.part == 'programs' }}
+        if: ${{ contains(matrix.part, 'programs') || contains(matrix.part, 'small') }}
         run: bash ci/patch/compiler.sh
+      - name: quickjs-ng and test262
+        if: ${{ contains(matrix.part, 'small') }}
+        run: |
+          for one in "quickjs-ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3" "quickjs-ng/test262 https://github.com/tc39/test262.git"; do
+            read -r to from at <<< "$one"
+            [ -n "$at" ] || at=$(git -C quickjs-ng ls-tree HEAD test262 | awk '{ print $3 }')
+            git init -q "$to"
+            git -C "$to" fetch -q --depth 1 "$from" "$at"
+            git -C "$to" checkout -q FETCH_HEAD
+          done
       - name: Whole program
         env:
           PROGRAMS: ${{ inputs.programs }}
@@ -144,11 +160,20 @@ jobs:
           program=$PWD/unpacked/package/bin/lokma
           said=$("$program" --revision)
           echo "$said"
-          [[ $said == *"${COMMIT:0:7}"* ]] || { echo "this program was not built from $COMMIT" >&2; exit 1; }
+          [[ $said == *"${BUILT_FROM:0:7}"* ]] || { echo "this program was not built from $BUILT_FROM" >&2; exit 1; }
+          IFS=, read -r -a row <<< "$PART"
+          wrong=0
+          for PART in "${row[@]}"; do
+          began=$SECONDS
+          (
+          echo "@@ $PART begins"
           case $PART in
+            small | checked | engine | units*) cd "$GITHUB_WORKSPACE" && bash ci/patch/row.sh lokma quickjs-ng "$PART," "$PROGRAMS" ;;
             measure)
               bash ci/patch/whole.sh "$program" lokma 9 | tee whole.md
+              ended=${PIPESTATUS[0]}
               cat whole.md >> "$GITHUB_STEP_SUMMARY"
+              exit "$ended"
               ;;
             alone-*)
               script=${PART#alone-}
@@ -165,3 +190,8 @@ jobs:
               bash ci/patch/attack.sh "$program" "${share#*-}" "${share%-*}"
               ;;
           esac
+          ) && said=right || { said=WRONG; wrong=1; }
+          echo "@@ $PART: $said, $((SECONDS - began)) seconds"
+          [ "$PART $said" != 'small WRONG' ] || break
+          done
+          exit $wrong
