@@ -1,3 +1,4 @@
+globalThis.ballast = process.env.SMALL ? 0 : Array.from({ length: 60000 }, (_, i) => ({ i, t: "t" + i }));
 class Column { constructor(table, name, type) { this.table = table; this.name = name; this.type = type; } }
 class Param { constructor(value, column) { this.value = value; this.column = column; } }
 class Sql { constructor(chunks) { this.chunks = chunks; } toQuery(config) { return build(this.chunks, config); } }

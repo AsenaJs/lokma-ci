@@ -7,20 +7,18 @@ permissions:
   contents: read
   actions: read
 
-env:
-  RUN_ARM64: '52791345626'
-
 jobs:
   plans:
     strategy:
       fail-fast: false
       matrix:
-        system: [linux-arm64]
-    runs-on: ubuntu-24.04-arm
+        include:
+          - { system: linux-arm64, on: ubuntu-24.04-arm, run: '52791345626' }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 12
     env:
       SYSTEM: ${{ matrix.system }}
-      RUN_ID: '52791345626'
+      RUN_ID: ${{ matrix.run }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
@@ -31,7 +29,7 @@ jobs:
           p=$PWD/work/bun-lokma
           export BUN_ENABLE_CRASH_REPORTING=0
           lscpu | grep -E 'Model name|^CPU\(s\)'
-          for round in 1 2 3 4 5 6 7 8; do
+          for round in 1 2 3 4 5 6; do
             for setting in 0 1 2 7; do
               echo "$setting $(LOKMA_REHEARSE=$setting "$p" ci/probe/plans.js)"
             done
