@@ -102,6 +102,8 @@ case $part in
     cp "$from"/src/quickjs/engine/*.[ch] "$work/engine/"
     for folder in jit jit2 wasm plans; do [ ! -d "$from/src/quickjs/$folder" ] || cp -R "$from/src/quickjs/$folder" "$work/$folder"; done
     printf '%s\n' 'globalThis.process ??= { argv: ["", "", ...scriptArgs.slice(-2)], env: {}, exit(n) { std.exit(n); }, version: "", versions: {}, on() {}, stdout: { write: s => std.out.puts(s) } };' > "$work/before.js"
+    is 'the walks are counted' python3 "$here/count-walks.py" "$work/jit2"
+    export WALKS_TO=$kept/walks-counted.txt
     is 'the shell is built' bash -c 'cd "$1/engine" && clang -O2 -g1 -fno-omit-frame-pointer -std=gnu17 -D_GNU_SOURCE -funsigned-char -w -DJ2_HAS_WRITER -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true -DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD -I. -o ../ask qjs.c gen/repl.c gen/standalone.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread' _ "$work"
     tests=$from/src/quickjs/tests/jit
     LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$kept/walked.log within 300 "$work/ask" --std -I "$work/before.js" "$tests/walked.js" > "$kept/walked.txt" 2>&1
@@ -112,6 +114,9 @@ case $part in
       LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 within 120 "$work/ask" --std -I "$work/before.js" "$tests/walks.js" $first 50 > "$kept/walks.$first.2" 2>&1
       is "walks.js $first, $(wc -l < "$kept/walks.$first.0" | tr -d ' ') lines" cmp "$kept/walks.$first.0" "$kept/walks.$first.2"
     done
+    unset WALKS_TO
+    is 'the short way was taken' grep -q '^short' "$kept/walks-counted.txt"
+    echo "@@ counted: $(sort -k1,1 -k2,2n "$kept/walks-counted.txt" | awk '{ most[$1] = $2 } END { for (what in most) printf "%s %s  ", what, most[what] }')"
     LIMIT_SECONDS=1200 JIT2=only sh "$from/src/quickjs/tests/run.sh" jit 2>&1 | tee "$kept/unit.txt"
     grep -a -q '^ok    jit (asan_jit2)' "$kept/unit.txt" || wrong=1
     ;;
