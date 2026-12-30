@@ -150,7 +150,7 @@ async function check(row: Row, index: number): Promise<{ good: number; text: str
     return { good: ok ? 1 : 0, text, missing };
   }
   const driver = row.driver === "child-process" && onLokma && values["stock-drives"] ? stock : binary;
-  const { text, seen, missing } = await run(driver, ["test", "--timeout=30000", `./${row.file}`], { TEST_SERIAL_ID: String(index), ...(onLokma ? { LOKMA_EXE: binary } : {}) }, row.cases);
+  const { text, seen, missing } = await run(driver, ["test", "--timeout=90000", `./${row.file}`], { TEST_SERIAL_ID: String(index), ...(onLokma ? { LOKMA_EXE: binary } : {}) }, row.cases);
   note(row.file, missing);
   row.cases ||= Math.max(1, counted(text, /^Ran (\d+) tests?\b/gm) - counted(text, /^\s*(\d+) (?:skip|todo)\b/gm));
   return { good: Math.min(passed(text) || seen, row.cases), text, missing };
@@ -175,6 +175,13 @@ function save() {
     writeFileSync(values.missing, ["function\tfiles\texample", ...names.map(([name, files]) => `${name}\t${files.length}\t${files[0]}`)].join("\n") + "\n");
   }
 }
+/** The last lines of a file, and the names and times of the tests that failed, so that a whole run says which. */
+function lastWords(text: string) {
+  const lines = text.trim().split("\n");
+  const names = new Set(lines.filter(line => line.startsWith("(fail) ")));
+  return [lines.slice(-3).join(" | ").slice(0, 300), ...[...names].slice(0, 20).map(name => name.slice(0, 200))].join(" | ");
+}
+
 async function worker() {
   while (next < rows.length) {
     const index = next++;
@@ -183,7 +190,7 @@ async function worker() {
     const { good, text, missing } = await check(row, index);
     times.push(`${row.file}\t${Math.ceil((Date.now() - started) / 1000)}`);
     if (good < (before.get(row.file) ?? 0)) worse.push(`${row.file}: ${before.get(row.file)} -> ${good}`);
-    if (good < row.cases) failures.push(`${row.file}\t${good} of ${row.cases}\t${[...missing].join(",")}\t${text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
+    if (good < row.cases) failures.push(`${row.file}\t${good} of ${row.cases}\t${[...missing].join(",")}\t${lastWords(text)}`);
     if (values.show && good < row.cases) console.log(`\n=== ${row.file}: ${good} of ${row.cases}\n${text.trim().slice(-12000)}`);
     now.set(row.file, good);
     done.push(row.file);

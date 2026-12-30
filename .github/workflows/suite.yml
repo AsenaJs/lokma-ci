@@ -164,6 +164,8 @@ jobs:
       - name: Machine
         run: |
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          echo "cores went to: $(cat /proc/sys/kernel/core_pattern)"
+          sudo sysctl -w kernel.core_pattern=core
           mounts=()
           for name in postgres redis; do
             mounts+=(-v "$PWD/work/services/$name:/services/$name:ro" --tmpfs "/services/$name/tmp:rw,exec,size=1g,mode=1777")
