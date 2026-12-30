@@ -3,21 +3,46 @@ name: Which machines answer
 on:
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RUN_ARM64: '52791345626'
 
 jobs:
-  machine:
+  plans:
     strategy:
       fail-fast: false
       matrix:
-        label: [macos-14, macos-15, macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.label }}
-    timeout-minutes: 5
+        system: [linux-arm64]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    env:
+      SYSTEM: ${{ matrix.system }}
+      RUN_ID: '52791345626'
+      GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
-          uname -m
-          sw_vers -productVersion
-          sysctl -n hw.ncpu hw.memsize
-          df -h /
-          xcode-select -p
-          xcrun --show-sdk-version
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+          bash ci/suite/program.sh work
+          p=$PWD/work/bun-lokma
+          export BUN_ENABLE_CRASH_REPORTING=0
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          for round in 1 2 3 4 5 6 7 8; do
+            for setting in 0 1 2 7; do
+              echo "$setting $(LOKMA_REHEARSE=$setting "$p" ci/probe/plans.js)"
+            done
+          done | tee said.txt
+          python3 - <<'P'
+          import json, statistics as M
+          r = {}; said = set()
+          for l in open('said.txt'):
+              k, t = l.split(' ', 1); d = json.loads(t); said.add(d['said']); r.setdefault(k, []).append(d)
+          for w in ('same', 'never'):
+              base = M.median(d[w] for d in r['0'])
+              for k in r: v = [d[w] for d in r[k]]; print(f"{w:6s} LOKMA_REHEARSE={k}: median {M.median(v):.3f} us, least {min(v):.3f}, most {max(v):.3f}, {100 * (M.median(v) / base - 1):+.1f} %")
+          print('answers are the same' if len(said) == 1 else 'ANSWERS DIFFER')
+          P
