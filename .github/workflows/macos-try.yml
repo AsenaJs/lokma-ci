@@ -29,7 +29,7 @@ jobs:
   try:
     name: ${{ matrix.part }}
     runs-on: ${{ inputs.label }}
-    timeout-minutes: 120
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -55,7 +55,7 @@ jobs:
         if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named') }}
         run: bash ci/patch/compiler.sh
       - name: Package and Bun beside it
-        if: ${{ inputs.run != '' && !(contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named')) }}
+        if: ${{ inputs.run != '' }}
         run: |
           sums=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159
           system=linux-arm64 bun=bun-linux-aarch64

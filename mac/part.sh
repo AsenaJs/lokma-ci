@@ -6,7 +6,11 @@ mkdir -p "$kept"
 export BUN_ENABLE_CRASH_REPORTING=0 DO_NOT_TRACK=1 NO_COLOR=1
 if [[ $part == *,* ]]; then
   bad=0
-  for one in ${part//,/ }; do bash "$0" "$one" "$2" "$3" "$4" "$5/$one" || bad=1; done
+  for one in ${part//,/ }; do
+    began=$SECONDS
+    bash "$0" "$one" "$2" "$3" "$4" "$5/$one" || { bad=1; echo "@@ RED $one"; }
+    echo "@@ $one took $((SECONDS - began)) s"
+  done
   exit $bad
 fi
 wrong=0
@@ -90,6 +94,7 @@ case $part in
   asks) bash "$here/../probe/mac-rights.sh" "$here/../probe/mac-rights.c" ;;
   jit) units jit jit_threads ;;
   named-*) names=${part#named-}; units ${names//+/ } ;;
+  exam) is exam bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
     IFS=- read -r _ share shares <<< "$part"
