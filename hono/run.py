@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds programs with Hono and zod, sealed with and without the cut, and compares what they answer with the stock Bun.
+"""Builds programs with Hono and zod, React and Drizzle, sealed with and without the cut, and compares what they answer with the stock Bun.
 
     run.py <folder with the programs and node_modules> <lokma> <bun> <output folder> [--limited <command>]
 
@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-PROGRAMS = ["x/hello.ts", "x/rest.ts", "x/page.tsx", "p/middleware.ts", "p/helpers.tsx", "p/routers.ts", "p/context.ts", "p/jsx.tsx"]
+PROGRAMS = ["x/hello.ts", "x/rest.ts", "x/page.tsx", "p/middleware.ts", "p/helpers.tsx", "p/routers.ts", "p/context.ts", "p/jsx.tsx", "p/react.ts", "p/drizzle.ts"]
 ENV = {**os.environ, "NO_COLOR": "1", "TIMES": "1", "NODE_ENV": "production"}
 
 parser = argparse.ArgumentParser()

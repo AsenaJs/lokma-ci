@@ -349,7 +349,7 @@ jobs:
       - name: Small programs, Bun.build and a preload
         if: ${{ always() && hashFiles('program/lokma') != '' }}
         run: bash ci/release/sealed-macos.sh "$PWD/program/lokma"
-      - name: Programs with Hono and zod
+      - name: Programs with Hono and zod, React and Drizzle
         if: ${{ always() && hashFiles('program/lokma') != '' }}
         run: |
           cp -r ci/hono hono
@@ -359,6 +359,9 @@ jobs:
         if: ${{ always() && hashFiles('program/lokma') != '' }}
         run: |
           python3 ci/languages/run.py program/lokma exam/languages --bun kept/tools/bun/bun
+      - name: Programs with what differs between systems
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        run: python3 ci/languages/run.py program/lokma exam/systems --set ci/systems --bun kept/tools/bun/bun
       - name: Signed again, as somebody does who gives a program to others
         if: ${{ always() && hashFiles('program/lokma') != '' }}
         run: |

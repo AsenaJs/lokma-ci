@@ -1,0 +1,12 @@
+{
+  message: "x",
+  workerData: {
+    a: Map(1) {
+      1: 2,
+    },
+  },
+  hash: "9dd4e461268c8034f5c8564e155c67a6",
+}
+AB true 36 32
+[ "f" ]
+[ 0, "echo" ]
