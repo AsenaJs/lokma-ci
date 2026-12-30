@@ -8,7 +8,7 @@ mkdir -p "$made/engine" "$out"
 cp "$upstream"/*.[ch] "$made/engine/"
 cp -r "$upstream/gen" "$made/engine/gen"
 cp "$lokma"/src/quickjs/engine/*.[ch] "$made/engine/"
-cp -r "$lokma/src/quickjs/jit" "$made/jit"
+for part in jit jit2 plans; do [ ! -d "$lokma/src/quickjs/$part" ] || cp -r "$lokma/src/quickjs/$part" "$made/$part"; done
 oldest=
 [ "$(uname -s)" != Darwin ] || oldest=-mmacosx-version-min=13.0
 build() {
