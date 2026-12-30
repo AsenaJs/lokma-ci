@@ -7,7 +7,8 @@ The programs and the way they are built and started come from `run.py` (the case
 whose `tools/limited` is used, and `SEALED_BUILDS` a file that it notes each build in.
 
 A program is `same` when both end alike with the same standard output and error output, `on purpose` when they differ in the
-way that its table says, `known fault` when its table names a fault of today, and `different` otherwise. A signature that does not verify makes it `different` too. Exit code 1
+way that its table says, `known fault` when its table names a fault of today, `not here` when the case needs what this system does not have, and
+`different` otherwise. A signature that does not verify makes it `different` too. Exit code 1
 when one is `different`."""
 
 import argparse
@@ -103,14 +104,18 @@ class Both(cases_set.Runner):
             if ARGS.plant == name and whole is not None:
                 whole = dataclasses.replace(whole, out=whole.out + PLANTED.encode())
                 answers[1] = ("whole.txt", shown((whole.code, whole.out.decode(errors="replace"), whole.err)))
-            if whole is None:
+            if sys.platform == "darwin" and whole is not None and "bwrap: not found" in whole.err:
+                verdict, note = "not here", "needs bubblewrap, which only Linux has"
+            elif whole is None:
                 verdict, note = "different", f"the --no-cut build fails: {cases_set.first_error(whole_build.err, whole_build.out)}"
             elif cut is not None and not cut.no_end and self.alike(cut, whole):
                 verdict, note = "same", ""
             else:
                 outcome = cases_set.judge(case, build, cut, whole)
-                error_differs = outcome.came == "same" and case.expected.startswith("same")
-                if outcome.result == "wrong" or error_differs:
+                error_differs = outcome.came == "same"
+                if error_differs:
+                    verdict = "different" if case.expected.startswith("same") else "on purpose"
+                elif outcome.result == "wrong":
                     verdict = "different"
                 else:
                     verdict = "known fault" if outcome.result == "still red" else "on purpose"
@@ -203,7 +208,7 @@ def table(results):
 def main():
     ARGS.out.mkdir(parents=True, exist_ok=True)
     results = compare_cases() + compare_strangers()
-    order = {"different": 0, "known fault": 1, "on purpose": 2, "same": 3}
+    order = {"different": 0, "known fault": 1, "not here": 2, "on purpose": 3, "same": 4}
     results.sort(key=lambda one: (order[one["verdict"]], one["name"]))
     counts = {verdict: sum(one["verdict"] == verdict for one in results) for verdict in order}
     total = f"{len(results)} programs: " + ", ".join(f"{count} {verdict}" for verdict, count in counts.items())
