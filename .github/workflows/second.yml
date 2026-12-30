@@ -133,6 +133,12 @@ jobs:
         env:
           PROGRAMS: ${{ inputs.programs }}
         run: |
+          if ! command -v timeout > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            printf '%s\n' '#!/bin/sh' 'exec perl -e "alarm shift; exec @ARGV or exit 127" "$@"' > "$RUNNER_TEMP/bin/timeout"
+            chmod +x "$RUNNER_TEMP/bin/timeout"
+            export PATH=$RUNNER_TEMP/bin:$PATH
+          fi
           mkdir unpacked
           tar -xzf "$(ls packed/*"${SYSTEM/macos/darwin}"*.tgz)" -C unpacked
           program=$PWD/unpacked/package/bin/lokma
