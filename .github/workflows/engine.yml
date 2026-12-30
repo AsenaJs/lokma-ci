@@ -21,11 +21,15 @@ on:
         options: [jit, quick, full, engine]
         default: jit
         required: true
+      units:
+        description: Only these units, separated by spaces, for quick and full
+        type: string
+        default: ''
 
 permissions: {}
 
 concurrency:
-  group: ${{ inputs.system }}
+  group: ${{ inputs.units && format('units-{0}', github.run_id) || inputs.system }}
   cancel-in-progress: true
 
 jobs:
@@ -39,6 +43,7 @@ jobs:
       SYSTEM: ${{ inputs.system }}
       COMMIT: ${{ inputs.commit }}
       TESTS: ${{ inputs.tests }}
+      UNITS: ${{ inputs.units }}
     steps:
       - name: Source
         run: |
@@ -46,7 +51,7 @@ jobs:
           git init -q lokma
           cd lokma
           git remote add origin https://github.com/AsenaJs/lokma.git
-          MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /src/quickjs/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /src/jsc/bindings/js_classes.ts /src/runtime/napi/ /scripts/build/ /src/js/builtins.d.ts
+          MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /src/quickjs/ /src/codegen/ /src/jsc/bindings/ErrorCode.ts /src/jsc/bindings/js_classes.ts /src/runtime/napi/ /scripts/build/ /src/js/builtins.d.ts /src/lokma/
           git fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
           git checkout -q FETCH_HEAD
           git log -1 --format='%h %s'
@@ -98,10 +103,11 @@ jobs:
           uname -sm
           clang --version
           bun --version
+          [[ $UNITS =~ ^[a-z0-9_\ ]*$ ]] || { echo "units are names of files"; exit 1; }
           case $TESTS in
             jit) sh src/quickjs/tests/run.sh --quick jit ;;
-            quick) sh src/quickjs/tests/run.sh --quick ;;
-            full) sh src/quickjs/tests/run.sh ;;
+            quick) sh src/quickjs/tests/run.sh --quick $UNITS ;;
+            full) LIMIT_SECONDS=280 sh src/quickjs/tests/run.sh $UNITS ;;
             engine)
               case $SYSTEM in
                 windows-x64) sh src/quickjs/tests/jit/engine.sh ../quickjs-ng ;;
