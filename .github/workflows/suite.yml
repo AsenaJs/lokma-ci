@@ -1,6 +1,6 @@
 name: Bun's test suite
 
-run-name: suite, ${{ inputs.system == 'linux-arm64' && 'arm64, ' || '' }}${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
+run-name: suite, ${{ inputs.system == 'linux-arm64' && 'arm64, ' || '' }}${{ inputs.asked_by && format('for {0}, ', inputs.asked_by) || '' }}${{ inputs.run_id && format('release run {0}', inputs.run_id) || inputs.binary }}, jit ${{ inputs.jit }}, ${{ inputs.rehearse != 'default' && format('rehearsed calls {0}, ', inputs.rehearse) || '' }}${{ inputs.part && format('part {0} of {1}', inputs.part, inputs.parts) || inputs.files || 'all files' }}
 
 on:
   workflow_dispatch:
@@ -28,6 +28,12 @@ on:
         type: choice
         options: ['on', 'off', 'second']
         default: 'on'
+        required: true
+      rehearse:
+        description: LOKMA_REHEARSE for the program; default leaves it as the program has it, off is 0, all rehearses each function at its second call
+        type: choice
+        options: ['default', 'off', 'all']
+        default: 'default'
         required: true
       parts:
         description: How many machines the files are spread over
@@ -193,6 +199,7 @@ jobs:
       - name: Tests
         env:
           JIT: ${{ inputs.jit }}
+          REHEARSE: ${{ inputs.rehearse }}
           SHOW: ${{ inputs.show }}
           COUNTS: ${{ inputs.counts }}
         run: |
@@ -215,9 +222,12 @@ jobs:
           switch=()
           [ "$JIT" != off ] || switch=(-e LOKMA_JIT=0)
           [ "$JIT" != second ] || switch=(-e LOKMA_JIT2=1)
-          reaches=$(docker exec "${switch[@]}" tests /start.sh "$program" -p '[process.env.LOKMA_JIT ?? "", process.env.LOKMA_JIT2 ?? ""].join()')
-          case $JIT in on) wants=, ;; off) wants=0, ;; second) wants=,1 ;; esac
-          echo "the program of the tests sees LOKMA_JIT, LOKMA_JIT2 = $reaches"
+          [ "$REHEARSE" != off ] || switch+=(-e LOKMA_REHEARSE=0)
+          [ "$REHEARSE" != all ] || switch+=(-e LOKMA_REHEARSE=2)
+          reaches=$(docker exec "${switch[@]}" tests /start.sh "$program" -p '[process.env.LOKMA_JIT ?? "", process.env.LOKMA_JIT2 ?? "", process.env.LOKMA_REHEARSE ?? ""].join()')
+          case $JIT in on) wants=,, ;; off) wants=0,, ;; second) wants=,1, ;; esac
+          case $REHEARSE in off) wants+=0 ;; all) wants+=2 ;; esac
+          echo "the program of the tests sees LOKMA_JIT, LOKMA_JIT2, LOKMA_REHEARSE = $reaches"
           [ "$reaches" = "$wants" ] || { echo "it should see $wants"; exit 1; }
           more=()
           [ "$SHOW" != true ] || more=(--show)
