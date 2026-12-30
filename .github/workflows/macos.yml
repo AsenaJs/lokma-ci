@@ -183,6 +183,9 @@ jobs:
             kept/downloads
             kept/npm
           key: parts-1-macos-build-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Sealed programs
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
       - name: What the linker was given and made
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
         run: bash ci/release/macos.sh link-inputs
