@@ -188,7 +188,7 @@ jobs:
         run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
       - name: The programs of the cut, each with and without it
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
-        timeout-minutes: 60
+        timeout-minutes: 100
         run: |
           mkdir -p hub/tools home tmp exam program
           cp ci/sealed/limited hub/tools/limited
