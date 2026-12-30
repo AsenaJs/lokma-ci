@@ -140,6 +140,28 @@ case $part in
     grep -a -q '^ok    jit (asan_jit2)' "$kept/unit.txt" || wrong=1
     ;;
   named-*) names=${part#named-}; units ${names//+/ } ;;
+  exam-plans) is 'exam with every call rehearsed' env LOKMA_REHEARSE=2 EXAM_NETWORK=1 bash "$here/../exam/run.sh" "$program" "$([ "$(uname -s)" = Darwin ] && echo macos-arm64 || echo linux-arm64)" ;;
+  plans262)
+    upstream=$here/../../quickjs-ng work=$(mktemp -d)
+    [ -d "$upstream" ] || { git init -q "$upstream" && git -C "$upstream" fetch -q --depth 1 https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git -C "$upstream" checkout -q FETCH_HEAD; } || wrong=1
+    upstream=$(cd "$upstream" && pwd)
+    [ -f "$upstream/test262/README.md" ] || { sum=$(git -C "$upstream" ls-tree HEAD test262 | awk '{ print $3 }') && rmdir "$upstream/test262" 2> /dev/null; git init -q "$upstream/test262" && git -C "$upstream/test262" fetch -q --depth 1 https://github.com/tc39/test262.git "$sum" && git -C "$upstream/test262" checkout -q FETCH_HEAD; } || wrong=1
+    mkdir "$work/engine"
+    cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
+    cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
+    for folder in jit jit2 wasm plans; do cp -R "$source/src/quickjs/$folder" "$work/$folder"; done
+    is 'run-test262 is built' bash -c 'cd "$1/engine" && clang -O2 -std=gnu17 -D_GNU_SOURCE -funsigned-char -w -DQUICKJS_NG_BUILD -DLOKMA_JIT -DLOKMA_PLANS -DP_IS_ON=1 -DJS_KEEPS_SHAPES=true -I. -o ../run run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread' _ "$work"
+    for way in 0 2; do
+      for jit in 0 1; do
+        (cd "$upstream" && LOKMA_JIT=$jit LOKMA_REHEARSE=$way "$work/run" -m -c test262.conf -t "$(getconf _NPROCESSORS_ONLN)" -a) > "$kept/262.$way.$jit.log" 2>&1
+        grep -a '^test.*js:' "$kept/262.$way.$jit.log" | sort > "$kept/262.$way.$jit.rows"
+        echo "@@ LOKMA_REHEARSE=$way LOKMA_JIT=$jit: $(grep -a -o 'Result: [0-9]*/[0-9]* errors' "$kept/262.$way.$jit.log" | tail -1)"
+        grep -a -q 'Result: ' "$kept/262.$way.$jit.log" || wrong=1
+        is "test262 the same as without both" cmp "$kept/262.0.0.rows" "$kept/262.$way.$jit.rows"
+        gzip -f "$kept/262.$way.$jit.log"
+      done
+    done
+    ;;
   exam) is exam bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
