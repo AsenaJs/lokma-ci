@@ -123,6 +123,11 @@ case $part in
     ;;
   router) EXTRA=router.sh FILES=test/js/bun/ffi bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept" ;;
   router-again) EXTRA=again.sh FILES=test/js/bun/ffi bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept" ;;
+  orphans-whole)
+    AGAIN='test/cli/run/no-orphans.test.ts|.' TURNS=40 FILES=test/js/bun/ffi bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept"
+    grep -h '^(fail)' "$kept"/turn.*.* | sed 's/ \[.*//' | sort | uniq -c
+    grep -l '^(fail)' "$kept"/turn.*.* | sed 's/.*\.//' | sort | uniq -c
+    ;;
   tinycc)
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
