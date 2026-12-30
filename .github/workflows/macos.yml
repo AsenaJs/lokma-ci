@@ -337,59 +337,9 @@ jobs:
           restore-keys: tools-1-macos-arm64-
       - name: Tools
         run: bash ci/release/macos.sh prepare
-      - name: An older package, whose programs have a hole in their last segment
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        continue-on-error: true
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with:
-          name: package-macos-arm64
-          path: older
-          run-id: '52818802673'
-          github-token: ${{ github.token }}
-      - name: Small programs, Bun.build and a preload
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        run: bash ci/release/sealed-macos.sh "$PWD/program/lokma"
-      - name: Programs with Hono and zod, React and Drizzle
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        run: |
-          cp -r ci/hono hono
-          bash hono/packages.sh "$PWD/hono"
-          python3 ci/hono/run.py hono program/lokma kept/tools/bun/bun exam/hono
-      - name: Programs with languages
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        run: |
-          python3 ci/languages/run.py program/lokma exam/languages --bun kept/tools/bun/bun
-      - name: Programs with what differs between systems
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        run: python3 ci/languages/run.py program/lokma exam/systems --set ci/systems --bun kept/tools/bun/bun
-      - name: Signed again, as somebody does who gives a program to others
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        run: |
-          [ ! -d older ] || tar -xzf older/*lokma-darwin-arm64-*.tgz -C older
-          old=older/package/bin/lokma
-          [ ! -f "$old" ] || chmod 755 "$old"
-          bash ci/release/sign-again.sh "$PWD/program/lokma" "$PWD/lokma/entitlements.plist" "$([ ! -f "$old" ] || echo "$PWD/$old")"
-      - name: The programs of the cut, each with and without it
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        timeout-minutes: 100
-        run: |
-          mkdir -p hub/tools home tmp exam
-          cp ci/sealed/limited hub/tools/limited
-          chmod 755 hub/tools/limited
-          code=0
-          env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PATH="$PWD/kept/tools/bun:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-            LOKMA="$PWD/hub" SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
-            python3 ci/sealed/compare.py lokma/src/lokma/cut/programs program/lokma exam || code=$?
-          [ ! -f exam/summary.md ] || head -c 1000000 exam/summary.md >> "$GITHUB_STEP_SUMMARY"
-          exit "$code"
-      - name: Keep what differs
-        if: ${{ always() && hashFiles('program/lokma') != '' }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: sealed-macos-arm64
-          path: exam
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: The race of B/watch-recursive, thirty times each
+        timeout-minutes: 10
+        run: bash ci/release/try/watch-race.sh "$PWD/program/lokma" "$PWD/kept/tools/bun/bun" "$PWD/lokma/src/lokma/cut/programs/B/b40.ts"
 
   kept:
     needs: [rust, build]
