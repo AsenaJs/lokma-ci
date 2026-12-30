@@ -1,0 +1,107 @@
+name: Sealed programs
+
+run-name: sealed, ${{ inputs.system }}, program of run ${{ inputs.run }}, ${{ inputs.programs }}${{ inputs.plant && format(', planted {0}', inputs.plant) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        type: choice
+        options: [macos-arm64, linux-arm64, linux-x64]
+        required: true
+      run:
+        description: Number of the run that keeps the program lokma
+        type: string
+        required: true
+      artifact:
+        description: Name of the artifact with a package or a bare lokma; empty takes the package of the system
+        type: string
+        default: ''
+      commit:
+        description: Branch or commit of AsenaJs/lokma that the programs are taken from
+        type: string
+        default: trial/0.1.3-sealed
+        required: true
+      programs:
+        description: all, or beginnings of names separated by spaces, such as A/ipc G/ a13-
+        type: string
+        default: all
+        required: true
+      plant:
+        description: One name whose expected output is made wrong, to see the run fail
+        type: string
+        default: ''
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: sealed-${{ inputs.system }}
+  cancel-in-progress: false
+
+jobs:
+  sealed:
+    name: sealed ${{ inputs.system }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[inputs.system] }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+      COMMIT: ${{ inputs.commit }}
+      PROGRAMS: ${{ inputs.programs }}
+      PLANT: ${{ inputs.plant }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: The programs
+        run: |
+          git init -q lokma
+          git -C lokma sparse-checkout set src/lokma/cut
+          git -C lokma fetch -q --depth 1 --filter=blob:none https://github.com/AsenaJs/lokma "$COMMIT"
+          git -C lokma checkout -q FETCH_HEAD
+          git -C lokma rev-parse HEAD
+      - name: The program lokma
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: ${{ inputs.artifact || format('package-{0}', inputs.system) }}
+          path: kept
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Unpack it
+        run: bash ci/sealed/program.sh kept "$SYSTEM" program
+      - name: The stock Bun, for the drivers
+        run: |
+          case $SYSTEM in
+            linux-x64) name=bun-linux-x64 sum=a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e ;;
+            linux-arm64) name=bun-linux-aarch64 sum=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159 ;;
+            macos-arm64) name=bun-darwin-aarch64 sum=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 ;;
+          esac
+          curl -sSfL --retry 3 -o bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/$name.zip"
+          echo "$sum  bun.zip" | shasum -a 256 -c -
+          unzip -q bun.zip
+          echo "BUN_FOLDER=$PWD/$name" >> "$GITHUB_ENV"
+      - name: Both programs of each
+        run: |
+          mkdir -p hub/tools home tmp out
+          cp ci/sealed/limited hub/tools/limited
+          chmod 755 hub/tools/limited
+          env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PATH="$BUN_FOLDER:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+            LOKMA="$PWD/hub" SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
+            python3 ci/sealed/compare.py lokma/src/lokma/cut/programs program/lokma out --programs "$PROGRAMS" --plant "$PLANT"
+      - name: Table
+        if: ${{ always() }}
+        run: '[ ! -f out/summary.md ] || head -c 1000000 out/summary.md >> "$GITHUB_STEP_SUMMARY"'
+      - name: Keep what differs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sealed-${{ inputs.system }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 14

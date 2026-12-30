@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Stands in for `tools/limited run <command>` of the hub on a machine of GitHub.
+
+It gives the command `LIMIT_SECONDS` of time, three times as much for a build, and ends it with 124 like `timeout`. After a
+`build --compile` it notes the size of what came out in `SEALED_BUILDS` and, on macOS, whether its signature verifies."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+
+command = sys.argv[2:]
+is_build = "--compile" in command and "--outfile" in command
+seconds = float(os.environ.get("LIMIT_SECONDS", "60")) * (3 if is_build else 1)
+child = subprocess.Popen(command, start_new_session=True)
+try:
+    code = child.wait(seconds)
+except subprocess.TimeoutExpired:
+    code = 124
+try:
+    os.killpg(child.pid, signal.SIGKILL)
+except (ProcessLookupError, PermissionError):
+    pass
+child.wait()
+
+if is_build and code == 0:
+    outfile = command[command.index("--outfile") + 1]
+    if os.path.exists(outfile):
+        built = {"outfile": outfile, "whole": "--no-cut" in command, "size": os.path.getsize(outfile), "signature": None}
+        if sys.platform == "darwin":
+            checked = subprocess.run(["codesign", "--verify", "--strict", outfile], capture_output=True, text=True)
+            built["signature"] = "" if checked.returncode == 0 else checked.stderr.strip() or "codesign failed"
+        with open(os.environ["SEALED_BUILDS"], "a") as log:
+            log.write(json.dumps(built) + "\n")
+
+if code < 0:
+    signal.signal(-code, signal.SIG_DFL)
+    os.kill(os.getpid(), -code)
+sys.exit(code)
