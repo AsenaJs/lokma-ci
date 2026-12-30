@@ -141,7 +141,8 @@ def glibc(found):
 def jit(found, what):
     variables = {"LOKMA_JIT": found[1]} if what == "switch" else {}
     state = last(run([str(lokma), "-p", "process.versions.jit ?? 'none'"], **variables)[1])
-    return (state == "on") == (what == "switch"), f"the JIT is {state}"
+    wanted = found[2] if what == "switch" else found[1] or found[2]
+    return state == wanted, f"the JIT is {state}"
 
 
 def session(_):

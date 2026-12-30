@@ -5,12 +5,12 @@ all	session	`lokma server.ts`
 linux-x64	size plain	`lokma build --compile` \| ([\d.]+) MB
 linux-x64	size evals	([\d.]+) MB for the same program with one `new Function`
 linux-x64	more speaks than plain	carries all languages, ([\d.]+) MB more
-linux-x64 linux-arm64	whole plain --no-trim	`--no-trim` keeps everything
-darwin-arm64	whole plain	On macOS nothing is left out yet
-darwin-arm64	size plain	as large as the whole runtime, ([\d.]+) MB
+all	whole plain --no-trim	`--no-trim` keeps everything
+darwin-arm64	size plain	On macOS `console\.log\("hello"\)` has ([\d.]+) MB
+darwin-arm64	size plain --sealed	MB, and ([\d.]+) MB with `--sealed`
 linux-x64 linux-arm64	glibc	glibc (\d+\.\d+) or newer
-darwin-arm64	jit off	The JIT is off on macOS
-all	jit switch	`LOKMA_JIT=(\w+)` turns it on
+darwin-arm64	jit itself	On macOS the JIT is (on)\b|The JIT is (off) on macOS
+all	jit switch	`LOKMA_JIT=(\w+)` turns it (on|off)\b
 all	elsewhere	Version [\d.]+ is the first one
 all	elsewhere	macOS \d+ or newer on Apple chips
 all	elsewhere	costs \d+ to \d+ ms at each start
@@ -26,6 +26,10 @@ all	elsewhere	\| a whole API request \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
 all	elsewhere	\| validation with zod \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
 all	elsewhere	\| one row from the database \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
 all	elsewhere	\| one row through an ORM \(Drizzle\) \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
+all	elsewhere	\| a short text \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
+all	elsewhere	\| JSON out of the path and the query \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
+all	elsewhere	\| a body validated with zod \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
+all	elsewhere	\| a page in JSX, a table of 30 rows \| [\d,]+ \| [\d,]+ \| [\d.]+ % \|
 all	elsewhere	\| TypeScript's type checker \| [\d.]+ ms \| [\d.]+ ms \|
 all	elsewhere	\| a large zod schema \| [\d.]+ ms \| [\d.]+ ms \|
 all	elsewhere	work inside of JavaScript is [\d.]+(?: to [\d.]+)? times slower

@@ -33,7 +33,7 @@ cat > /start.sh <<'START'
 #!/bin/bash
 set -eu
 ulimit -c 0
-exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all env -i $(env | grep '^BUN_TEST_SERVICE_\|^LOKMA_JIT=\|^LOKMA_JIT2=\|^LOKMA_INLINE=' || true) \
+exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all env -i $(env | grep '^BUN_TEST_SERVICE_\|^LOKMA_JIT=\|^LOKMA_JIT2=\|^LOKMA_INLINE=\|^LOKMA_REHEARSE=' || true) \
   HOME=/home/tester USER=tester PATH=/opt/bun:/usr/bin LANG=C.UTF-8 TERM=xterm-256color TMPDIR=/tmp WIDTH="$(nproc)" "$@"
 START
 chmod 755 /start.sh

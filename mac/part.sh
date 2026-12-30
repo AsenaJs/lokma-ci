@@ -104,6 +104,12 @@ case $part in
     rm -f "$kept/clock"
     is 'rehearsed calls' python3 "$here/plans/turns.py" "$program" "$here/plans" 8
     ;;
+  zones)
+    say='const d = new Date(2024, 0, 1); console.log(d.getTimezoneOffset(), new Date(2024, 6, 1).getTimezoneOffset(), Intl.DateTimeFormat().resolvedOptions().timeZone)'
+    for zone in America/New_York america/new_york AMERICA/NEW_YORK Nowhere/City europe/paris Etc/utc; do
+      for who in "$program" "$stock"; do echo "| $zone | $([ "$who" = "$stock" ] && echo stock || echo lokma) | $(TZ=$zone "$who" -e "$say" 2>&1 | tr '\n' ' ') | $("$who" -e "process.env.TZ = '$zone'; $say" 2>&1 | tr '\n' ' ') |"; done
+    done
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
