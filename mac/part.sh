@@ -118,7 +118,9 @@ case $part in
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     git -C "$source" sparse-checkout add /patches/tinycc/
-    curl -sSfL --retry 3 -o tinycc.tar.gz "https://github.com/oven-sh/tinycc/archive/$commit.tar.gz" && echo "$sum  tinycc.tar.gz" | shasum -a 256 -c - && tar -xzf tinycc.tar.gz || exit 1
+    curl -sSfL --retry 3 -o tinycc.tar.gz "https://github.com/oven-sh/tinycc/archive/$commit.tar.gz" && tar -xzf tinycc.tar.gz || exit 1
+    found=$(cd "tinycc-$commit" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)
+    [ -n "$sum" ] && [ "$found" = "$sum" ] || { echo "the files of TinyCC are $found, pinned are $sum"; exit 1; }
     is 'arguments on the stack' bash "$here/ffi/tinycc.sh" "$PWD/tinycc-$commit" "$kept/tinycc" "$source/patches/tinycc"
     ;;
   numbers)
