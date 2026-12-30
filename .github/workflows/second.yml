@@ -185,6 +185,13 @@ jobs:
               done
               ;;
             programs) cd lokma && bun src/quickjs/tests/jit/run.ts "$program" "$PROGRAMS" ;;
+            show-*)
+              for turn in 1 2 3 4 5 6; do
+                for second in 0 1 2; do
+                  echo "LOKMA_JIT2=$second $(LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=$second "$program" "ci/attacks/attack-${PART#show-}" 2>&1 | tail -3)"
+                done
+              done
+              ;;
             attacks-*-*)
               share=${PART#attacks-}
               bash ci/patch/attack.sh "$program" "${share#*-}" "${share%-*}"
