@@ -1,0 +1,6 @@
+pl many one few few many many many many few many many other one,few,many,other
+ar zero one two few few few many many many many other other zero,one,two,few,many,other
+cy zero one two few other many other other other other other other zero,one,two,few,many,other
+cy ordinal zero one two few many many other other other other other other zero,one,two,few,many,other
+0 plików, 1 plik, 2 pliki, 3 pliki, 5 plików, 6 plików, 11 plików, 12 plików, 22 pliki, 25 plików, 100 plików, 1.5 pliku
+few

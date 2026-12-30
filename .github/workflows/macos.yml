@@ -221,6 +221,13 @@ jobs:
           cp -r ci/hono hono
           bash hono/packages.sh "$PWD/hono"
           python3 ci/hono/run.py hono program/lokma kept/tools/bun/bun exam/hono
+      - name: Programs with languages
+        if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        run: |
+          mkdir -p program
+          cp lokma/build/release/bun program/lokma
+          chmod 755 program/lokma
+          python3 ci/languages/run.py program/lokma exam/languages --bun kept/tools/bun/bun
       - name: Signed again, as somebody does who gives a program to others
         if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         run: |
