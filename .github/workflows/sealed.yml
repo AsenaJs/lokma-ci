@@ -1,58 +1,32 @@
 name: Sealed programs
 
-run-name: sealed, ${{ inputs.system }}, program of run ${{ inputs.run }}, ${{ inputs.programs }}${{ inputs.plant && format(', planted {0}', inputs.plant) || '' }}
+run-name: sealed try, linux-x64, run 52803049390
 
 on:
-  workflow_dispatch:
-    inputs:
-      system:
-        type: choice
-        options: [macos-arm64, linux-arm64, linux-x64]
-        required: true
-      run:
-        description: Number of the run that keeps the program lokma
-        type: string
-        required: true
-      artifact:
-        description: Name of the artifact with a package or a bare lokma; empty takes the package of the system
-        type: string
-        default: ''
-      commit:
-        description: Branch or commit of AsenaJs/lokma that the programs are taken from
-        type: string
-        default: trial/0.1.3-sealed
-        required: true
-      programs:
-        description: all, or beginnings of names separated by spaces, such as A/ipc G/ a13-
-        type: string
-        default: all
-        required: true
-      plant:
-        description: One name whose expected output is made wrong, to see the run fail
-        type: string
-        default: ''
+  push:
+    branches: [sealed-try]
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: sealed-${{ inputs.system }}
+  group: sealed-${{ 'linux-x64' }}
   cancel-in-progress: false
 
 jobs:
   sealed:
-    name: sealed ${{ inputs.system }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[inputs.system] }}
+    name: sealed ${{ 'linux-x64' }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')['linux-x64'] }}
     timeout-minutes: 120
     defaults:
       run:
         shell: bash
     env:
-      SYSTEM: ${{ inputs.system }}
-      COMMIT: ${{ inputs.commit }}
-      PROGRAMS: ${{ inputs.programs }}
-      PLANT: ${{ inputs.plant }}
+      SYSTEM: ${{ 'linux-x64' }}
+      COMMIT: ${{ 'trial/0.1.3-sealed' }}
+      PROGRAMS: ${{ 'all' }}
+      PLANT: ${{ 'G/wasm-from-bytes' }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -69,9 +43,9 @@ jobs:
       - name: The program lokma
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: ${{ inputs.artifact || format('package-{0}', inputs.system) }}
+          name: ${{ '' || format('package-{0}', 'linux-x64') }}
           path: kept
-          run-id: ${{ inputs.run }}
+          run-id: ${{ '52803049390' }}
           github-token: ${{ github.token }}
       - name: Unpack it
         run: bash ci/sealed/program.sh kept "$SYSTEM" program
@@ -101,7 +75,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: sealed-${{ inputs.system }}
+          name: sealed-${{ 'linux-x64' }}
           path: out
           if-no-files-found: ignore
           retention-days: 14
