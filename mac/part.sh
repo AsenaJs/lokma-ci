@@ -4,6 +4,11 @@ part=$1 program=$2 stock=$3 source=$4 kept=$5
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$kept"
 export BUN_ENABLE_CRASH_REPORTING=0 DO_NOT_TRACK=1 NO_COLOR=1
+if [[ $part == *,* ]]; then
+  bad=0
+  for one in ${part//,/ }; do bash "$0" "$one" "$2" "$3" "$4" "$5/$one" || bad=1; done
+  exit $bad
+fi
 wrong=0
 is() {
   local name=$1
@@ -56,6 +61,8 @@ case $part in
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
     is numbers python3 "$here/prices.py" "$program" "$kept"
     ;;
+  asks) bash "$here/../probe/mac-rights.sh" "$here/../probe/mac-rights.c" ;;
+  jit) bash "$here/../patch/second.sh" "$source" - plain-jit+jit_threads 0 || wrong=1 ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
   suite-*)
     IFS=- read -r _ share shares <<< "$part"

@@ -19,7 +19,7 @@ on:
         required: true
       label:
         type: choice
-        options: [macos-latest, macos-15, ubuntu-24.04-arm]
+        options: [macos-latest, macos-15, macos-14, macos-26, ubuntu-24.04-arm]
         default: macos-15
 
 permissions:
@@ -52,10 +52,10 @@ jobs:
       - name: Source
         run: bash ci/patch/source.sh "$COMMIT" lokma
       - name: Compiler and Bun
-        if: ${{ startsWith(matrix.part, 'units') }}
+        if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') }}
         run: bash ci/patch/compiler.sh
       - name: Package and Bun beside it
-        if: ${{ inputs.run != '' && !startsWith(matrix.part, 'units') }}
+        if: ${{ inputs.run != '' && !(contains(matrix.part, 'units') || contains(matrix.part, 'jit')) }}
         run: |
           sums=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159
           system=linux-arm64 bun=bun-linux-aarch64
