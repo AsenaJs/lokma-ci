@@ -1,0 +1,5 @@
+test/js/node/worker_threads/worker_threads.test.ts|ignore a WebAssembly GC reference
+test/js/bun/perf/linker-order.test.ts|unchanged in an executable
+test/js/bun/jsc/heapStats-mimalloc.test.ts|takes no memory for an untouched
+test/js/node/http/node-http.test.ts|accessors return undefined for non-socket receivers
+test/js/node/http/node-https-server.test.ts|does not load node:tls until

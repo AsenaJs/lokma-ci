@@ -43,6 +43,16 @@ one() {
     "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$out/$name.tsv" --failures "$out/$name.failures" > "$out/$name.log" 2>&1
   echo "$name: $(grep 'cases pass' "$out/$name.log" || tail -3 "$out/$name.log")"
 }
+if [ -n "${LOOK:-}" ]; then
+  while IFS='|' read -r file name; do
+    for who in bun-lokma bun; do
+      echo "== $who, $file, $name"
+      (cd "$root/bun" && env -i HOME="$HOME/tester/home" USER="$USER" PATH="$root/bin:$node:$python:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 TMPDIR=/tmp NO_COLOR=1 BUN_ENABLE_CRASH_REPORTING=0 \
+        "$root/bin/timeout" 90 "$root/bin/$who" test "./$file" -t "$name" 2>&1 | grep -v '^(skip)\|^(todo)\|^$' | cut -c1-400 | tail -70)
+    done
+  done <<< "$LOOK"
+  exit 0
+fi
 echo "the tests see the JIT $(env -i "$root/bin/bun-lokma" -p process.versions.jit), with LOKMA_JIT=0 $(env -i LOKMA_JIT=0 "$root/bin/bun-lokma" -p process.versions.jit)"
 began=$SECONDS
 one on on "$out/part.list" 3

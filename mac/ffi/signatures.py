@@ -42,7 +42,11 @@ for n in range(count):
         fixed = [rng.choice(list(STRUCTS)) if rng.random() < 0.3 else t for t in fixed]
     if olds:
         fixed, more = [rng.choice(["int32_t", "int32_t", "double", "int64_t", "void *"]) for _ in range(rng.randint(1, 22))], []
-    names = ", ".join(f"{t} a{i}" for i, t in enumerate(fixed))
+    kr = olds and rng.random() < 0.6
+    passed = fixed
+    if kr:
+        passed, fixed = fixed, [rng.choice(BEFORE[t]) for t in fixed]
+    names = ", ".join(f"a{i}" if kr else f"{t} a{i}" for i, t in enumerate(fixed))
     result = rng.choice(list(TYPES))
     body = "got_count = 0; " + " ".join(note(t, f"a{i}") for i, t in enumerate(fixed))
     if more:
@@ -50,9 +54,13 @@ for n in range(count):
     text, back = value(result)
     signature = f"{result} take_{n}({names}{', ...' if more else ''})"
     declare.append(f"{result} take_{n}();" if olds else signature + ";")
-    take.append(f"{signature} {{ {body} return {text}; }}")
-    given = [rng.choice(BEFORE[t]) for t in fixed] if olds else fixed + more
-    values = [value(t) for t in given]
+    take.append(f"{signature} {' '.join(f'{t} a{i};' for i, t in enumerate(fixed)) if kr else ''} {{ {body} return {text}; }}")
+    if kr:
+        values = [value(t) for t in fixed]
+        given = [rng.choice(both) for both in zip(fixed, passed)]
+    else:
+        given = [rng.choice(BEFORE[t]) for t in fixed] if olds else fixed + more
+        values = [value(t) for t in given]
     wanted = flat([v for _, v in values])
     want = ", ".join(f"{v}ull" for v in wanted)
     give.append(f"{{ static const uint64_t want[] = {{ {want}, {back}ull }}; {' '.join(f'{t} v{i} = {x};' for i, (t, (x, _)) in enumerate(zip(given, values))) if olds else ''} {result} r = take_{n}({', '.join(f'v{i}' if olds else x for i, (x, _) in enumerate(values))}); {note(result, 'r')} check({n}, {len(wanted) + 1}, want); }}")
