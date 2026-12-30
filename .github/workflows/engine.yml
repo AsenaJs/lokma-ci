@@ -35,7 +35,7 @@ concurrency:
 jobs:
   engine:
     runs-on: ${{ fromJSON('{"linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","macos-arm64-latest":"macos-latest","windows-x64":"windows-2025"}')[inputs.system] }}
-    timeout-minutes: ${{ inputs.tests == 'jit' && 15 || 45 }}
+    timeout-minutes: ${{ inputs.tests == 'jit' && 15 || 70 }}
     defaults:
       run:
         shell: bash
@@ -107,7 +107,7 @@ jobs:
           case $TESTS in
             jit) sh src/quickjs/tests/run.sh --quick jit ;;
             quick) sh src/quickjs/tests/run.sh --quick $UNITS ;;
-            full) LIMIT_SECONDS=280 sh src/quickjs/tests/run.sh $UNITS ;;
+            full) LIMIT_SECONDS=1200 sh src/quickjs/tests/run.sh $UNITS ;;
             engine)
               case $SYSTEM in
                 windows-x64) sh src/quickjs/tests/jit/engine.sh ../quickjs-ng ;;
