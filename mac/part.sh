@@ -128,6 +128,7 @@ case $part in
     grep -h '^(fail)' "$kept"/turn.*.* | sed 's/ \[.*//' | sort | uniq -c
     grep -l '^(fail)' "$kept"/turn.*.* | sed 's/.*\.//' | sort | uniq -c
     ;;
+  bodies) bash "$here/bodies/run.sh" "$program" "$stock" "$kept" ;;
   tinycc)
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
