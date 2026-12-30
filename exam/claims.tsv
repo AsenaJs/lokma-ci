@@ -5,9 +5,9 @@ all	session	`lokma server.ts`
 linux-x64	size plain	`lokma build --compile` \| ([\d.]+) MB
 linux-x64	size evals	([\d.]+) MB for the same program with one `new Function`
 linux-x64	more speaks than plain	carries all languages, ([\d.]+) MB more
-linux-x64 linux-arm64	whole plain --no-trim	`--no-trim` keeps everything
-darwin-arm64	whole plain	On macOS nothing is left out yet
-darwin-arm64	size plain	as large as the whole runtime, ([\d.]+) MB
+all	whole plain --no-trim	`--no-trim` keeps everything
+darwin-arm64	size plain	On macOS `console\.log\("hello"\)` has ([\d.]+) MB
+darwin-arm64	size plain --sealed	MB, and ([\d.]+) MB with `--sealed`
 linux-x64 linux-arm64	glibc	glibc (\d+\.\d+) or newer
 darwin-arm64	jit itself	On macOS the JIT is (on)\b|The JIT is (off) on macOS
 all	jit switch	`LOKMA_JIT=(\w+)` turns it (on|off)\b
