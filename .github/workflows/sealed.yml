@@ -1,6 +1,6 @@
 name: Sealed programs
 
-run-name: sealed try, linux-x64, run 52803049390
+run-name: sealed try, macos-arm64, run 52793699268
 
 on:
   push:
@@ -11,22 +11,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: sealed-${{ 'linux-x64' }}
+  group: sealed-${{ 'macos-arm64' }}
   cancel-in-progress: false
 
 jobs:
   sealed:
-    name: sealed ${{ 'linux-x64' }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')['linux-x64'] }}
+    name: sealed ${{ 'macos-arm64' }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')['macos-arm64'] }}
     timeout-minutes: 120
     defaults:
       run:
         shell: bash
     env:
-      SYSTEM: ${{ 'linux-x64' }}
+      SYSTEM: ${{ 'macos-arm64' }}
       COMMIT: ${{ 'trial/0.1.3-sealed' }}
-      PROGRAMS: ${{ 'A/fetch B/ F/ G/ C/mark' }}
-      PLANT: ${{ 'G/wasm-from-bytes' }}
+      PROGRAMS: ${{ 'all' }}
+      PLANT: ${{ '' }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -43,9 +43,9 @@ jobs:
       - name: The program lokma
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: ${{ '' || format('package-{0}', 'linux-x64') }}
+          name: ${{ '' || format('package-{0}', 'macos-arm64') }}
           path: kept
-          run-id: ${{ '52803049390' }}
+          run-id: ${{ '52793699268' }}
           github-token: ${{ github.token }}
       - name: Unpack it
         run: bash ci/sealed/program.sh kept "$SYSTEM" program
@@ -81,7 +81,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: sealed-${{ 'linux-x64' }}
+          name: sealed-${{ 'macos-arm64' }}
           path: out
           if-no-files-found: ignore
           retention-days: 14

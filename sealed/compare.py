@@ -109,8 +109,10 @@ class Both(cases_set.Runner):
                 verdict, note = "same", ""
             else:
                 outcome = cases_set.judge(case, build, cut, whole)
-                error_differs = outcome.came == "same" and case.expected.startswith("same")
-                if outcome.result == "wrong" or error_differs:
+                error_differs = outcome.came == "same"
+                if error_differs:
+                    verdict = "different" if case.expected.startswith("same") else "on purpose"
+                elif outcome.result == "wrong":
                     verdict = "different"
                 else:
                     verdict = "known fault" if outcome.result == "still red" else "on purpose"
