@@ -1,6 +1,6 @@
 name: Sealed programs
 
-run-name: sealed try, macos-arm64, run 52793699268
+run-name: sealed try, macos-arm64, run 52804018973
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
       SYSTEM: ${{ 'macos-arm64' }}
       COMMIT: ${{ 'trial/0.1.3-sealed' }}
       PROGRAMS: ${{ 'all' }}
-      PLANT: ${{ '' }}
+      PLANT: ${{ 'G/wasm-from-bytes' }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -45,7 +45,7 @@ jobs:
         with:
           name: ${{ '' || format('package-{0}', 'macos-arm64') }}
           path: kept
-          run-id: ${{ '52793699268' }}
+          run-id: ${{ '52804018973' }}
           github-token: ${{ github.token }}
       - name: Unpack it
         run: bash ci/sealed/program.sh kept "$SYSTEM" program
