@@ -203,6 +203,34 @@ jobs:
       - name: Sealed programs
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
+      - name: An older package, whose programs have a hole in their last segment
+        if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-macos-arm64
+          path: older
+          run-id: '52818802673'
+          github-token: ${{ github.token }}
+      - name: Programs with Hono and zod
+        if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        run: |
+          mkdir -p program exam
+          cp lokma/build/release/bun program/lokma
+          chmod 755 program/lokma
+          cp -r ci/hono hono
+          bash hono/packages.sh "$PWD/hono"
+          python3 ci/hono/run.py hono program/lokma kept/tools/bun/bun exam/hono
+      - name: Signed again, as somebody does who gives a program to others
+        if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        run: |
+          mkdir -p program
+          cp lokma/build/release/bun program/lokma
+          chmod 755 program/lokma
+          [ ! -d older ] || tar -xzf older/*lokma-darwin-arm64-*.tgz -C older
+          old=older/package/bin/lokma
+          [ ! -f "$old" ] || chmod 755 "$old"
+          bash ci/release/sign-again.sh "$PWD/program/lokma" "$PWD/lokma/entitlements.plist" "$([ ! -f "$old" ] || echo "$PWD/$old")"
       - name: The programs of the cut, each with and without it
         if: ${{ always() && inputs.exam_of_cut && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         timeout-minutes: 100
