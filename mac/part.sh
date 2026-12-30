@@ -17,7 +17,7 @@ is() {
 }
 within() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 units() {
-  ASAN_OPTIONS=handle_abort=1 LIMIT_SECONDS=900 JIT2=0 sh "$source/src/quickjs/tests/run.sh" "$@" 2>&1 | tee "$kept/units.txt"
+  LIMIT_SECONDS=900 JIT2=0 sh "$source/src/quickjs/tests/run.sh" "$@" 2>&1 | tee "$kept/units.txt"
   grep -a '^ok' "$kept/units.txt" | grep -c 'checks, 0 failures' | sed 's/$/ are right/'
   if grep -a '^FAIL  \|^skip  the JIT' "$kept/units.txt" || ! grep -a -q '^ok' "$kept/units.txt"; then wrong=1; fi
 }
