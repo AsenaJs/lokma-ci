@@ -133,7 +133,7 @@ jobs:
           run-id: ${{ inputs.release }}
           github-token: ${{ github.token }}
       - name: Compiler and Bun
-        if: ${{ contains(matrix.part, 'programs') || contains(matrix.part, 'small') }}
+        if: ${{ contains(matrix.part, 'programs') || contains(matrix.part, 'small') || contains(matrix.part, 'zones') || contains(matrix.part, 'deep') }}
         run: bash ci/patch/compiler.sh
       - name: quickjs-ng and test262
         if: ${{ contains(matrix.part, 'small') }}
@@ -185,6 +185,8 @@ jobs:
               done
               ;;
             programs) cd lokma && bun src/quickjs/tests/jit/run.ts "$program" "$PROGRAMS" ;;
+            zones) bash ci/patch/zones.sh "$program" ;;
+            deep) bash ci/patch/deep.sh "$program" ;;
             reloads) bash ci/patch/reloads.sh "$program" lokma 400 ;;
             show-*)
               for turn in 1 2 3 4 5 6; do
