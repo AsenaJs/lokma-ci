@@ -7,40 +7,33 @@ permissions:
   contents: read
   actions: read
 
+env:
+  COMMIT: 7d98d071e9da5debbe599192bf4ffe203b77d749
+
 jobs:
-  plans:
+  test262:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { system: linux-arm64, on: ubuntu-24.04-arm, run: '52791345626' }
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 12
+        setting: ['LOKMA_JIT=1 LOKMA_REHEARSE=0', 'LOKMA_JIT=1 LOKMA_REHEARSE=2', 'LOKMA_JIT=0 LOKMA_REHEARSE=2', 'LOKMA_JIT=40 LOKMA_REHEARSE=1']
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
     env:
-      SYSTEM: ${{ matrix.system }}
-      RUN_ID: ${{ matrix.run }}
-      GH_TOKEN: ${{ github.token }}
+      SETTING: ${{ matrix.setting }}
     steps:
       - run: |
-          git init -q ci
-          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          git -C ci checkout -q FETCH_HEAD
-          bash ci/suite/program.sh work
-          p=$PWD/work/bun-lokma
-          export BUN_ENABLE_CRASH_REPORTING=0
-          lscpu | grep -E 'Model name|^CPU\(s\)'
-          for round in 1 2 3 4 5 6; do
-            for setting in 0 1 2 7; do
-              echo "$setting $(LOKMA_REHEARSE=$setting "$p" ci/probe/plans.js)"
-            done
-          done | tee said.txt
-          python3 - <<'P'
-          import json, statistics as M
-          r = {}; said = set()
-          for l in open('said.txt'):
-              k, t = l.split(' ', 1); d = json.loads(t); said.add(d['said']); r.setdefault(k, []).append(d)
-          for w in ('same', 'never'):
-              base = M.median(d[w] for d in r['0'])
-              for k in r: v = [d[w] for d in r[k]]; print(f"{w:6s} LOKMA_REHEARSE={k}: median {M.median(v):.3f} us, least {min(v):.3f}, most {max(v):.3f}, {100 * (M.median(v) / base - 1):+.1f} %")
-          print('answers are the same' if len(said) == 1 else 'ANSWERS DIFFER')
-          P
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang-23 lld-23 llvm-23
+          at() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD; }
+          at ng https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3
+          at ng/test262 https://github.com/tc39/test262.git "$(git -C ng ls-tree HEAD test262 | awk '{ print $3 }')"
+          git init -q lokma && cd lokma && git remote add origin https://github.com/AsenaJs/lokma.git && git sparse-checkout set --no-cone /src/quickjs/ && git fetch -q --depth 1 --filter=blob:none origin "$COMMIT" && git checkout -q FETCH_HEAD && cd ..
+          mkdir w && cp -r lokma/src/quickjs/{jit,jit2,plans} w/ && mkdir w/engine && cp ng/*.[ch] w/engine/ && cp -r ng/gen w/engine/ && cp lokma/src/quickjs/engine/*.[ch] w/engine/
+          cd w/engine
+          /usr/lib/llvm-23/bin/clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD -DLOKMA_JIT -DLOKMA_PLANS -DP_COUNTS -DJS_KEEPS_SHAPES=true -I. -o ../run run-test262.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread -ldl
+          cd ../../ng
+          env $SETTING ../w/run -m -c test262.conf -t 4 -a > ../log 2>&1 || true
+          echo "SAID $SETTING: $(grep -a -o 'Result: .*' ../log | tail -1)"
+          grep -a -E '^test262/[^ ]*\.js:[0-9]+: (strict mode: )?(unexpected|expected) error' ../log | sed 's/\.js:.*/.js/' | LC_ALL=C sort -u | tee ../fails | wc -l
+          echo "SAID fails $(md5sum < ../fails)"
