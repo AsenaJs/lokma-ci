@@ -11,6 +11,10 @@ on:
       label:
         type: string
         default: macos-latest
+      trimmable:
+        description: The trimmable link, whose tables `--trim` and `--sealed` need
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       commit:
@@ -24,9 +28,13 @@ on:
         options: [macos-latest, macos-15]
         default: macos-latest
       trimmable:
-        description: The trimmable link, whose tables a cut needs. It keeps what the linker was given as an artifact
+        description: The trimmable link, whose tables `--trim` and `--sealed` need. Every release has it
         type: boolean
-        default: false
+        default: true
+      keep_link:
+        description: Keep what the linker was given and made as an artifact
+        type: boolean
+        default: true
       only_rust:
         description: Only the half on Linux, for a run on a Mac later
         type: boolean
@@ -36,15 +44,15 @@ on:
         type: string
         default: ''
       x64_run:
-        description: Number of a run with the package and the names for Linux x64, for the comparison of what a cut keeps
+        description: Number of a run with the package and the names for Linux x64 of the same commit, for the comparison of what a cut keeps; empty leaves it out
         type: string
-        default: '52820922592'
+        default: ''
       package_run:
-        description: Number of a run whose package is examined, with nothing built. The commit has to be that of the package
+        description: Number of a run whose package is examined or compared, with nothing built. The commit has to be that of the package
         type: string
         default: ''
       exam_of_cut:
-        description: With the trimmable link, build and run all programs of the cut, with and without it. About 40 minutes
+        description: Build and run all programs of the cut, with and without it, on a second Mac. About 40 minutes
         type: boolean
         default: false
 
@@ -244,11 +252,25 @@ jobs:
       - name: Sealed programs
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
+      - name: Programs with languages
+        if: ${{ always() && inputs.trimmable && steps.build.outcome == 'success' }}
+        run: python3 ci/languages/run.py "$PWD/out/lokma" exam/languages --bun kept/tools/bun/bun
+      - name: Signed again, as somebody does who gives a program to others
+        if: ${{ always() && inputs.trimmable && steps.build.outcome == 'success' }}
+        run: bash ci/release/sign-again.sh "$PWD/out/lokma" "$PWD/lokma/entitlements.plist"
+      - name: Keep what differs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: programs-macos-arm64
+          path: exam
+          if-no-files-found: ignore
+          retention-days: 14
       - name: What the linker was given and made
-        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
+        if: ${{ always() && inputs.keep_link && steps.build.outcome != 'skipped' }}
         run: bash ci/release/macos.sh link-inputs
       - name: Keep it
-        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
+        if: ${{ always() && inputs.keep_link && steps.build.outcome != 'skipped' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: link-macos-arm64
@@ -275,7 +297,7 @@ jobs:
   exam:
     name: exam of the cut on a Mac
     needs: [rust, build]
-    if: ${{ !cancelled() && (inputs.package_run || (inputs.exam_of_cut && needs.build.result != 'skipped')) }}
+    if: ${{ !cancelled() && inputs.exam_of_cut && (inputs.package_run || needs.build.result != 'skipped') }}
     runs-on: ${{ inputs.label }}
     timeout-minutes: 180
     defaults:
@@ -364,55 +386,11 @@ jobs:
           retention-days: 14
 
   kept:
-    name: keeps the same as Linux x64
     needs: [rust, build]
-    if: ${{ !cancelled() && inputs.trimmable && needs.build.result != 'skipped' }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    env:
-      COMMIT: ${{ needs.rust.outputs.commit || inputs.commit }}
-    steps:
-      - name: Scripts of this workflow
-        run: |
-          git init -q ci
-          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          git -C ci checkout -q FETCH_HEAD
-      - name: Source
-        run: bash ci/release/source.sh "$COMMIT" "$PWD/lokma"
-      - name: Tools of an earlier run
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: kept/tools
-          key: tools-1-linux-x64-${{ hashFiles('lokma/scripts/build/ci-images/spec.ts') }}
-          fail-on-cache-miss: true
-      - name: The tool
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with:
-          name: kept-tool
-          path: tool
-          run-id: ${{ inputs.rust_run || github.run_id }}
-          github-token: ${{ github.token }}
-      - name: The program for macOS
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with:
-          pattern: '{package,names}-macos-arm64'
-          path: here
-      - name: The program for Linux x64
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with:
-          pattern: '{package,names}-linux-x64'
-          path: there
-          run-id: ${{ inputs.x64_run }}
-          github-token: ${{ github.token }}
-      - name: What each program keeps on both
-        run: |
-          for side in here there; do tar -xzf "$(find "$side" -name '*lokma-*.tgz' | head -n 1)" -C "$side"; done
-          chmod 755 tool/kept there/package/bin/lokma
-          names() { find "$1" -name names.gz; }
-          export LOKMA=$PWD PATH="$PWD/kept/tools/llvm/bin:$PWD/kept/tools/bun:$PATH"
-          python3 lokma/src/lokma/cut/programs/systems.py \
-            here/package/bin/lokma "$(names here)" there/package/bin/lokma "$(names there)" \
-            --tool tool/kept --words words --lokma there/package/bin/lokma
+    if: ${{ !cancelled() && inputs.x64_run && (inputs.package_run || needs.build.result != 'skipped') }}
+    uses: ./.github/workflows/kept.yml
+    with:
+      commit: ${{ needs.rust.outputs.commit || inputs.commit }}
+      run: ${{ inputs.package_run }}
+      tool_run: ${{ inputs.rust_run || inputs.package_run }}
+      x64_run: ${{ inputs.x64_run }}

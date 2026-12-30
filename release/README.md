@@ -18,7 +18,9 @@
 | `linux.sh pack` | The package for npm, with `packages/lokma/pack.ts` of the source |
 | `profile_for.py` | Makes a profile of one system fit the build of another one: the build gives every crate a hash that names the system, and it stands in every symbol of Rust. macOS is built on an Intel Mac, where the program cannot run and record, so it takes the last profile of Linux arm64 |
 | `macos.yml` | The build for macOS as a workflow of its own: Rust in a job on Linux, the rest on a Mac with an Apple chip. `release.yml` calls it |
-| `macos.sh prepare`, `build`, `pack` | The build for macOS arm64, made on a Mac with an Intel processor and its own Xcode. `prepare` and `pack` as on Linux |
+| `macos.sh prepare`, `build`, `pack` | The build for macOS arm64, made on a Mac with an Apple chip and its own Xcode. The link is trimmable as on Linux, so `--trim` and `--sealed` work there. `prepare` and `pack` as on Linux |
+| `sealed-macos.sh`, `sign-again.sh`, `../languages/run.py` | After every build for macOS: small programs cut in three orders, programs with languages against the stock Bun, and programs that `codesign` signs again, also with the hardened runtime |
+| `kept.yml` | Whether each program of the cut keeps the same parts on macOS as on Linux x64. A run of `all` ends without the job `packages` when one does not. `macos.sh kept-tool` makes the tool for it |
 | `exam.sh` | Unpacks the package on a clean machine and starts `exam/run.sh` with the program in it |
 
 Bun 1.5.0 builds Lokma: the data for languages and dates come out of the Bun that builds, so another version is another Lokma.
