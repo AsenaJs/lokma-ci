@@ -52,7 +52,7 @@ jobs:
       - name: Source
         run: bash ci/patch/source.sh "$COMMIT" lokma
       - name: Compiler and Bun
-        if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named') }}
+        if: ${{ contains(matrix.part, 'units') || contains(matrix.part, 'jit') || contains(matrix.part, 'named') || contains(matrix.part, 'walks') }}
         run: bash ci/patch/compiler.sh
       - name: Package and Bun beside it
         if: ${{ inputs.run != '' }}

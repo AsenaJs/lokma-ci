@@ -93,6 +93,28 @@ case $part in
     ;;
   asks) bash "$here/../probe/mac-rights.sh" "$here/../probe/mac-rights.c" ;;
   jit) units jit jit_threads ;;
+  walks-*)
+    (cd "$here/../.." && [ -d walks-source ] || bash ci/patch/source.sh "${part#walks-}" walks-source) || wrong=1
+    from=$(cd "$here/../../walks-source" && pwd) upstream=$here/../../quickjs-ng work=$(mktemp -d)
+    [ -d "$upstream" ] || { git init -q "$upstream" && git -C "$upstream" fetch -q --depth 1 https://github.com/quickjs-ng/quickjs.git 664effea99bd2d0dcb22e7359e10c724dedf10f3 && git -C "$upstream" checkout -q FETCH_HEAD; } || wrong=1
+    mkdir "$work/engine"
+    cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
+    cp "$from"/src/quickjs/engine/*.[ch] "$work/engine/"
+    for folder in jit jit2 wasm plans; do [ ! -d "$from/src/quickjs/$folder" ] || cp -R "$from/src/quickjs/$folder" "$work/$folder"; done
+    printf '%s\n' 'globalThis.process ??= { argv: ["", "", ...scriptArgs.slice(-2)], env: {}, exit(n) { std.exit(n); }, version: "", versions: {}, on() {}, stdout: { write: s => std.out.puts(s) } };' > "$work/before.js"
+    is 'the shell is built' bash -c 'cd "$1/engine" && clang -O2 -g1 -fno-omit-frame-pointer -std=gnu17 -D_GNU_SOURCE -funsigned-char -w -DJ2_HAS_WRITER -DQUICKJS_NG_BUILD -DLOKMA_JIT -DJS_KEEPS_SHAPES=true -DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD -I. -o ../ask qjs.c gen/repl.c gen/standalone.c quickjs.c quickjs-libc.c libregexp.c libunicode.c dtoa.c -lm -lpthread' _ "$work"
+    tests=$from/src/quickjs/tests/jit
+    LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 LOKMA_JIT2_LOG=$kept/walked.log within 300 "$work/ask" --std -I "$work/before.js" "$tests/walked.js" > "$kept/walked.txt" 2>&1
+    is 'walked.js' grep -q -x 'every walk finds its names' "$kept/walked.txt"
+    is 'functions are compiled' grep -a -q '^code' "$kept/walked.log"
+    for first in $(seq 0 50 950); do
+      LOKMA_JIT=0 within 120 "$work/ask" --std -I "$work/before.js" "$tests/walks.js" $first 50 > "$kept/walks.$first.0" 2>&1
+      LOKMA_JIT=1 LOKMA_INLINE=2 LOKMA_JIT2=2 within 120 "$work/ask" --std -I "$work/before.js" "$tests/walks.js" $first 50 > "$kept/walks.$first.2" 2>&1
+      is "walks.js $first, $(wc -l < "$kept/walks.$first.0" | tr -d ' ') lines" cmp "$kept/walks.$first.0" "$kept/walks.$first.2"
+    done
+    LIMIT_SECONDS=1200 JIT2=only sh "$from/src/quickjs/tests/run.sh" jit 2>&1 | tee "$kept/unit.txt"
+    grep -a -q '^ok    jit (asan_jit2)' "$kept/unit.txt" || wrong=1
+    ;;
   named-*) names=${part#named-}; units ${names//+/ } ;;
   exam) is exam bash -c 'cd "$1" && bash ci/release/exam.sh macos-arm64' _ "$(cd "$here/../.." && pwd)" ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
