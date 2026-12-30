@@ -1,0 +1,12 @@
+Mittwoch, 30. Dezember 2026 um 16:04:05 Mitteleuropäische Normalzeit
+mercredi 30 décembre 2026 à 15:04:05 temps universel coordonné
+30. Dezember 2026 um 16:04:05 MEZ
+30 décembre 2026 à 15:04:05 TU
+30.12.2026, 16:04:05
+30 déc. 2026, 15:04:05
+30.12.26, 16:04
+30/12/2026 15:04
+30. Dezember 2026 – 2. Januar 2027
+[{"type":"weekday","value":"mer."},{"type":"literal","value":" "},{"type":"month","value":"D"},{"type":"literal","value":" "},{"type":"year","value":"2026"},{"type":"literal","value":" "},{"type":"era","value":"après Jésus-Christ"}]
+vorgestern | gestern | heute | morgen | in 3 Tagen vor 5 Quartalen
+30 décembre 0:04:05 Japanische Normalzeit

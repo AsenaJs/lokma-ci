@@ -1,0 +1,62 @@
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { run, say, show } from "./show";
+type Env = { Variables: { who: string }; Bindings: { TOKEN: string } };
+const app = new Hono<Env>();
+app.use(async (c, next) => { c.set("who", "me"); await next(); });
+app.get("/text", c => c.text("çay ☕ 🍵"));
+app.get("/json", c => c.json({ a: 1, d: new Date(0), u: undefined, n: [undefined, NaN, -0], s: "\u2028<é>" }));
+app.get("/html", c => c.html("<p>x</p>"));
+app.get("/body", c => c.body(new Uint8Array([1, 2, 250]), 201, { "x-a": "1", "content-type": "application/x-thing" }));
+app.get("/null", c => c.body(null, 204));
+app.get("/redirect", c => c.redirect("/a b/ü?x=1#y"));
+app.get("/redirect301", c => c.redirect("https://example.com/", 301));
+app.get("/headers", c => { c.header("x-one", "1"); c.header("x-one", "2", { append: true }); c.header("set-cookie", "a=1", { append: true }); c.header("set-cookie", "b=2", { append: true }); c.status(202); return c.text("h", { headers: { "x-two": "z" } }); });
+app.get("/var", c => c.json({ who: c.var.who, get: c.get("who"), env: c.env?.TOKEN ?? null }));
+app.get("/new", c => c.newResponse("raw", 418, { "x-t": "pot" }));
+app.get("/res", () => new Response("plain", { status: 299, statusText: "Odd", headers: { b: "2", a: "1" } }));
+app.get("/resjson", () => Response.json({ a: 1 }, { status: 201 }));
+app.get("/throw", () => { throw new Error("broken"); });
+app.get("/throw-string", () => { throw "a string"; });
+app.get("/async-throw", async () => { await 1; throw new TypeError("later"); });
+app.get("/http", () => { throw new HTTPException(401, { message: "no", cause: new Error("why") }); });
+app.get("/http-res", () => { throw new HTTPException(403, { res: new Response("own", { headers: { "x-own": "1" } }) }); });
+app.get("/nothing", (() => {}) as any);
+app.get("/render", c => { c.setRenderer(((x: any) => c.html(`<main>${x}</main>`)) as any); return (c.render as any)("in"); });
+app.get("/res-set", async (c, next) => { c.res = new Response("set", { headers: { "x-s": "1" } }); c.res.headers.append("x-s", "2"); await next(); });
+app.get("/req", c => c.json({ url: c.req.url, path: c.req.path, method: c.req.method, h: c.req.header("X-Thing"), all: c.req.header() }));
+app.post("/echo-text", async c => c.text(await c.req.text()));
+app.post("/echo-json", async c => c.json(await c.req.json()));
+app.post("/twice", async c => c.json([await c.req.text(), await c.req.json(), (await c.req.arrayBuffer()).byteLength, await (await c.req.blob()).text()]));
+app.post("/form", async c => { const b = await c.req.parseBody(); return c.json(Object.fromEntries(await Promise.all(Object.entries(b).map(async ([k, v]) => [k, v instanceof File ? [v.name, v.type, v.size, await v.text()] : v])))); });
+app.post("/form-all", async c => c.json(await c.req.parseBody({ all: true })));
+app.post("/form-dot", async c => c.json(await c.req.parseBody({ dot: true })));
+app.post("/formdata", async c => { const f = await c.req.formData(); return c.json([...f].map(([k, v]) => [k, typeof v === "string" ? v : v.name])); });
+app.onError((e, c) => {
+  if (e instanceof HTTPException) { const r = e.getResponse(); r.headers.set("x-by", "onError"); return r; }
+  return c.json({ name: e.name, message: e.message, isError: e instanceof Error }, 500);
+});
+const form = () => { const f = new FormData(); f.append("a", "1"); f.append("a", "2"); f.append("k[]", "x"); f.append("o.p.q", "deep"); f.append("file", new File(["content ü"], "ad ı.txt", { type: "text/plain" })); return f; };
+await run("context", async () => {
+  for (const p of ["/text", "/json", "/html", "/body", "/null", "/redirect", "/redirect301", "/headers", "/new", "/res", "/resjson", "/throw", "/throw-string", "/async-throw", "/http", "/http-res", "/nothing", "/render", "/res-set", "/none"]) await show(p, (async () => app.request(p))());
+  await show("/var", app.request("/var", undefined, { TOKEN: "t" }));
+  await show("/req", app.request("http://a.example:81/req?x=1#h", { headers: { "X-Thing": "v", "x-thing": "w", cookie: "a=b" } }));
+  await show("/req Request", app.request(new Request("http://b.example/req", { headers: [["a", "1"], ["a", "2"]] })));
+  await show("/echo-text", app.request("/echo-text", { method: "POST", body: "ş€😀" }));
+  await show("/echo-json", app.request("/echo-json", { method: "POST", body: '{"b":1,"a":{"__proto__":1},"big":12345678901234567890,"e":1e400}' }));
+  await show("/echo-json bad", app.request("/echo-json", { method: "POST", body: '{"b":' }));
+  await show("/echo-json empty", app.request("/echo-json", { method: "POST" }));
+  await show("/twice", app.request("/twice", { method: "POST", body: '["é"]' }));
+  for (const p of ["/form", "/form-all", "/form-dot", "/formdata"]) {
+    await show(p + " multipart", app.request(p, { method: "POST", body: form() }));
+    await show(p + " url", app.request(p, { method: "POST", body: new URLSearchParams("a=1&a=2&b=%C3%BC+x&o.p=3&k[]=1&k[]=2") }));
+  }
+  await show("bad multipart", app.request("/form", { method: "POST", body: "xx", headers: { "content-type": "multipart/form-data; boundary=q" } }));
+  const chained = app.fetch(new Request("http://x/text"));
+  say("fetch kind", String(chained instanceof Promise || chained instanceof Response));
+  const plain = new Hono().get("/e", () => { throw new Error("quiet"); });
+  const log = console.error; console.error = (e: any) => say("console.error", `${e.name} ${e.message}`);
+  await show("default onError", (async () => plain.request("/e"))());
+  await show("default 404", (async () => plain.request("/zz"))());
+  console.error = log;
+});
