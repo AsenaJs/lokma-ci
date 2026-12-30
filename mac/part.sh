@@ -56,6 +56,10 @@ case $part in
     is numbers python3 "$here/numbers.py" "$program" "$kept"
     ;;
   rights) is rights bash "$here/rights.sh" "$program" "$source" ;;
+  suite-*)
+    IFS=- read -r _ share shares <<< "$part"
+    is suite bash "$here/suite.sh" "$share" "$shares" "$program" "$stock" "$kept"
+    ;;
   speed) is speed bash "$here/speed.sh" "$program" "$source" "$stock" ;;
   *) echo "no part $part"; exit 2 ;;
 esac
