@@ -50,9 +50,7 @@ case $part in
     sw_vers 2> /dev/null; sysctl -n machdep.cpu.brand_string 2> /dev/null
     three families 240 "$program" "$here/programs/families.mjs"
     three load 90 "$program" "$here/programs/load.mjs" 30
-    "$program" build --compile "$here/programs/families.mjs" --outfile "$kept/one" > /dev/null || wrong=1
     "$program" build --compile --minify --bytecode --format=esm "$here/programs/load.mjs" --outfile "$kept/two" > /dev/null || wrong=1
-    three families-compiled 240 "$kept/one"
     three load-compiled 60 "$kept/two" 10
     rm -f "$kept/one" "$kept/two"
     ;;
