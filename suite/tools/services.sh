@@ -65,8 +65,10 @@ put "$unified/users.acl" "$rd/tmp/users.acl"
 sed 's,/etc/redis/certs/,/tmp/certs/,; s,^aclfile .*,aclfile /tmp/users.acl,' "$unified/redis.conf" > "$rd/tmp/unified.conf"
 chown 1000:1000 "$rd/tmp/plain" "$rd/tmp/unified" "$rd/tmp/certs"
 
-in_rd redis-server --bind 127.0.0.1 --port 6381 --protected-mode no --dir /tmp/plain --daemonize yes --logfile /tmp/plain.log
-in_rd redis-server /tmp/unified.conf --dir /tmp/unified --daemonize yes --logfile /tmp/unified.log
+redis_more=()
+[ "$(uname -m)" != aarch64 ] || redis_more=(--ignore-warnings ARM64-COW-BUG)
+in_rd redis-server --bind 127.0.0.1 --port 6381 --protected-mode no --dir /tmp/plain --daemonize yes --logfile /tmp/plain.log "${redis_more[@]}"
+in_rd redis-server /tmp/unified.conf --dir /tmp/unified --daemonize yes --logfile /tmp/unified.log "${redis_more[@]}"
 for port in 6381 6379; do
   for try in $(seq 100); do
     [ "$(in_rd redis-cli -p "$port" ping 2> /dev/null)" = PONG ] && break
