@@ -27,7 +27,10 @@ for state in before after; do
   for seed in ${SEEDS:-1 2 3 4 structs old}; do
     work=$copy/$seed
     mkdir -p "$work"
-    python3 "$here/signatures.py" "$work" 1000 $(case $seed in structs) echo 5 structs ;; old) echo 6 old ;; *) echo $seed ;; esac)
+    number=$seed
+    [ $seed != structs ] || number="5 structs"
+    [ $seed != old ] || number="6 old"
+    python3 "$here/signatures.py" "$work" 1000 $number
     link="-w -O1 -I$copy/source -I$work $here/main.c $copy/built/*.o -lm -lpthread -ldl"
     clang $link -DTAKE_BY_CLANG "$work/take.c" -o "$work/give" || exit 1
     clang $link -DGIVE_BY_CLANG "$work/give_slots.c" -o "$work/take" || exit 1
