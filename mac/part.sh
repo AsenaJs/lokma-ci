@@ -110,6 +110,10 @@ case $part in
       for who in "$program" "$stock"; do echo "| $zone | $([ "$who" = "$stock" ] && echo stock || echo lokma) | $(TZ=$zone "$who" -e "$say" 2>&1 | tr '\n' ' ') | $("$who" -e "process.env.TZ = '$zone'; $say" 2>&1 | tr '\n' ' ') |"; done
     done
     ;;
+  ffi)
+    cc -shared -fPIC -O1 -o "$kept/many.dylib" "$here/ffi/many.c" || wrong=1
+    for who in "$program" "$stock"; do echo "== $([ "$who" = "$stock" ] && echo the stock bun || echo lokma)"; "$who" "$here/ffi/many.mjs" "$kept/many.dylib" 2>&1 | cut -c1-240; done
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
