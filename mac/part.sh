@@ -86,6 +86,19 @@ case $part in
       done
     done
     ;;
+  orders)
+    cd "$here/orders" || exit 2
+    "$program" build --compile --bytecode --format=esm ports.ts w.ts --outfile "$kept/ports" > /dev/null || wrong=1
+    for turn in $(seq 80); do
+      for way in off delivered; do
+        for file in import.ts ports.ts; do env $(of $way) "$program" $file 2>&1 | tr '\n' '~' | sed "s/^/$file, $way: /"; echo; done
+        env $(of $way) "$kept/ports" 2>&1 | tr '\n' '~' | sed "s/^/ports as a program, $way: /"; echo
+      done
+      for file in import.ts ports.ts; do "$stock" $file 2>&1 | tr '\n' '~' | sed "s/^/$file, stock: /"; echo; done
+    done > "$kept/orders.txt"
+    sort "$kept/orders.txt" | uniq -c | cut -c1-200
+    rm -f "$kept/ports"
+    ;;
   numbers)
     cat > "$kept/hello.js" <<< 'console.log("hello")'
     cat > "$kept/rest.mjs" <<< 'using s = Bun.serve({ port: 0, fetch: r => Response.json({ path: new URL(r.url).pathname }) }); for (let i = 0; i < 300; i++) await Promise.all(Array.from({ length: 50 }, async (_, n) => (await fetch(`${s.url}${i}/${n}`)).json())); await Bun.sleep(1500); console.log(Math.round(process.memoryUsage().rss / 1024)); process.exit(0)'
