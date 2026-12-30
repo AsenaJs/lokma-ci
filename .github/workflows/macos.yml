@@ -186,6 +186,28 @@ jobs:
       - name: Sealed programs
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
         run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
+      - name: The programs of the cut, each with and without it
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        timeout-minutes: 60
+        run: |
+          mkdir -p hub/tools home tmp exam program
+          cp ci/sealed/limited hub/tools/limited
+          cp lokma/build/release/bun program/lokma
+          chmod 755 hub/tools/limited program/lokma
+          code=0
+          env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PATH="$PWD/kept/tools/bun:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+            LOKMA="$PWD/hub" SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
+            python3 ci/sealed/compare.py lokma/src/lokma/cut/programs program/lokma exam || code=$?
+          [ ! -f exam/summary.md ] || head -c 1000000 exam/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Keep what differs
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sealed-macos-arm64
+          path: exam
+          if-no-files-found: ignore
+          retention-days: 14
       - name: What the linker was given and made
         if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' }}
         run: bash ci/release/macos.sh link-inputs
