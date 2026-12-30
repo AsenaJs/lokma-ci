@@ -34,6 +34,9 @@ print(f"{kind} {name}: {a[-2]}, {b[-2]}, {c[-2]}, {d[-2]}")
 if lost or new:
     for line in lost[:16]: print("    <", line[:300])
     for line in new[:16]: print("    >", line[:300])
+    if not new:
+        for side, lines in ((">b", b), (">d", d)):
+            for line in [line for line in lines if line not in set(a)][:8]: print("   ", side, line[:300])
 END
 }
 export -f within run one
