@@ -3,9 +3,10 @@ set -uo pipefail
 share=$1 shares=$2 program=$3 stock=$4 kept=$5
 here=$(cd "$(dirname "$0")" && pwd)
 root=$PWD/work files=${FILES:-test/js/ test/cli/run}
-mkdir -p "$root/tools" "$root/out" "$root/bin" "$kept"
+out=$root/out-$share
+mkdir -p "$root/tools" "$out" "$root/bin" "$kept"
 cp -R "$here/../suite/tools/." "$root/tools/"
-cp -R "$here/../suite/inventory" "$root/inventory"
+mkdir -p "$root/inventory" && cp -R "$here/../suite/inventory/." "$root/inventory/"
 cp "$program" "$root/bin/bun-lokma"
 cp "$stock" "$root/bin/bun"
 cat > "$root/bin/timeout" <<'P'
@@ -28,31 +29,35 @@ printf '#!/bin/sh\necho "Cannot connect to the Docker daemon" >&2\nexit 1\n' > "
 chmod 755 "$root/bin"/*
 echo "Bun's tests may run here" | sudo tee /etc/lokma-test-machine > /dev/null
 git init -q "$root/bun"
-git -C "$root/bun" remote add origin https://github.com/AsenaJs/lokma.git
+git -C "$root/bun" remote add origin https://github.com/AsenaJs/lokma.git 2> /dev/null
 git -C "$root/bun" fetch -q --depth 1 origin "$COMMIT" && git -C "$root/bun" checkout -q FETCH_HEAD || exit 1
 mkdir -p "$HOME/tester/install" "$HOME/tester/home"
 (cd "$root/bun" && for folder in . test; do (cd $folder && env -i HOME="$HOME/tester/install" PATH="$root/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$stock" install --frozen-lockfile 2>&1 | tail -3); done)
-python3 "$here/../suite/split.py" list "$shares" "$share" "$files" | grep -v '^test/js/sql/\|^test/js/valkey/' > "$root/out/part.list"
-wc -l < "$root/out/part.list"
+python3 "$here/../suite/split.py" list "$shares" "$share" "$files" | grep -v '^test/js/sql/\|^test/js/valkey/' > "$out/part.list"
+wc -l < "$out/part.list"
 node=$(dirname "$(command -v node)") python=$(dirname "$(command -v python3)")
 one() {
   local jit=$1 name=$2 list=$3 width=$4 more=()
   [ "$jit" = on ] || more=(LOKMA_JIT=0 LOKMA_REHEARSE=0)
   env -i ${more[@]+"${more[@]}"} HOME="$HOME/tester/home" USER="$USER" PATH="$root/bin:$node:$python:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 TERM=xterm-256color TMPDIR=/tmp BUN_ENABLE_CRASH_REPORTING=0 \
-    "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$root/out/$name.tsv" --failures "$root/out/$name.failures" > "$root/out/$name.log" 2>&1
-  echo "$name: $(grep 'cases pass' "$root/out/$name.log" || tail -3 "$root/out/$name.log")"
+    "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$out/$name.tsv" --failures "$out/$name.failures" > "$out/$name.log" 2>&1
+  echo "$name: $(grep 'cases pass' "$out/$name.log" || tail -3 "$out/$name.log")"
 }
 echo "the tests see the JIT $(env -i "$root/bin/bun-lokma" -p process.versions.jit), with LOKMA_JIT=0 $(env -i LOKMA_JIT=0 "$root/bin/bun-lokma" -p process.versions.jit)"
-one off off "$root/out/part.list" 3
-one on on "$root/out/part.list" 3
-python3 "$here/compare.py" "$root/out" off on > "$root/out/differ.list"
-echo "$(wc -l < "$root/out/differ.list") files differ, they run again alone, four times each"
-if [ -s "$root/out/differ.list" ]; then
+began=$SECONDS
+one on on "$out/part.list" 3
+echo "delivered took $((SECONDS - began)) s"
+began=$SECONDS
+one off off "$out/part.list" 3
+echo "without the JIT took $((SECONDS - began)) s"
+python3 "$here/compare.py" "$out" off on > "$out/differ.list"
+echo "$(wc -l < "$out/differ.list") files differ, they run again alone, four times each"
+if [ -s "$out/differ.list" ]; then
   for turn in 1 2 3 4; do
-    one off "off.$turn" "$root/out/differ.list" 1
-    one on "on.$turn" "$root/out/differ.list" 1
+    one off "off.$turn" "$out/differ.list" 1
+    one on "on.$turn" "$out/differ.list" 1
   done
 fi
-python3 "$here/compare.py" "$root/out" --table | tee "$kept/table.txt"
-cp "$root/out"/*.tsv "$root/out"/*.failures "$root/out"/*.list "$root/out"/*.log "$kept/" 2> /dev/null
+python3 "$here/compare.py" "$out" --table | tee "$kept/table.txt"
+cp "$out"/*.tsv "$out"/*.failures "$out"/*.list "$out"/*.log "$kept/" 2> /dev/null
 ! grep -q '^WORSE' "$kept/table.txt"
