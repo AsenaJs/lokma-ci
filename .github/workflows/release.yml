@@ -182,10 +182,23 @@ jobs:
     concurrency:
       group: release-macos-arm64
       cancel-in-progress: false
+    permissions:
+      actions: read
     uses: ./.github/workflows/macos.yml
     with:
       commit: ${{ needs.source.outputs.commit }}
       label: macos-latest
+      trimmable: true
+
+  kept:
+    name: cut on macOS
+    needs: [source, build, macos]
+    if: ${{ inputs.system == 'all' && !cancelled() }}
+    permissions:
+      actions: read
+    uses: ./.github/workflows/kept.yml
+    with:
+      commit: ${{ needs.source.outputs.commit }}
 
   exam:
     name: exam ${{ matrix.system }}
@@ -271,7 +284,7 @@ jobs:
 
   packages:
     name: packages
-    needs: [source, build, macos, exam, npm]
+    needs: [source, build, macos, kept, exam, npm]
     if: ${{ inputs.system == 'all' && success() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15

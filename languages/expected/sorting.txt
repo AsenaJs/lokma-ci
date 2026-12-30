@@ -1,0 +1,5 @@
+Andersson Émile Erik Ola Ulrika zebra Zoë Åberg Ål Ängström ärlig öl Östen
+Andersson Émile Erik Ola Ulrika zebra Zoë Åberg Ål Ängström ärlig öl Östen
+File1 file2 file10
+1 1 0
+{"locale":"sv","usage":"sort","sensitivity":"variant","ignorePunctuation":false,"collation":"default","numeric":false,"caseFirst":"false"}

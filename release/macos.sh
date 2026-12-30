@@ -11,7 +11,7 @@ build=$source/build/release
 given=$root/given
 llvm_version=23.1.1
 bun_version=1.5.0
-options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=off --static-sqlite=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
+options=(--profile=release --engine=quickjs --os=darwin --arch=aarch64 --lto=off --rust-lto=off --trimmable=${TRIMMABLE:-off} --static-sqlite=on --code-tools=on --build-type=MinSizeRel --cacheDir="$kept/downloads")
 
 fetched() {
   curl -sSfL --retry 5 --retry-all-errors --connect-timeout 30 -o "$3" "$1"
@@ -56,6 +56,20 @@ rust() {
   ls -l "$root/rust.tar.zst"
 }
 
+kept_tool() {
+  set -a
+  . "$root/pins.sh"
+  set +a
+  export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
+  export CARGO_HOME=$kept/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+  export BUN_CODEGEN_DIR=$source/build/rust-macos/codegen CARGO_TARGET_DIR=$source/build/kept-tool
+  cd "$source"
+  cargo build --release -p lokma_cut --example kept
+  mkdir -p "$root/kept-tool"
+  cp "$CARGO_TARGET_DIR/release/examples/kept" "$root/kept-tool/kept"
+  ls -l "$root/kept-tool/kept"
+}
+
 prepare() {
   [ "$(uname -sm)" = "Darwin arm64" ] || { echo "macOS is built on a Mac with an Apple chip" >&2; exit 1; }
   sw_vers
@@ -92,6 +106,15 @@ prepare() {
   "$tools/bun/bun" --version
   "$tools/llvm/bin/clang" --version | head -n 1
   "$tools/llvm/bin/ld64.lld" --version
+}
+
+link_inputs() {
+  [ -d "$build" ] || { echo "there is no build folder" >&2; exit 0; }
+  cd "$build"
+  rm -rf bun-profile.dSYM cache
+  du -sh .
+  tar -cf - . | zstd -T0 -3 -q -o "$root/link.tar.zst"
+  ls -l "$root/link.tar.zst"
 }
 
 build_there() {
@@ -256,9 +279,11 @@ T
 
 case ${1:-} in
   rust) rust ;;
+  kept-tool) kept_tool ;;
   prepare) prepare ;;
   build) build_there ;;
+  link-inputs) link_inputs ;;
   pack) pack ;;
   proof) proof "${2:?the path of lokma}" ;;
-  *) echo "usage: macos.sh rust | prepare | build | pack | proof <path of lokma>" >&2; exit 2 ;;
+  *) echo "usage: macos.sh rust | kept-tool | prepare | build | link-inputs | pack | proof <path of lokma>" >&2; exit 2 ;;
 esac

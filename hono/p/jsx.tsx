@@ -1,0 +1,38 @@
+/** @jsxImportSource hono/jsx */
+import { Hono } from "hono";
+import { jsxRenderer, useRequestContext } from "hono/jsx-renderer";
+import { Suspense, renderToReadableStream, StreamingContext } from "hono/jsx/streaming";
+import { createContext, useContext, Fragment, memo, ErrorBoundary, useState, useMemo, useId, forwardRef, cloneElement, Children, isValidElement, createElement } from "hono/jsx";
+import { renderToString } from "hono/jsx/dom/server";
+import type { FC, PropsWithChildren } from "hono/jsx";
+import { run, say, show } from "./show";
+const Theme = createContext("light");
+const Show: FC = () => <i>{useContext(Theme)}</i>;
+const Late: FC<{ n: number }> = async ({ n }) => { await Bun.sleep(n); return <b>late {n}<Show /></b>; };
+const Fails: FC = async () => { await Bun.sleep(1); throw new Error("boom"); };
+const Layout: FC<PropsWithChildren<{ title: string }>> = ({ title, children }) => <html><head><title>{title}</title><meta name="x" content='a"b' /></head><body>{children}</body></html>;
+const Memo = memo(({ a }: any) => <u>{a}</u>);
+const Counter = () => { const [n] = useState(3); const m = useMemo(() => n * 2, [n]); return <span>{n}:{m}</span>; };
+const Ref = forwardRef((p: any, r: any) => <input ref={r} value={p.value} disabled checked={false} />);
+const item = <li key="k" data-x={1} style={{ color: "red", marginTop: 4, "--v": "1", lineHeight: 1.5 }} class="a" className="b" hidden onClick={() => 1}>x</li>;
+await run("jsx", async () => {
+  say("item", String(item)); say("text", String(<p>{"<&>\"'"} {1} {0} {null} {undefined} {true} {false} {["a", <b>c</b>, 5]}  spaced   text</p>));
+  say("void", String(<><br /><img src="/a?b=1&c=2" alt="" /><textarea>{"\n"}x</textarea><svg viewBox="0 0 1 1"><path strokeWidth={2} fill-opacity=".5" /></svg></>));
+  say("raw", String(<div dangerouslySetInnerHTML={{ __html: "<script>1</script>" }} />)); say("memo", String(<Memo a="z" />)); say("counter", String(<Counter />)); say("ref", String(<Ref value={'"q"'} />));
+  say("context", String(<Theme.Provider value="dark"><Show /><Theme.Provider value="inner"><Show /></Theme.Provider><Show /></Theme.Provider>)); say("context after", String(<Show />));
+  say("async", String(await (<Theme.Provider value="dark"><Late n={2} /><Late n={1} /></Theme.Provider>).toString()));
+  say("clone", String(cloneElement(item, { id: "c" }, "new"))); say("children", [Children.count([1, 2]), isValidElement(item), String(createElement("a", { href: "#" }, "t"))]);
+  say("spread", String(<a {...{ href: "javascript:1", title: undefined, "aria-x": null, download: true }}>s</a>)); say("dom server", renderToString(<Counter />));
+  const app = new Hono();
+  app.use("/l/*", jsxRenderer(({ children, title }: any) => <Layout title={title}>{children}</Layout>)); app.use("/l/in/*", jsxRenderer(({ children, Layout, title }: any) => <Layout title={title + "!"}><main>{children}</main></Layout>, { docType: false }));
+  const Path = () => <code>{useRequestContext().req.path}</code>;
+  app.get("/l/a", c => (c.render as any)(<Path />, { title: "T<" })); app.get("/l/in/b", c => (c.render as any)(<Late n={1} />, { title: "B" }));
+  app.use("/st/*", jsxRenderer(({ children }: any) => <body>{children}</body>, { stream: true }));
+  app.get("/st/s", c => (c.render as any)(<Suspense fallback={<em>wait</em>}><Late n={5} /></Suspense>));
+  app.get("/st/two", c => (c.render as any)(<><Suspense fallback="one"><Late n={12} /></Suspense><Suspense fallback="two"><Late n={3} /><Suspense fallback="three"><Late n={6} /></Suspense></Suspense></>));
+  app.get("/st/err", c => (c.render as any)(<ErrorBoundary fallback={<p>failed</p>}><Suspense fallback="w"><Fails /></Suspense></ErrorBoundary>));
+  app.get("/err", c => c.html(<ErrorBoundary fallbackRender={(e: Error) => <p>{e.message}</p>}><Fails /></ErrorBoundary>)); app.get("/throws", c => c.html(<Fails />)); app.onError((e, c) => c.text("E " + e.message, 500));
+  app.get("/rs", c => { c.header("content-type", "text/html"); return c.body(renderToReadableStream(<StreamingContext.Provider value={{ scriptNonce: "nn" }}><Suspense fallback="f"><Late n={1} /></Suspense></StreamingContext.Provider>)); });
+  app.get("/table", c => c.html(<table>{Array.from({ length: 50 }, (_, i) => <tr><td>{i}</td><td>{`<${i}>`}</td></tr>)}</table>));
+  for (const p of ["/l/a", "/l/in/b", "/st/s", "/st/two", "/st/err", "/err", "/throws", "/rs", "/table"]) await show(p, app.request(p));
+});

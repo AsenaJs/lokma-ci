@@ -16,6 +16,7 @@ import concurrent.futures
 import dataclasses
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -58,7 +59,39 @@ def shown(answer):
     return f"exit code {code}\n--- standard output\n{out}\n--- error output\n{err}\n"
 
 
+PRINTING = threading.Lock()
+DONE = []
+
+
+def rank(text):
+    """Programs that use what differs most between systems come first, so that a job which is cut short has said the most."""
+    for place, pattern in enumerate(FIRST):
+        if re.search(pattern, text):
+            return place
+    return len(FIRST)
+
+
+FIRST = (
+    r"Bun\.serve|createServer|Bun\.listen|\bhono\b",
+    r"ReadableStream|WritableStream|TransformStream|node:stream|pipeline\(",
+    r"node:crypto|crypto\.subtle|CryptoHasher|Bun\.password",
+    r"zlib|gzip|zstd|CompressionStream|brotli",
+    r"node:fs|Bun\.file|Bun\.write|fs/promises",
+    r"\bWorker\b|worker_threads|MessageChannel",
+    r"setTimeout|setInterval|setImmediate|node:timers",
+    r"node:tls|https|\btls\b|fetch\(",
+    r"[\"']node:|child_process|Bun\.spawn|Bun\.\$",
+    r"\bclass\b",
+    r"RegExp|\.match\(|\.replace\(|matchAll",
+    r"\bIntl\b|toLocale|\bzod\b",
+)
+
+
 def result(name, verdict, note, sizes, answers=()):
+    with PRINTING:
+        DONE.append(verdict)
+        first = " ".join(note.split())[:700]
+        print(f"{len(DONE):4} {verdict:11} {name}" + (f": {first}" if verdict == "different" else ""), flush=True)
     if verdict == "different":
         folder = ARGS.out / "different" / name
         folder.mkdir(parents=True, exist_ok=True)
@@ -146,8 +179,12 @@ def compare_cases():
     for part in parts:
         shutil.copytree(cases_set.SET / part, root / "parts" / part)
     runner = Both(ARGS.lokma.resolve(), shutil.which("bun"), None, False, [], root)
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        return list(pool.map(runner.compare, cases, range(len(cases))))
+
+    def text_of(case):
+        path = root / "parts" / case.part / case.program
+        return path.read_text(errors="replace") if path.exists() else ""
+
+    return [(rank(text_of(case)), runner.compare, (case, number)) for number, case in enumerate(cases)]
 
 
 ANSWERS = threading.local()
@@ -188,9 +225,10 @@ def compare_strangers():
     programs, files = strangers.read_programs()
     known = strangers.read_known("known.tsv")
     picked = {name: runs for name, runs in programs.items() if chosen(name)}
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        tasks = [pool.submit(compare_stranger, name, runs, files, known) for name, runs in picked.items()]
-        return [task.result() for task in tasks]
+    return [
+        (rank(files[strangers.file_of(name)]), compare_stranger, (name, runs, files, known))
+        for name, runs in picked.items()
+    ]
 
 
 def table(results):
@@ -207,7 +245,9 @@ def table(results):
 
 def main():
     ARGS.out.mkdir(parents=True, exist_ok=True)
-    results = compare_cases() + compare_strangers()
+    tasks = sorted(compare_cases() + compare_strangers(), key=lambda task: task[0])
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = [task.result() for task in [pool.submit(work, *given) for _, work, given in tasks]]
     order = {"different": 0, "known fault": 1, "not here": 2, "on purpose": 3, "same": 4}
     results.sort(key=lambda one: (order[one["verdict"]], one["name"]))
     counts = {verdict: sum(one["verdict"] == verdict for one in results) for verdict in order}

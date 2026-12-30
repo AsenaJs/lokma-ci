@@ -11,6 +11,10 @@ on:
       label:
         type: string
         default: macos-latest
+      trimmable:
+        description: The trimmable link, whose tables `--trim` and `--sealed` need
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       commit:
@@ -23,15 +27,46 @@ on:
         type: choice
         options: [macos-latest, macos-15]
         default: macos-latest
+      trimmable:
+        description: The trimmable link, whose tables `--trim` and `--sealed` need. Every release has it
+        type: boolean
+        default: true
+      keep_link:
+        description: Keep what the linker was given and made as an artifact
+        type: boolean
+        default: true
+      only_rust:
+        description: Only the half on Linux, for a run on a Mac later
+        type: boolean
+        default: false
+      rust_run:
+        description: Number of a run that has made the half on Linux of the same commit; empty makes it here
+        type: string
+        default: ''
+      x64_run:
+        description: Number of a run with the package and the names for Linux x64 of the same commit, for the comparison of what a cut keeps; empty leaves it out
+        type: string
+        default: ''
+      package_run:
+        description: Number of a run whose package is examined or compared, with nothing built. The commit has to be that of the package
+        type: string
+        default: ''
+      exam_of_cut:
+        description: Build and run all programs of the cut, with and without it, on a second Mac. About 40 minutes
+        type: boolean
+        default: false
 
-permissions: {}
+permissions:
+  actions: read
 
 env:
   COMMIT: ${{ inputs.commit }}
+  TRIMMABLE: ${{ inputs.trimmable && 'on' || 'off' }}
 
 jobs:
   rust:
     name: Rust for macOS
+    if: ${{ !inputs.rust_run && !inputs.package_run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     outputs:
@@ -105,17 +140,31 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - name: The tool that says what a cut keeps
+        if: ${{ inputs.trimmable }}
+        continue-on-error: true
+        run: bash ci/release/macos.sh kept-tool
+      - name: Hand it to the comparison
+        if: ${{ inputs.trimmable }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: kept-tool
+          path: kept-tool
+          if-no-files-found: error
+          retention-days: 7
 
   build:
     name: build macos-arm64
     needs: rust
+    if: ${{ !cancelled() && !inputs.only_rust && !inputs.package_run && (needs.rust.result == 'success' || inputs.rust_run) }}
     runs-on: ${{ inputs.label }}
     timeout-minutes: 300
     defaults:
       run:
         shell: bash
     env:
-      COMMIT: ${{ needs.rust.outputs.commit }}
+      COMMIT: ${{ needs.rust.outputs.commit || inputs.commit }}
     steps:
       - name: Scripts of this workflow
         run: |
@@ -128,6 +177,8 @@ jobs:
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
           name: rust-macos-arm64
+          run-id: ${{ inputs.rust_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Unpack it
         run: |
           zstd -dc rust.tar.zst | tar -xf -
@@ -178,6 +229,55 @@ jobs:
             kept/downloads
             kept/npm
           key: parts-1-macos-build-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Names of the functions
+        run: kept/tools/llvm/bin/llvm-nm lokma/build/release/bun-profile | gzip -9 > names.gz
+      - name: Keep the names
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: names-macos-arm64
+          path: names.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Package
+        run: bash ci/release/macos.sh pack
+      - name: Keep the package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: package-macos-arm64
+          path: packed/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Sealed programs
+        if: ${{ always() && inputs.trimmable && steps.build.outcome != 'skipped' && hashFiles('lokma/build/release/bun') != '' }}
+        run: bash ci/release/sealed-macos.sh "$PWD/lokma/build/release/bun"
+      - name: Programs with languages
+        if: ${{ always() && inputs.trimmable && steps.build.outcome == 'success' }}
+        run: python3 ci/languages/run.py "$PWD/out/lokma" exam/languages --bun kept/tools/bun/bun
+      - name: Signed again, as somebody does who gives a program to others
+        if: ${{ always() && inputs.trimmable && steps.build.outcome == 'success' }}
+        run: bash ci/release/sign-again.sh "$PWD/out/lokma" "$PWD/lokma/entitlements.plist"
+      - name: Keep what differs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: programs-macos-arm64
+          path: exam
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: What the linker was given and made
+        if: ${{ always() && inputs.keep_link && steps.build.outcome != 'skipped' }}
+        run: bash ci/release/macos.sh link-inputs
+      - name: Keep it
+        if: ${{ always() && inputs.keep_link && steps.build.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: link-macos-arm64
+          path: link.tar.zst
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
       - name: What a failed build leaves
         if: ${{ failure() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -190,15 +290,107 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 14
-      - name: Package
-        run: bash ci/release/macos.sh pack
-      - name: Keep the package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - name: Proof
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: bash ci/release/macos.sh proof "$PWD/out/lokma"
+
+  exam:
+    name: exam of the cut on a Mac
+    needs: [rust, build]
+    if: ${{ !cancelled() && inputs.exam_of_cut && (inputs.package_run || needs.build.result != 'skipped') }}
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ needs.rust.outputs.commit || inputs.commit }}
+    steps:
+      - name: Scripts of this workflow
+        run: |
+          git init -q ci
+          git -C ci fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C ci checkout -q FETCH_HEAD
+      - name: Source
+        run: bash ci/release/source.sh "$COMMIT" "$PWD/lokma"
+      - name: The package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
           name: package-macos-arm64
-          path: packed/*
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-      - name: Proof
-        run: bash ci/release/macos.sh proof "$PWD/out/lokma"
+          path: given-package
+          run-id: ${{ inputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Unpack it
+        run: |
+          mkdir -p program exam
+          tar -xzf given-package/*lokma-darwin-arm64-*.tgz -C given-package
+          cp given-package/package/bin/lokma program/lokma
+          chmod 755 program/lokma
+          codesign --verify --strict program/lokma
+          program/lokma --revision
+          ls -l program/lokma
+      - name: Tools of an earlier run
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: kept/tools
+          key: tools-1-macos-arm64-${{ hashFiles('ci/release/macos.sh') }}
+          restore-keys: tools-1-macos-arm64-
+      - name: Tools
+        run: bash ci/release/macos.sh prepare
+      - name: An older package, whose programs have a hole in their last segment
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: package-macos-arm64
+          path: older
+          run-id: '52818802673'
+          github-token: ${{ github.token }}
+      - name: Programs with Hono and zod
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        run: |
+          cp -r ci/hono hono
+          bash hono/packages.sh "$PWD/hono"
+          python3 ci/hono/run.py hono program/lokma kept/tools/bun/bun exam/hono
+      - name: Programs with languages
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        run: |
+          python3 ci/languages/run.py program/lokma exam/languages --bun kept/tools/bun/bun
+      - name: Signed again, as somebody does who gives a program to others
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        run: |
+          [ ! -d older ] || tar -xzf older/*lokma-darwin-arm64-*.tgz -C older
+          old=older/package/bin/lokma
+          [ ! -f "$old" ] || chmod 755 "$old"
+          bash ci/release/sign-again.sh "$PWD/program/lokma" "$PWD/lokma/entitlements.plist" "$([ ! -f "$old" ] || echo "$PWD/$old")"
+      - name: The programs of the cut, each with and without it
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        timeout-minutes: 100
+        run: |
+          mkdir -p hub/tools home tmp exam
+          cp ci/sealed/limited hub/tools/limited
+          chmod 755 hub/tools/limited
+          code=0
+          env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PATH="$PWD/kept/tools/bun:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+            LOKMA="$PWD/hub" SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
+            python3 ci/sealed/compare.py lokma/src/lokma/cut/programs program/lokma exam || code=$?
+          [ ! -f exam/summary.md ] || head -c 1000000 exam/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Keep what differs
+        if: ${{ always() && hashFiles('program/lokma') != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sealed-macos-arm64
+          path: exam
+          if-no-files-found: ignore
+          retention-days: 14
+
+  kept:
+    needs: [rust, build]
+    if: ${{ !cancelled() && inputs.x64_run && (inputs.package_run || needs.build.result != 'skipped') }}
+    uses: ./.github/workflows/kept.yml
+    with:
+      commit: ${{ needs.rust.outputs.commit || inputs.commit }}
+      run: ${{ inputs.package_run }}
+      tool_run: ${{ inputs.rust_run || inputs.package_run }}
+      x64_run: ${{ inputs.x64_run }}
