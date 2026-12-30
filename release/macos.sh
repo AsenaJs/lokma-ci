@@ -56,6 +56,20 @@ rust() {
   ls -l "$root/rust.tar.zst"
 }
 
+kept_tool() {
+  set -a
+  . "$root/pins.sh"
+  set +a
+  export PATH="$tools/bun:$tools/llvm/bin:$tools/cargo/bin:$PATH"
+  export CARGO_HOME=$kept/cargo RUSTUP_HOME=$tools/rustup RUSTUP_TOOLCHAIN=$RUST_CHANNEL
+  export BUN_CODEGEN_DIR=$source/build/rust-macos/codegen CARGO_TARGET_DIR=$source/build/kept-tool
+  cd "$source"
+  cargo build --release -p lokma_cut --example kept
+  mkdir -p "$root/kept-tool"
+  cp "$CARGO_TARGET_DIR/release/examples/kept" "$root/kept-tool/kept"
+  ls -l "$root/kept-tool/kept"
+}
+
 prepare() {
   [ "$(uname -sm)" = "Darwin arm64" ] || { echo "macOS is built on a Mac with an Apple chip" >&2; exit 1; }
   sw_vers
@@ -265,10 +279,11 @@ T
 
 case ${1:-} in
   rust) rust ;;
+  kept-tool) kept_tool ;;
   prepare) prepare ;;
   build) build_there ;;
   link-inputs) link_inputs ;;
   pack) pack ;;
   proof) proof "${2:?the path of lokma}" ;;
-  *) echo "usage: macos.sh rust | prepare | build | link-inputs | pack | proof <path of lokma>" >&2; exit 2 ;;
+  *) echo "usage: macos.sh rust | kept-tool | prepare | build | link-inputs | pack | proof <path of lokma>" >&2; exit 2 ;;
 esac
