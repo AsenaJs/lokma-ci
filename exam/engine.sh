@@ -39,6 +39,7 @@ mkdir -p "$work/engine"
 cp -R "$upstream"/*.[ch] "$upstream/gen" "$work/engine/"
 cp "$source"/src/quickjs/engine/*.[ch] "$work/engine/"
 cp -R "$source/src/quickjs/jit" "$work/jit"
+[ ! -d "$source/src/quickjs/jit2" ] || cp -R "$source/src/quickjs/jit2" "$work/jit2"
 flags=
 [ "${EXAM_JIT:-1}" = 0 ] || flags='-DLOKMA_JIT -DJS_KEEPS_SHAPES=true'
 (cd "$work/engine" && within clang -O2 -w -std=gnu17 -D_GNU_SOURCE -funsigned-char -mno-implicit-float -DQUICKJS_NG_BUILD $flags -I. \
