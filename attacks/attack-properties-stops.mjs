@@ -1,0 +1,14 @@
+import vm from "node:vm";
+import { Worker } from "node:worker_threads";
+const spent = (name, code, setup = {}) => { const c = vm.createContext({ ...setup }); vm.runInContext("let end = 60;", c); const t = performance.now(); let r; try { r = vm.runInContext(code, c, { timeout: 60 }); r = "ended " + r; } catch (e) { r = e.code ?? e.name; } const ms = performance.now() - t; console.log(`${name}: ${r}, ${ms < 700 ? "in time" : "LATE " + Math.round(ms)}`); };
+const turns = 3e7;
+spent("reads", `let s = 0; const l = [{a:1},{b:1,a:2},{c:1,a:3},{d:1,a:1}]; for (let i = 0; i < ${turns}; i++) s += l[i & 3].a; s > 0`);
+spent("writes by key", `const k = "k", l = [{},{b:1},{c:1},{d:1}]; for (let i = 0; i < ${turns}; i++) l[i & 3][k] = i; 1`);
+spent("literals", `let o; for (let i = 0; i < ${turns}; i++) o = { a: i, b: 1, c: 2, d: 3 }; 1`);
+spent("in and instanceof", `class A {} class B {} const k = "z", l = [{}, new A()]; let n = 0; for (let i = 0; i < ${turns}; i++) if (k in l[i & 1] || l[i & 1] instanceof (i & 2 ? A : B)) n++; 1`);
+spent("assign", `const s = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => ["a" + i, i])); for (let i = 0; i < 300000; i++) Object.assign({}, s); 1`);
+spent("assign, a deep target", `let p = {}; for (let i = 0; i < 200; i++) p = Object.create(p); const s = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => ["a" + i, i])); for (let i = 0; i < 30000; i++) Object.assign(Object.create(p), s); 1`);
+spent("a literal in itself", `const f = n => ({ a: n, b: f(n + 1), c: 1 }); try { f(0) } catch (e) { e.name } for (let i = 0; i < ${turns}; i++) ({ a: 1, b: i, c: 2 }); 1`);
+spent("a getter", `const o = { get g() { return 1 } }, q = { z: 1, get g() { return 2 } }; let s = 0; for (let i = 0; i < ${turns}; i++) s += (i & 1 ? o : q).g; 1`);
+const w = new Worker(`const { parentPort } = require("node:worker_threads"); parentPort.postMessage("on"); const l = [{}, { b: 1 }], k = "k"; let o; for (let i = 0; i < 3e8; i++) { l[i & 1][k] = i; o = { a: 1, b: i, c: 2 }; Object.assign({}, o); }`, { eval: true });
+w.on("message", async () => { await new Promise(r => setTimeout(r, 100)); const t = performance.now(); await w.terminate(); console.log("worker", performance.now() - t < 700 ? "in time" : "LATE"); });

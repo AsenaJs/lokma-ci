@@ -1,0 +1,10 @@
+/** Contexts of `node:vm` whose functions run `map` and `reduce` with callbacks that throw, wait and keep errors: does anything hold a context when nobody does? `attack-loops-contexts.mjs [contexts] [runs]`. Prints how many contexts, lists, errors and functions are gone after a collection, and the memory. */
+import vm from "node:vm";
+const many = Number(process.argv[2] ?? 40), runs = Number(process.argv[3] ?? 1200), refs = [], gone = l => l.filter(r => r.deref() === undefined).length, mb = () => Math.round(process.memoryUsage.rss() / 1048576);
+const source = `"use strict"; class Bad { constructor(l, k) { this.a = l.map(x => { if (x === k) throw new RangeError("r" + x); return { x, k }; }); } }
+const sum = (l, k) => l.reduce((a, x) => a + x + k, 0), kept = l => l.map(x => new Error("kept" + x)), wait = async (l, k) => { const a = l.map(x => x + k); await null; return a.reduce((s, x) => { if (x > 900) throw new Error("late"); return s + x; }, 0); };
+({ Bad, sum, kept, wait, big: new Array(20000).fill(0) })`;
+const one = async n => { const world = vm.createContext({ n }), it = vm.runInContext(source, world, { filename: "world" + n + ".js" }), l = [1, 2, 3]; let errors = 0, last, held = []; for (let i = 0; i < runs; i++) { try { new it.Bad(l, i % 5); } catch (e) { errors++; last = e; if (i % 100 === 0) held.push(e.stack.length); } it.sum(l, i); if (i % 50 === 0) last = it.kept(l)[1]; it.wait(l, i % 3 ? 1 : 1000).catch(() => errors++); if (i % 200 === 0) await null; } await new Promise(r => setImmediate(r)); refs.push([new WeakRef(world), new WeakRef(it), new WeakRef(it.big), new WeakRef(last), new WeakRef(it.sum)]); return errors; };
+const before = mb(); let errors = 0; for (let n = 0; n < many; n++) errors += await one(n);
+const most = mb(); for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 10)); Bun.gc(true); }
+console.log("errors", errors, "gone: contexts", gone(refs.map(r => r[0])), "tables", gone(refs.map(r => r[1])), "lists", gone(refs.map(r => r[2])), "errors", gone(refs.map(r => r[3])), "functions", gone(refs.map(r => r[4])), "of", many); console.error("MB", before, most, mb());

@@ -1,0 +1,52 @@
+/** Objects that the host makes beside those of scripts (`port-speed-empty-object`): `script.js <first> <count>`. One line for each program: a number computed from all that it saw.
+ *  The same names come as an object of YAML, TOML, JSON5, JSONC, `headers.toJSON()`, SQLite, `JSON.parse`, a literal and `Object.fromEntries`, in any order, 0 to 1,025 of them: numbers, `__proto__`, twice the same, empty, wide, very long. Places that stay read them, `JSON.stringify` writes them, and one of
+ *  them is changed in every way (added to, cut, frozen, sealed, another prototype, getters, names that turn into numbers) while the others of its kind must stay as they were. `wrong` in the last line has to be 0; for the rest compare with another engine. `SHOW=1` prints what differs. Every loop has an end of its own. */
+const vm = require("node:vm"), { TOML, YAML, JSON5, JSONC } = Bun, [first = 0, count = 60] = process.argv.slice(2).map(Number), SHOW = process.env.SHOW;
+let state = 0; const next = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const below = n => Math.floor(next() * n), one = l => l[below(l.length)], maybe = p => next() < p, tally = { wrong: 0, objects: 0, changes: 0, collections: 0, refused: 0 };
+let hash = 0; const note = s => { s = String(s); for (let i = 0; i < s.length; i++) hash = (Math.imul(hash, 31) + s.charCodeAt(i)) | 0; };
+const wrong = (what, a, b) => { tally.wrong++; if (tally.wrong < 15) console.log(`WRONG ${what}: ${String(a).slice(0, 160)} for ${String(b).slice(0, 160)}`); };
+const { getOwnPropertyDescriptor, getPrototypeOf, setPrototypeOf, defineProperty, freeze, seal, preventExtensions, keys, entries, fromEntries } = Object, { ownKeys } = Reflect, write = JSON.stringify;
+const ODD = ["0", "1", "10", "4294967294", "4294967295", "01", "-1", "1.5", "__proto__", "constructor", "toString", "length", "", "ü", "☃", "a b", "x".repeat(300), "toJSON2"], PLAIN = ["id", "name", "mail", "age", "city", "a", "b", "c", "d", "e", "f", "g"];
+const SIZES = [0, 1, 1, 2, 3, 5, 5, 7, 8, 9, 16, 17, 47, 48, 49, 63, 64, 65, 200, 1025];
+const listed = odd => { const n = one(SIZES), l = []; for (let i = 0; i < n; i++) l.push(odd && maybe(0.25) ? one(ODD) : i < 12 && maybe(0.8) ? PLAIN[i] : "n" + i + (maybe(0.05) ? "_" + below(1e6) : "")); if (odd && n > 1 && maybe(0.3)) l.push(l[0]); return l; };
+const value = i => i % 7 === 3 ? "t" + i : i % 11 === 5 ? null : i % 13 === 6 ? [i, { q: i }] : i % 5 === 4 ? i / 2 : i;
+const jsonOf = (names, from) => "{" + names.map((n, i) => write(n) + ": " + write(value(from + i))).join(", ") + "}";
+const tomlOf = (names, from) => [...new Set(names)].map((n, i) => write(n) + " = " + (value(from + i) === null ? 0 : write(value(from + i)).replace(/"q":/g, "q = "))).join("\n");
+const isHeader = n => /^[a-z][a-z0-9-]*$/.test(n);
+const KINDS = { yaml: YAML.parse, json5: JSON5?.parse ?? YAML.parse, jsonc: JSONC?.parse ?? YAML.parse, json: JSON.parse, toml: null, headers: null, literal: null, entries: null };
+const db = new (require("bun:sqlite").Database)(":memory:"), nodeDb = (() => { try { return new (require("node:sqlite").DatabaseSync)(":memory:"); } catch { return null; } })(), sqlOf = (names, from) => "select " + (names.length ? names.map((n, i) => { const v = value(from + i); return (typeof v === "number" ? v : v === null ? "null" : "'" + write(v).replace(/'/g, "") + "'") + ' as "' + n + '"'; }).join(", ") : "1 as id");
+const make = (kind, names, from) => { tally.objects++; switch (kind) {
+  case "toml": return TOML.parse(tomlOf(names, from)); case "headers": return new Headers(names.filter(isHeader).map((n, i) => [n, String(from + i)])).toJSON(); case "entries": return fromEntries(names.map((n, i) => [n, value(from + i)]));
+  case "sqlite": return db.query(sqlOf(names, from)).get(); case "sqlite rows": return db.query(sqlOf(names, from) + " union all " + sqlOf(names, from)).all()[1]; case "node:sqlite": return nodeDb.prepare(sqlOf(names, from)).get(); default: return KINDS[kind](jsonOf(names, from)); } };
+const literals = new Map, literal = (names, from) => { const k = names.join("\0"); let f = literals.get(k); if (!f) literals.set(k, f = new Function("value", "from", "return { " + names.map((n, i) => (n === "__proto__" ? '["__proto__"]' : write(n)) + ": value(from + " + i + ")").join(", ") + " }")); tally.objects++; return f(value, from); };
+const born = (kind, names, from) => { try { return kind === "literal" ? literal(names, from) : make(kind, names, from); } catch (e) { tally.refused++; note(kind + e.name); return literal(names, from); } };
+const print = o => { let s = getPrototypeOf(o) === Object.prototype ? "" : "P"; if (!Object.isExtensible(o)) s += "!"; for (const k of ownKeys(o)) { const d = getOwnPropertyDescriptor(o, k); s += "|" + String(k).slice(0, 12) + (d.get ? "g" : write(d.value)) + (d.writable ? "" : "r") + (d.enumerable ? "" : "h") + (d.configurable ? "" : "c"); } return s; };
+const slow = o => { const parts = []; for (const k of keys(o)) { const v = write(o[k]); if (v !== undefined) parts.push(write(k) + ":" + v); } return "{" + parts.join(",") + "}"; };
+const CHANGES = [(o, n) => { o.more = 1; o.again = 2; }, (o, n) => { for (let i = 0; i < 70; i++) o["more" + i] = i; }, (o, n) => { delete o[one(n)]; }, (o, n) => { for (const k of keys(o)) delete o[k]; }, o => freeze(o), o => seal(o), o => preventExtensions(o), o => setPrototypeOf(o, null), o => setPrototypeOf(o, { above: 1, id: "above" }),
+  (o, n) => defineProperty(o, one(n), { get: () => "got", enumerable: true, configurable: true }), (o, n) => defineProperty(o, one(n), { enumerable: false }), (o, n) => defineProperty(o, one(n), { writable: false }), (o, n) => { o[one(n)] = "written"; }, o => { o[5] = "five"; o[2] = "two"; }, (o, n) => { for (const k of n) o[k] = { k }; }, o => { o.toJSON = () => "own"; }, (o, n) => { o.id = 1.5; delete o.id; o.id = 3; }, (o, n) => { Object.assign(o, literal(n, 900)); }];
+const program = number => {
+  state = number * 7919 + 5; hash = 0; literals.clear(); const layouts = Array.from({ length: 4 }, (_, i) => listed(i % 2)), all = ["yaml", "yaml", "toml", "toml", "json5", "jsonc", "json", "literal", "headers", "entries", "sqlite", "sqlite", "sqlite rows", ...(nodeDb ? ["node:sqlite"] : [])], held = [];
+  const names = [...new Set(layouts.flatMap(l => l.slice(0, 6)))].slice(0, 9); if (!names.length) names.push("id");
+  const read = names.map(n => new Function("o", `return o[${write(n)}]`)), byKey = (o, k) => o[k], put = names.map(n => new Function("o", "v", `o[${write(n)}] = v`)), pattern = new Function("o", 'const { id, name: m = "none", ...rest } = o; return [id, m, Object.keys(rest).length]');
+  for (let step = 0; step < 90; step++) {
+    const layout = one(layouts), from = below(50), kinds = [one(all), one(all), one(all)], group = [], times = one([1, 3, 12]);
+    for (let i = 0; i < times; i++) for (const k of kinds) group.push(born(k, layout, from + i));
+    const before = group.map(print); before.forEach(note);
+    for (const o of group) { for (let i = 0; i < names.length; i++) { const got = read[i](o), right = getOwnPropertyDescriptor(o, names[i]) ? getOwnPropertyDescriptor(o, names[i]).value : getPrototypeOf(o) ? Reflect.get(getPrototypeOf(o), names[i], o) : undefined; if (!Object.is(got, right) || !Object.is(byKey(o, names[i]), right)) wrong("a read of " + names[i], write(got), write(right)); } const s = write(o), t = slow(o); if (s !== t) wrong("JSON", s, t); note(write(pattern(o))); }
+    if (group.length > 1) { const at = below(group.length), o = group[at], how = below(CHANGES.length); tally.changes++; try { CHANGES[how](o, layout.length ? layout : ["id"]); } catch (e) { note(e.name); } note(print(o)); try { const s = write(o); note(s); } catch (e) { note(e.name); }
+      group.forEach((other, i) => { if (i !== at && print(other) !== before[i]) wrong("change " + how + " reached another object", print(other), before[i]); }); const late = born(kinds[at % 3], layout, from + Math.floor(at / 3)); if (print(late) !== before[at]) wrong("change " + how + " reached a later object", print(late), before[at]); put[below(put.length)](group[(at + 1) % group.length], "put"); note(print(group[(at + 1) % group.length])); }
+    if (maybe(0.2)) held.push([group[0], print(group[0])]); if (maybe(0.05)) { tally.collections++; Bun.gc(true); } if (held.length > 20) held.shift();
+    for (const [o, s] of held) if (print(o) !== s) wrong("a held object", print(o), s);
+  }
+  return `${number} ${hash >>> 0}`;
+};
+const fixed = () => {
+  const out = [], context = vm.createContext({}), inside = (f, t) => { const o = vm.runInContext("(f, t) => { const o = f(t); return [o, Object.getPrototypeOf(o) === Object.prototype, JSON.stringify(o)] }", context)(f, t); return [o[1], getPrototypeOf(o[0]) === Object.prototype, o[2]].join(); };
+  out.push(inside(t => TOML.parse(t), "a = 1"), inside(TOML.parse, "a = 1"), inside(YAML.parse, "a: 1"), inside(JSON5?.parse ?? YAML.parse, "{a: 1}"));
+  const os = require("os"), fs = require("fs"), util = require("util"), shapes = o => o && typeof o === "object" ? keys(o).sort().map(k => k + ":" + typeof o[k]).join() : typeof o;
+  for (let i = 0; i < 3; i++) out.push(shapes(process.memoryUsage()), shapes(os.cpus()[0]), shapes(os.userInfo()), shapes(fs.statfsSync("/")), write(util.parseArgs({ args: ["-f", "--bar", "b"], options: { f: { type: "boolean", short: "f" }, bar: { type: "string" } } })), write(new URLPattern({ pathname: "/:id/:name" }).exec("http://x/1/n")?.pathname), write(Bun.semver.order("1.0.0", "1.0.1")), write(new Bun.CookieMap("a=1; b=2").toJSON?.() ?? 0), shapes(process.resourceUsage()));
+  Object.prototype.extra = "above"; const o = YAML.parse("a: 1"); out.push(o.extra, keys(o).length); delete Object.prototype.extra; out.push(typeof o.extra); defineProperty(Object.prototype, "trap", { set(v) { out.push("SETTER RAN"); }, get: () => 1, configurable: true }); out.push(write(YAML.parse("trap: 5")), write(TOML.parse("trap = 5")), TOML.parse("trap = 5").trap); delete Object.prototype.trap; return out.join(" ; ");
+};
+console.log("fixed " + fixed()); for (let number = first; number < first + count; number++) { let line; try { line = program(number); } catch (e) { line = `${number} escaped ${e?.stack}`; } console.log(line); }
+console.log("the last line " + JSON.stringify(tally));

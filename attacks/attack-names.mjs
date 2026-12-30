@@ -1,0 +1,55 @@
+/**
+ * `Object.keys`, `values`, `entries`, `assign`, spread and rest (0244): attack-names.mjs <first> <count>. One line for each random program: a number over all that it saw.
+ * Sources of twenty kinds with names that are numbers, nearly numbers, wide, empty, symbols; getters that add, delete, hide, collect, throw, freeze or change another object between two
+ * names; targets that hold names already, are frozen, proxies, the source itself or its prototype; and the same place again after a prototype has changed. SHOW=1 prints what was seen.
+ * `node` needs --expose-gc.
+ */
+const [first = 0, count = 300] = process.argv.slice(2).map(Number), SHOW = process.env.SHOW, collect = () => (globalThis.Bun ? Bun.gc(true) : globalThis.gc?.());
+let state = 0; const next = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const below = n => Math.floor(next() * n), one = l => l[below(l.length)], maybe = p => next() < p;
+const symbols = [Symbol("s0"), Symbol("s1"), Symbol.for("s2"), Symbol.iterator], wide = t => Buffer.from(t, "utf16le").toString("utf16le");
+const plainNames = ["a", "b", "c", "d", "e", "f", "g", "h"], oddNames = ["0", "1", "10", "7", "2147483647", "2147483648", "4294967294", "4294967295", "4294967296", "-0", "-1", "01", "1.5", "1e3", "", " ", "\uff11", "\u20acx", "__proto__", "constructor", "toString", "length", "then", "valueOf", "NaN", "9007199254740993", wide("3000000000"), wide("5"), wide("b"), "x".repeat(300)];
+let log = [], ids = new WeakMap(), nextId = 0, collections = 0;
+const text = v => { if (typeof v === "symbol") return v.toString(); if (Object(v) !== v) return typeof v === "string" ? JSON.stringify(v.slice(0, 20)) : Object.is(v, -0) ? "-0" : typeof v === "bigint" ? v + "n" : String(v); if (!ids.has(v)) ids.set(v, ++nextId); return (typeof v === "function" ? "f" : "o") + ids.get(v); };
+const layout = (o, deep = 1) => { if (Object(o) !== o) return text(o); const own = Reflect.ownKeys(o).filter(k => k !== "callee" && !(o instanceof Error && /^(stack|line|column|original.*|sourceURL)$/.test(String(k)))).map(k => { const d = Object.getOwnPropertyDescriptor(o, k); return `${typeof k === "symbol" ? k.toString() : JSON.stringify(k.slice(0, 20))}:${"value" in d ? (deep && Array.isArray(o) && Object(d.value) === d.value ? layout(d.value, 0) : text(d.value)) : (d.get ? "G" : "") + (d.set ? "S" : "")}${+!!d.writable}${+!!d.enumerable}${+!!d.configurable}`; }); const p = Object.getPrototypeOf(o); return `{${own.join()}|${p === null ? "null" : p === Object.prototype ? "O" : p === Array.prototype ? "A" : text(p)}${Object.isExtensible(o) ? "" : "!"}}`; };
+const value = () => one([() => below(9), () => below(9), () => "t" + below(9), () => ({ v: below(9) }), () => undefined, () => null, () => -0, () => 1.5, () => 5n, () => () => 1, () => [1]])();
+const name = odd => (maybe(odd) ? one(oddNames) : one(plainNames));
+/** What a getter, a setter or a trap does with `o`, the object that is being walked over, or with `other`. */
+const deed = (o, other) => { const k = maybe(0.8) ? one(plainNames) : one(oddNames), what = below(16), aim = () => (maybe(0.8) || !other ? o : other); return () => { const t = aim(); try { switch (what) {
+  case 0: delete t[k]; break; case 1: t[k] = 77; break; case 2: Object.defineProperty(t, k, { value: 1, enumerable: false, configurable: true, writable: true }); break; case 3: Object.defineProperty(t, k, { get() { log.push("late " + k.slice(0, 9)); return 3; }, enumerable: true, configurable: true }); break;
+  case 4: Object.setPrototypeOf(t, { up: 1, set a(v) { log.push("up a"); } }); break; case 5: Object.freeze(t); break; case 6: if (++collections < 40) collect(); break; case 7: throw new RangeError("deed"); case 8: log.push("inner " + Object.keys(t).length); break; case 9: for (const x of plainNames) delete t[x]; break;
+  case 10: for (let i = 0; i < 20; i++) t["n" + i] = i; break; case 11: Object.assign(t, { b: 5, z: 6 }); break; case 12: Object.preventExtensions(t); break; case 13: t[below(3)] = "number"; break; case 14: t[symbols[0]] = 1; break; default: } } catch (e) { log.push("deed failed " + e.name); if (what === 7) throw e; } }; };
+const furnish = (o, n, odd, getters) => { for (let i = 0; i < n; i++) { const k = maybe(0.08) ? one(symbols) : name(odd), what = next(); try { if (what < getters) { const f = deed(o), v = value(); Object.defineProperty(o, k, { get() { log.push("get " + String(k).slice(0, 9)); f(); return v; }, set: maybe(0.5) ? () => { log.push("set " + String(k).slice(0, 9)); } : undefined, enumerable: maybe(0.9), configurable: true }); } else if (what < getters + 0.12) Object.defineProperty(o, k, { value: value(), enumerable: maybe(0.5), writable: maybe(0.7), configurable: maybe(0.8) }); else if (what < getters + 0.2) delete o[k]; else if (k === "__proto__") Object.defineProperty(o, k, { value: value(), enumerable: true, writable: true, configurable: true }); else o[k] = value(); } catch (e) { log.push("furnish " + e.name); } } return o; };
+class Secret { #p = 1; a = 1; static of(o) { return #p in o; } get b() { return this.#p; } } class Sub extends Secret { c = 3; }
+const traps = o => new Proxy(o, Object.fromEntries(["ownKeys", "getOwnPropertyDescriptor", "get", "set", "defineProperty", "has", "deleteProperty", "getPrototypeOf"].filter(() => maybe(0.7)).map(t => { const f = maybe(0.15) ? deed(o) : undefined; return [t, (...x) => { log.push(t + " " + (typeof x[1] === "string" ? x[1].slice(0, 9) : typeof x[1] === "symbol" ? "sym" : "")); f?.(); return Reflect[t](...x); }]; })));
+const upper = () => { const p = furnish({}, 1 + below(3), 0, 0); if (maybe(0.5)) { const k = one(plainNames); Object.defineProperty(p, k, maybe(0.5) ? { set(v) { log.push("up " + k + " " + text(v)); }, get() { return "up"; }, configurable: true, enumerable: maybe(0.5) } : { value: 0, writable: false, configurable: true }); } return p; };
+const sizes = () => one([0, 1, 2, 3, 5, 8, 8, 15, 40]), kinds = [
+  () => furnish({}, sizes(), 0, 0), () => furnish({}, sizes(), 0, 0), () => furnish({}, sizes(), 0.2, 0), () => furnish({}, sizes(), 0.1, 0.2), () => furnish({}, sizes(), 0, 0.3), () => furnish(Object.create(null), sizes(), 0.1, 0.05), () => furnish(Object.create(upper()), sizes(), 0.1, 0.05), () => furnish(new Secret(), below(4), 0.1, 0.05), () => furnish(new Sub(), below(4), 0, 0), () => Object.freeze(furnish({}, sizes(), 0.1, 0.05)),
+  () => Object.seal(furnish({}, sizes(), 0, 0)), () => furnish([1, , "t"], below(5), 0.1, 0.1), () => furnish(new Uint8Array(3), below(4), 0, 0), () => furnish(Object("text"), below(4), 0, 0), () => furnish((function () { return arguments; })(1, 2), below(4), 0, 0.1), () => furnish(() => 1, below(4), 0, 0), () => furnish(new Map([[1, 2]]), below(4), 0, 0.1), () => traps(furnish({}, below(8), 0.1, 0.05)), () => furnish(JSON.parse('{"a":1,"b":{"c":2},"5":3,"d":"x"}'), below(4), 0, 0), () => furnish(new Error("m"), below(3), 0, 0), () => one([1, "text", null, undefined, true, symbols[0], 5n]),
+];
+const target = source => one([() => ({}), () => ({}), () => ({}), () => source, () => furnish({}, sizes(), 0.1, 0), () => furnish(Object.create(upper()), below(4), 0, 0), () => Object.create(null), () => Object.freeze(furnish({}, below(4), 0, 0)), () => [], () => new Sub(), () => traps({}), () => Object.getPrototypeOf(Object(source ?? 1)) === Object.prototype ? {} : Object.getPrototypeOf(Object(source ?? 1)) ?? {}, () => { const t = {}, k = one(plainNames), f = Object(source) === source ? deed(source, t) : () => {}; Object.defineProperty(t, k, { set(v) { log.push("target " + k); f(); }, enumerable: true, configurable: true }); return t; }, () => new Uint8Array(2)])();
+const acts = {
+  keys: s => Object.keys(s), values: s => Object.values(s), entries: s => Object.entries(s), assign: (s, t) => Object.assign(t(s), s), two: (s, t) => Object.assign({}, s, t(s)), spread: s => ({ ...s }), behind: s => ({ a: 0, ...s }), before: s => ({ ...s, a: 0, b: 1 }), both: s => ({ ...s, ...s, c: 2 }), rest: s => { const { a, b, ...r } = s; return r; }, restOf: s => { const { ["c"]: x, [symbols[0]]: y, ...r } = s; return r; }, back: s => Object.fromEntries(Object.entries(s)), forIn: s => { const l = []; for (const k in s) l.push(k); return l; }, list: s => Object.entries(s).map(([k, v]) => [v, k]),
+};
+const says = (what, f) => { let r; try { r = f(); } catch (e) { log.push(what + " threw " + e.name + (e instanceof RangeError ? " " + e.message : "")); return; } try { log.push(what + " " + layout(r)); } catch (e) { log.push(what + " told " + e.name); } };
+const programs = first + count; let hash;
+for (let id = first; id < programs; id++) {
+  state = id * 7919 + 13; log = []; ids = new WeakMap(); nextId = 0; collections = 0;
+  try {
+  const make = one(kinds), seed = state, again = () => { const now = state; state = seed; const s = make(); state = now; return s; };
+  for (let i = 1 + below(4); i > 0; i--) { const act = one(Object.keys(acts)), s = again(); says(act, () => acts[act](s, target)); if (Object(s) === s) { try { log.push("source " + layout(s)); } catch (e) { log.push("source " + e.name); } } }
+  if (maybe(0.5)) {
+    const above = maybe(0.6) ? {} : Object.prototype, names = plainNames.slice(0, 2 + below(5)), act = one(["assign", "assign", "spread", "before", "both", "two", "keys", "entries"]), born = () => { const o = above === Object.prototype ? {} : Object.create(above); for (const n of names) o[n] = 1; return o; }, empty = () => (above === Object.prototype ? {} : Object.create(above));
+    for (let i = 0; i < 12; i++) says("hot " + act, () => acts[act](born(), empty));
+    const k = one(names), how = below(5), saved = Object.getOwnPropertyDescriptor(above, k); const source = born();
+    if (how === 0) Object.defineProperty(above, k, { set(v) { log.push("new setter " + k + text(v)); }, configurable: true }); else if (how === 1) Object.defineProperty(above, k, { value: 0, writable: false, configurable: true }); else if (how === 2 && above !== Object.prototype) Object.setPrototypeOf(above, new Proxy({}, { set(...x) { log.push("above set " + x[1]); return Reflect.set(...x); } })); else if (how === 3) above[k] = 5; else if (above !== Object.prototype) Object.freeze(above);
+    const late = born === undefined ? source : source; for (let i = 0; i < 3; i++) says("after " + act, () => acts[act](late, empty));
+    if (above === Object.prototype) { if (saved) Object.defineProperty(above, k, saved); else delete above[k]; } for (let i = 0; i < 2; i++) says("restored " + act, () => acts[act](late, empty));
+  }
+  } catch (e) { log.push("program ended " + e.name); for (const k of plainNames) delete Object.prototype[k]; }
+  hash = 5381; for (const l of log) for (let i = 0; i < l.length; i++) hash = (Math.imul(hash, 33) ^ l.charCodeAt(i)) >>> 0;
+  if (SHOW) console.log(log.join("\n"));
+  console.log(id, log.length, hash.toString(36));
+}
+console.log("the last line");
+process.exit(0);

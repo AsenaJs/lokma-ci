@@ -1,0 +1,8 @@
+/** Does anything grow when the host makes objects with ever new names, again and again? `script.js <seconds> <kind>`: `new` ever new names in each request, `turn` 300 layouts in turn, `same` one. A handler as in a server, called by itself without a network. Prints each tenth: requests, private memory after a collection, processor time for 1,000 requests. */
+const { readFileSync } = require("node:fs"), [seconds = "20", kind = "new"] = process.argv.slice(2), own = () => { Bun.gc(true); Bun.gc(true); return +/Private_Dirty:\s+(\d+)/.exec(readFileSync("/proc/self/smaps_rollup", "utf8"))[1]; };
+let n = 0, bytes = 0; const held = [];
+const name = i => kind === "new" ? "f" + i : kind === "turn" ? "f" + (i % 300) : "f";
+const handler = async request => { const k = name(n), body = await request.text(), o = Bun.YAML.parse(body), t = Bun.TOML.parse(`${k} = 1\nb${k} = 2\nid = 3`); o.seen = t[k]; let s = 0; for (const x in o) s += x.length; held[n % 200] = o; return new Response(JSON.stringify([o, t, request.headers.toJSON(), s])); };
+const until = +seconds * 1000, start = performance.now(), rows = [];
+while (rows.length < 10) { const cpu = process.cpuUsage(), from = n; while (performance.now() - start < until / 10 * (rows.length + 1)) for (let i = 0; i < 50; i++) { n++; const r = await handler(new Request("http://a.b/", { method: "POST", body: `id: ${n}\n${name(n)}: x\nmail_${name(n)}: y`, headers: { ["x-" + name(n)]: "1", a: "2" } })); bytes += (await r.text()).length; } const c = process.cpuUsage(cpu); rows.push([n, own(), ((c.user + c.system) / (n - from)).toFixed(1)]); }
+console.log(kind + ": " + rows.map(r => `${r[0]} ${r[1]} KB ${r[2]} ms`).join(" | "));

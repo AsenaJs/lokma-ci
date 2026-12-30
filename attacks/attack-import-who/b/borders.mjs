@@ -1,0 +1,20 @@
+import events from "node:events"; import { AsyncLocalStorage } from "node:async_hooks";
+export const borders = {
+  "Reflect.construct, returned": c => Reflect.construct(Function, [c]),
+  "Reflect.construct, kept": c => { const f = Reflect.construct(Function, [c]); return f; },
+  "Reflect.construct, sloppy": Function("c", "return Reflect.construct(Function, [c])"),
+  "Reflect.construct of a class": c => Reflect.construct(class extends Function { constructor(x) { super(x); } }, [c]),
+  "new Function, returned": c => new Function(c), "Function, returned": c => Function(c),
+  "class without a constructor": c => { const f = new (class extends Function {})(c); return f; },
+  "class with a constructor": c => { const f = new (class extends Function { constructor(x) { super(x); } })(c); return f; },
+  "class with a constructor, all arguments": c => { const f = new (class extends Function { constructor() { super(...arguments); } })(c); return f; },
+  "class of a class without": c => { const f = new (class extends (class extends Function { constructor(x) { super(x); } }) {})(c); return f; },
+  "catch, returned": c => { try { throw 1; } catch { return Function(c); } }, "catch with a name": c => { try { throw 1; } catch (e) { return Function(c); } },
+  "catch, kept": c => { try { throw 1; } catch { const f = Function(c); return f; } }, "catch in a loop": c => { for (const x of [1, 2]) { try { throw x; } catch { if (x === 2) return Function(c); } } },
+  "for in, returned": c => { for (const x in { a: 1 }) return Function(c); }, "for in, kept": c => { for (const x in { a: 1 }) { const f = Function(c); return f; } }, "for in, twice": c => { for (const x in { a: 1 }) for (const y in { a: 1 }) return Function(c); },
+  "for of, returned": c => { for (const x of [1]) return Function(c); }, "for in inside of for of": c => { for (const y of [1]) for (const x in { a: 1 }) return Function(c); }, "while": c => { while (true) return Function(c); }, "do": c => { do { return Function(c); } while (c); }, "label": c => { x: { return Function(c); } },
+  "switch in a loop": c => { for (let i = 0; i < 2; i++) switch (i) { case 1: return Function(c); } }, "with a closure in the loop": c => { for (let i = 0, g = () => i; i < 2; i++) if (g) return Function(c); }, "using": c => { using x = { [Symbol.dispose]() {} }; return Function(c); }, "tagged": c => ((s, x) => Function(x))`${c}`,
+  "eval for an emitter": c => { let r; const e = new events(); globalThis.whoGot = f => { r = f; }; e.on("x", eval); e.emit("x", `whoGot(() => { ${c} })`); return r; },
+  "a function for an emitter": c => { let r; const e = new events(); e.on("x", x => { r = Function(x); }); e.emit("x", c); return r; },
+  "eval for a storage": c => { const f = new AsyncLocalStorage().run(1, eval, `(() => { ${c} })`); return f; }, "Function for a storage": c => { const f = new AsyncLocalStorage().run(1, Function, c); return f; }, "a function for a storage": c => { const f = new AsyncLocalStorage().run(1, () => { const g = Function(c); return g; }); return f; }, "a function that returns for a storage": c => { const f = new AsyncLocalStorage().run(1, () => Function(c)); return f; },
+};

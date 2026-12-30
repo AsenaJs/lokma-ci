@@ -20,7 +20,8 @@ say() { echo "@@ $part: $*"; }
 right() { say "ok $*"; }
 fails() { say "FAIL $*"; wrong=1; }
 asks=
-case $(uname -m) in aarch64 | arm64) asks=-DJ2_HAS_WRITER ;; esac
+case $(uname -sm) in "Darwin arm64") asks=-DJ2_HAS_WRITER ;; esac
+grep -q -s 'arm64.h too' "$source/src/quickjs/jit/t2_target.h" && asks=-DJ2_HAS_WRITER
 read -r -a flags <<< "-std=gnu17 -D_GNU_SOURCE -funsigned-char -w $asks ${FLAGS:-}"
 all=(-DB2_VERIFIES -DJ2_SHOWS -DJ2_ASKS -DT2_ASKS_HELD)
 if [ ! -d "$source/src/quickjs/jit2" ] && [[ $part != plain-* ]]; then
@@ -73,6 +74,7 @@ back() {
   clang -O1 -g1 "${flags[@]}" "$tests/back.c" "$source"/src/quickjs/engine/{libregexp,libunicode}.c -lm -o "$work/back" || fails 'back was not built'
 }
 scripts='second conditions captured looks returns properties joins loops literals names inline'
+more='bits unwound called-once calls corners edges empty sizes lent callbacks'
 case $part in
   small)
     back
@@ -110,13 +112,14 @@ case $part in
     shell early "${all[@]}" -DJ2_POLLS_BEFORE=0 -DJS_INTERRUPT_COUNTER_INIT=4 &
     wait
     compiles ask
-    for script in $scripts; do
+    for script in $scripts $more; do
       [ ! -f "$tests/jit/$script.js" ] || printf '%s\n' "ask $script 0"
     done > "$work/list"
-    for script in numbers random interrupted rounds facts; do
+    for script in numbers random interrupted rounds facts finallies known matrix engine-calls called-once-random; do
+      [ -f "$tests/jit/$script.js" ] || continue
       for ((i = 0; i < programs; i += 50)); do
         echo "ask $script $i $i 50"
-        case $script in rounds | facts) echo "early $script $i $i 50" ;; esac
+        case $script in rounds | facts | finallies | called-once-random) echo "early $script $i $i 50" ;; esac
       done
     done >> "$work/list"
     xargs -P "$threads" -L 1 bash -c 'compare "$@"' _ < "$work/list"

@@ -1,0 +1,99 @@
+plain: (m, c) => m(c)
+stored: (m, c) => { const r = m(c); return r; }
+returned: (m, c) => { return m(c); }
+parens: (m, c) => { return ((m(c))); }
+condition: (m, c) => c ? m(c) : 0
+condition else: (m, c) => !c ? 0 : m(c)
+condition twice: (m, c) => c ? c.x ? 0 : m(c) : 1
+and: (m, c) => c && m(c)
+or: (m, c) => 0 || m(c)
+nullish: (m, c) => null ?? m(c)
+or first: (m, c) => m(c) || 0
+comma: (m, c) => (0, m(c))
+if: (m, c) => { if (c) return m(c); return 1; }
+try: (m, c) => { try { return m(c); } catch { return 0; } }
+try finally: (m, c) => { try { return m(c); } finally { c = 0; } }
+catch: (m, c) => { try { throw 1; } catch { return m(c); } }
+catch finally: (m, c) => { try { throw 1; } catch { return m(c); } finally { c = 1; } }
+finally: (m, c) => { try { c += ""; } finally { return m(c); } }
+switch: (m, c) => { switch (typeof c) { case "string": return m(c); } }
+loop: (m, c) => { for (;;) return m(c); }
+for of: (m, c) => { for (const x of [c]) return m(x); }
+for in: (m, c) => { for (const x in { [c]: 1 }) return m(x); }
+block: (m, c) => { { let k = c; const f = () => k; return m(k); } }
+async: async (m, c) => m(c)
+async kept: async (m, c) => { const r = m(c); return { r }; }
+after await: async (m, c) => { await 1; return m(c); }
+await it: async (m, c) => { const r = await m(c); return { r }; }
+generator: (m, c) => { function* g() { yield m(c); } return g().next().value; }
+generator return: (m, c) => { function* g() { return m(c); } return g().next().value; }
+generator second: (m, c) => { function* g() { yield 1; return m(c); } const i = g(); i.next(); return i.next().value; }
+yield star: (m, c) => { function* g() { yield m(c); } function* h() { yield* g(); } return [...h()][0]; }
+method: (m, c) => ({ x() { return m(c); } }).x()
+method kept: (m, c) => { const r = { x() { return m(c); } }.x(); return r; }
+getter: (m, c) => ({ get x() { return m(c); } }).x
+setter: (m, c) => { let r; ({ set x(v) { r = m(v); } }).x = c; return r; }
+constructor: (m, c) => new (class { constructor() { this.r = m(c); } })().r
+constructor function: (m, c) => new (function () { return Object(m(c)); })()
+field: (m, c) => new (class { r = m(c); })().r
+static field: (m, c) => (class { static r = m(c); }).r
+static block: (m, c) => { let r; (class { static { r = m(c); } }); return r; }
+private: (m, c) => new (class { #p() { return m(c); } go() { return this.#p(); } })().go()
+super: (m, c) => new (class extends (class { go() { return m(c); } }) { go() { return super.go(); } })().go()
+default: (m, c, r = m(c)) => r
+pattern: (m, c) => { const { r = m(c) } = {}; return r; }
+optional: (m, c) => m?.(c)
+optional member: (m, c) => ({ m })?.m(c)
+member: (m, c) => { const o = { m }; return o.m(c); }
+computed: (m, c) => { const o = [m]; return o[0](c); }
+spread: (m, c) => m(...[c])
+spread kept: (m, c) => { const r = m(...[c]); return r; }
+call: (m, c) => m.call(null, c)
+apply: (m, c) => m.apply(null, [c])
+apply kept: (m, c) => { const r = m.apply(null, [c]); return r; }
+Reflect.apply: (m, c) => Reflect.apply(m, null, [c])
+apply of arguments: (m, c) => (function () { return m.apply(this, arguments); })(c)
+bound: (m, c) => m.bind(null, c)()
+bound twice: (m, c) => m.bind(null).bind(null, c)()
+proxy: (m, c) => new Proxy(m, {})(c)
+proxy trap: (m, c) => new Proxy(m, { apply(t, s, a) { return t(...a); } })(c)
+new: (m, c) => m === eval ? m(c) : new m(c)
+new kept: (m, c) => { const r = m === eval ? m(c) : new m(c); return r; }
+Reflect.construct: (m, c) => m === eval ? m(c) : Reflect.construct(m, [c])
+subclass: (m, c) => m === eval ? m(c) : new (class extends m {})(c)
+new target: (m, c) => m === eval ? m(c) : Reflect.construct(m, [c], class {})
+map: (m, c) => [c].map(x => m(x))[0]
+map itself: (m, c) => [c].map(x => x).map(m)[0]
+from: (m, c) => Array.from([c], x => m(x))[0]
+reduce: (m, c) => [c].reduce((r, x) => m(x), 0)
+sort: (m, c) => { let r; [2, 1].sort(() => { r ??= m(c); return 0; }); return r; }
+replace: (m, c) => { let r; "x".replace(/x/, () => { r = m(c); }); return r; }
+reviver: (m, c) => { let r; JSON.parse("1", () => { r = m(c); }); return r; }
+toJSON: (m, c) => { let r; JSON.stringify({ toJSON() { r = m(c); } }); return r; }
+toString: (m, c) => { let r; `${{ toString() { r = m(c); return ""; } }}`; return r; }
+toPrimitive: (m, c) => { let r; +{ [Symbol.toPrimitive]() { r = m(c); return 1; } }; return r; }
+iterator: (m, c) => { let r; for (const x of { *[Symbol.iterator]() { r = m(c); } }); return r; }
+iterator helper: (m, c) => [c].values().map(x => m(x)).next().value
+iterator helper itself: (m, c) => [c].values().map(m).next().value
+executor: (m, c) => { let r; new Promise(() => { r = m(c); }); return r; }
+Promise.try: (m, c) => Promise.try(() => ({ r: m(c) }))
+then: (m, c) => Promise.resolve(c).then(x => ({ r: m(x) }))
+then tail: (m, c) => Promise.resolve(c).then(x => m(x))
+thenable: (m, c) => new Promise(y => Promise.resolve({ then() { y({ r: m(c) }); } }))
+microtask: (m, c) => new Promise(y => queueMicrotask(() => y({ r: m(c) })))
+next tick: (m, c) => new Promise(y => process.nextTick(() => y({ r: m(c) })))
+timer: (m, c) => new Promise(y => setTimeout(() => y({ r: m(c) }), 0))
+immediate: (m, c) => new Promise(y => setImmediate(() => y({ r: m(c) })))
+event: (m, c) => { let r; const t = new EventTarget(); t.addEventListener("x", () => { r = m(c); }); t.dispatchEvent(new Event("x")); return r; }
+emitter: (m, c) => { let r; const t = new (process.getBuiltinModule("events"))(); t.on("x", () => { r = m(c); }); t.emit("x"); return r; }
+stack trap: (m, c) => { let r; const o = Error.prepareStackTrace; Error.prepareStackTrace = () => { r ??= m(c); return ""; }; new Error().stack; Error.prepareStackTrace = o; return r; }
+recursion: (m, c) => { const f = n => n ? f(n - 1) : m(c); return f(50); }
+tail of a kept: (m, c) => { const f = () => m(c); const g = () => { const r = f(); return r; }; return g(); }
+direct: (m, c) => m === eval ? eval(c) : m(c)
+direct kept: (m, c) => { const r = m === eval ? eval(c) : m(c); return r; }
+direct in arrow: (m, c) => m === eval ? (() => eval(c))() : m(c)
+direct in parameter: (m, c, r = m === eval ? eval(c) : m(c)) => r
+direct in direct: (m, c) => m === eval ? eval("eval(c)") : eval("m(c)")
+text calls it: (m, c) => Function("m", "c", "return m(c)")(m, c)
+strict text calls it: (m, c) => Function("m", "c", "'use strict'; return m(c)")(m, c)
+text keeps it: (m, c) => Function("m", "c", "const r = m(c); return r")(m, c)

@@ -1,0 +1,4 @@
+/** What the profiler sees of loops with their callback inside: the names of the functions that it met, for a program that spends its time in callbacks of `map` and `reduce`. Run with --cpu-prof --cpu-prof-dir=<folder>. */
+const work = x => { let s = 0; for (let i = 0; i < 300; i++) s += (i * x) % 7; return s; };
+const inMap = l => l.map(function busyInMap(x) { let s = 0; for (let i = 0; i < 300; i++) s += (i * x) % 5; return s; }), inReduce = l => l.reduce(function busyInReduce(a, x) { let s = 0; for (let i = 0; i < 300; i++) s += (i ^ x) % 3; return a + s; }, 0), calls = l => l.map(x => work(x));
+const l = [1, 2, 3, 4, 5, 6, 7, 8]; let t = 0; const end = performance.now() + 700; while (performance.now() < end) for (let i = 0; i < 50; i++) { t += inMap(l)[1] + inReduce(l) + calls(l)[2]; } console.log(t > 0);

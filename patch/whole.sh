@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[ $# = 3 ] || { echo 'usage: patch/whole.sh <program> <source of lokma> <starts>   React on the server, a validation with zod and a cold tsc, with and without the second compiler of the JIT
+[ $# = 3 ] || { echo 'usage: patch/whole.sh <program> <source of lokma> <starts>   React on the server, a validation with zod, a server with Drizzle and a cold tsc, with and without the second compiler of the JIT
   The packages of whole/packages.txt come from npm with the checksums of the lock files of lokma, and none of their install scripts runs. PACKAGES names a folder with them instead' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 program=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -8,7 +8,7 @@ source=$(cd "$2" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project/scripts" "$work/node_modules"
-cp "$here"/whole/react.jsx "$here"/whole/validation.mjs "$work/project/"
+cp "$here"/whole/react.jsx "$here"/whole/validation.mjs "$here"/whole/drizzle.mjs "$work/project/"
 cp -R "$source/scripts/build" "$work/project/scripts/build"
 printf '%s\n' '{ "compilerOptions": { "noEmit": true, "strict": true, "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "allowImportingTsExtensions": true, "skipLibCheck": false, "lib": ["esnext", "dom"], "typeRoots": ["./node_modules/@types"], "types": [] }, "include": ["scripts/build/**/*.ts"] }' > "$work/project/tsconfig.json"
 if [ -n "${PACKAGES:-}" ]; then

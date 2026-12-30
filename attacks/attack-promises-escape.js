@@ -1,0 +1,15 @@
+import vm from "node:vm";
+const log = []; const say = (...x) => log.push(x.join(" "));
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const show = name => { console.log(name + ": " + log.join(" | ")); log.length = 0; };
+process.on("uncaughtException", (e, from) => { say("uncaught", e?.message ?? e, from); Promise.resolve().then(() => say("p in uncaught")); process.nextTick(() => say("tick in uncaught")); if (e?.message === "again") queueMicrotask(() => { throw new Error("from handler"); }); });
+queueMicrotask(() => { say("m1"); throw new Error("micro"); }); queueMicrotask(() => say("m2")); process.nextTick(() => { say("t1"); throw new Error("tick"); }); process.nextTick(() => say("t2")); Promise.resolve().then(() => say("p")); await wait(3); show("thrown from queues");
+queueMicrotask(() => { throw new Error("again"); }); queueMicrotask(() => { process.nextTick(() => { throw new Error("tick of micro"); }); queueMicrotask(() => { throw undefined; }); }); await wait(3); show("thrown twice");
+const T = Promise.prototype.then; { const odd = Promise.resolve(1); odd.then = (a, b) => { a(2); a(3); b(4); throw new Error("ignored"); }; say(await odd); say(await (async () => odd)()); }
+{ class P extends Promise { constructor(run) { super((a, b) => run(v => { say("res", v); a(v); }, e => { say("rej", e); b(e); })); } } say(await P.resolve(1).then(x => x + 1)); await P.reject(5).catch(() => {}); await P.all([1, P.resolve(2)]); say(P.resolve(1) instanceof P, await (async () => P.resolve(9))()); }
+{ class Q extends Promise { constructor(run) { super(run); if (Q.stop) throw new Error("ctor"); } } const q = Q.resolve(1); Q.stop = true; try { q.then(() => {}); } catch (e) { say(e.message); } try { say(await (async () => q)()); } catch (e) { say("ret", e.message); } }
+{ const p = new Promise(r => r(1)); Object.defineProperty(p, "then", { get() { say("get then"); return T; } }); say(await p); await (async () => p)(); } show("odd promises");
+process.on("unhandledRejection", (e, p) => { say("unhandled", e?.message ?? e); p.catch(() => say("caught in report")); Promise.reject(new Error("in report " + (left -= 1))).catch(left > 0 ? undefined : () => {}); }); let left = 3; process.on("rejectionHandled", () => say("handled")); Promise.reject(new Error("first")); await wait(5); show("rejections in the report");
+{ const all = []; for (let i = 0; i < 300; i++) { const p = Promise.reject(i); if (i % 2) all.push(p); else p.catch(() => {}); } left = 0; process.nextTick(() => { for (const p of all) p.catch(() => {}); }); await wait(3); show("many rejected"); }
+{ let depth = 0; const deep = () => { if (++depth < 200) return Promise.resolve().then(deep); return "bottom"; }; say(await deep()); const recursive = async n => (n ? recursive(n - 1) : "floor"); say(await recursive(2000)); let over; const f = async () => f(); try { over = f(); await over; } catch (e) { say(e.name); } let g = 0; const o = { get then() { g++; if (g > 3000) return undefined; return r => r(o); } }; await o; say(g); show("deep"); }
+process.exit(0);

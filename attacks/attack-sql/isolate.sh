@@ -1,0 +1,17 @@
+#!/bin/bash
+usage='usage: isolate.sh <folder for the outputs>   30 test files that each leave something open (a query, a transaction, a reserved connection, a listener, results that are kept, a mock), run by "bun test --isolate" and "--isolate=modules" in the stock bun, before and after. Says for each: what passed, and realms and objects behind the files'
+cd "$(dirname "$0")/../../.." || exit 1
+. tools/env.sh; ulimit -c 0; to=$(realpath "${1:?$usage}"); export BUN_ENABLE_CRASH_REPORTING=0 ASENA_BENCHMARK=${ASENA_BENCHMARK:-$HOME/Desktop/workpsace/benchmark} LIMIT_MEMORY=1200M LIMIT_SECONDS=55
+url=$(tools/limited run bun -e 'console.log((await import(process.env.ASENA_BENCHMARK + "/tools/db.ts")).url())'); [ -n "$url" ] || { echo "no database"; exit 1; }
+d=$(mktemp -d "$TMPDIR/attack-isolate.XXXXXX"); echo 'export const ask = (sql, n) => sql.unsafe("select $1::int as n, n as m from generate_series(1, 4) n", [n]); export const real = true;' > "$d/db.ts"
+states=("" "sql.unsafe('select pg_sleep(0.3), 1 as n', []).execute().catch(() => {});" "sql.begin(async tx => { await ask(tx, 1); await new Promise(() => {}); }).catch(() => {}); await wait(10);" "const r = await sql.reserve(); await ask(r, 2); (globalThis as any).kept = r;" "try { await sql.listen('attack', () => {}); } catch {}" "const r: any = await ask(sql, 3); r.statement.mine = [r, sql, () => sql, ask]; (globalThis as any).kept = r;" "for (let i = 0; i < 20; i++) ask(sql, i).execute().catch(() => {});" "mock.module('./db', () => ({ ask: () => 'mocked', real: false })); const m = await import('./db'); expect(m.real).toBe(false);" "mock.module('bun', () => { const real = require('bun'); return { ...real, mine: 1 }; });" "(globalThis as any).again = () => ask(sql, 1).then((globalThis as any).again, () => {}); (globalThis as any).again(); await wait(5);")
+for i in $(seq 10 39); do cat > "$d/f$i.test.ts" <<T
+import { test, expect, mock } from "bun:test"; import { SQL } from "bun"; import { heapStats } from "bun:jsc"; import { ask } from "./db";
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); const sql = new SQL(process.env.URL_OF_DB!, { max: 2, idleTimeout: 0 });
+test("$i", async () => { for (let k = 0; k < 3; k++) { const r: any = await ask(sql, $i); if (r !== "mocked") { expect(r.length).toBe(4); expect(r[3]).toEqual({ n: $i, m: 4 }); expect(r.statement.columns.length).toBe(2); } }
+  Object.defineProperty(Object.prototype, "n$i", { value: 1, configurable: true }); ${states[$((i % 10))]}
+  Bun.gc(true); await wait(1); Bun.gc(true); const s = heapStats(); console.error("AT", $i - 9, Math.round(process.memoryUsage.rss() / 1048576), s.globalObjectCount ?? "?", s.objectCount); });
+T
+done
+for how in --isolate --isolate=modules ""; do for p in bun .cache/joined-release-rehearsal/bun .cache/joined-release-rehearsal-rust/bun; do n=$(basename "$(dirname "$p")"); [ "$p" = bun ] || p=$PWD/$p; out="$to/isolate$how.$n"; (cd "$d" && URL_OF_DB=$url "$LOKMA/tools/limited" run "$p" test $how . > "$out" 2>&1); echo "${how:-in one realm}, $n: exit $?, $(grep -aoE '^ *[0-9]+ (pass|fail)' "$out" | tr -s ' ' | tr '\n' ' ') $(grep -a '^AT' "$out" | awk '$2 == 5 || $2 == 15 || $2 == 30 { printf "file %d: %d MB, %s realms, %d objects; ", $2, $3, $4, $5 }') $(grep -m1 -aE 'panic|Segm|SIG[A-Z]|dumped' "$out" | cut -c1-100)"; done; done
+case "$d" in "$TMPDIR"/attack-isolate.*) rm -r "$d" ;; esac; echo "isolate: the end"

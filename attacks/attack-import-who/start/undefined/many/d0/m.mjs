@@ -1,0 +1,1 @@
+export const f = [Function("return import('./beside.mjs')"), (0, eval)("() => import('./beside.mjs')")]; export const now = c => { const r = (0, eval)(c); return r; };

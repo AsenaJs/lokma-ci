@@ -1,0 +1,11 @@
+/** Memory runs out in `register()` and `unregister()` (engine patch 0238). Only for `attack-unit`, it needs `withMemory`. An entry is there or not, never half: what was refused is never reported and never found, what was not is reported once. At the end entries of two realms are left for the end of the engine. */
+const tick = () => new Promise(done => setTimeout(done, 0)), Other = evalInRealm("FinalizationRegistry"); let wrong = 0, refused = 0, done = 0, reports = 0;
+const say = what => { if (++wrong < 10) console.log("WRONG " + what); };
+for (const Registry of [FinalizationRegistry, Other]) for (const form of ["own", "shared", "other", "symbol", "none"]) for (let bytes = 0; bytes < 900; bytes += 8) {
+  const told = []; const registry = new Registry(n => told.push(n)); let target = form === "symbol" ? Symbol("t") : { t: 1 }, first = {}; let token = form === "own" || form === "symbol" ? target : form === "none" ? undefined : {}; const mine = { target, token, first };
+  if (form === "shared") registry.register(first, 1, token); const r = withMemory(bytes, () => { registry.register(mine.target, 2, mine.token); return "done"; }), was = r === "done"; was ? done++ : refused++;
+  if (bytes % 24 === 0 && form !== "none") { const found = withMemory(0, () => registry.unregister(mine.token)); if (found !== "refused" && found !== (was || form === "shared")) say(`${form} ${bytes}: unregister says ${found}`); if (found !== "refused") { target = first = token = null; mine.target = mine.first = mine.token = null; await tick(); Bun.gc(); await tick(); if (told.length) say(`${form} ${bytes}: reported ${told} after unregister`); continue; } }
+  await tick(); if (told.length) say(`${form} ${bytes}: reported too early`); target = first = token = null; mine.target = mine.first = mine.token = null; Bun.gc(); await tick(); await tick(); reports += told.length; const want = (form === "shared" ? 1 : 0) + (was ? 1 : 0); if (told.length !== want) say(`${form} ${bytes}: ${told.length} reports for ${want}`);
+}
+globalThis.left = [new FinalizationRegistry(() => {}), new Other(() => {})]; globalThis.things = [{}, {}, Symbol("left")]; for (const r of left) { for (const t of things) { r.register(t, { r }, t); r.register(t, 1, things[0]); } r.register(left[0], 5, left[1]); }
+console.log("the last line " + JSON.stringify({ wrong, refused, done, reports }));

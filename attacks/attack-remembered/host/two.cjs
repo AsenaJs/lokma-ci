@@ -1,0 +1,1 @@
+Object.defineProperty(exports, "__esModule", { value: true }); let v = 1; Object.defineProperty(exports, "live", { enumerable: true, get() { return v; } }); exports.next = () => { v++; }; exports.plain = 1;

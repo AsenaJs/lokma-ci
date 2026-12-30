@@ -1,4 +1,4 @@
-"""measure.py <program> <starts> <folder for logs>: the three programs with LOKMA_JIT2=0 and 1 in turns, each start a process of its own. Called by whole.sh."""
+"""measure.py <program> <starts> <folder for logs>: the four programs with LOKMA_JIT2=0 and 1 in turns, each start a process of its own. Called by whole.sh."""
 import hashlib, os, re, resource, statistics, subprocess, sys, time
 
 program, starts, logs = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -6,6 +6,7 @@ program, starts, logs = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 PROGRAMS = {
     "React on the server": (["react.jsx", "1500"], 0, rb"^\d{8,}\n$", 1),
     "validation with zod": (["validation.mjs", "600"], 0, rb"invalid_type", 1),
+    "a server with Drizzle": (["drizzle.mjs", "30000"], 0, rb"requests 30000 sum \d+", 1),
     "tsc, cold, scripts/build": (["node_modules/typescript/lib/tsc.js", "-p", "."], 2, rb"error TS\d+", 100),
 }
 wrap = os.environ.get("WRAP", "").split()
