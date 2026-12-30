@@ -121,6 +121,7 @@ case $part in
   orphans)
     AGAIN='test/cli/run/no-orphans.test.ts|daemon .no Bun in chain. is reaped' TURNS=40 FILES=test/js/bun/ffi bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept"
     ;;
+  router) EXTRA=router.sh FILES=test/js/bun/ffi bash "$here/suite.sh" 0 1 "$program" "$stock" "$kept" ;;
   tinycc)
     commit=$(sed -n 's/^const TINYCC_COMMIT = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")
     sum=$(sed -n 's/^const TINYCC_SHA256 = "\([0-9a-f]*\)";/\1/p' "$source/scripts/build/deps/tinycc.ts")

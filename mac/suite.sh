@@ -43,6 +43,10 @@ one() {
     "$stock" "$root/tools/run-tests.ts" "$root/bin/bun-lokma" --width "$width" --only "$list" --out "$out/$name.tsv" --failures "$out/$name.failures" > "$out/$name.log" 2>&1
   echo "$name: $(grep 'cases pass' "$out/$name.log" || tail -3 "$out/$name.log")"
 }
+if [ -n "${EXTRA:-}" ]; then
+  . "$here/$EXTRA"
+  exit 0
+fi
 if [ -n "${TURNS:-}" ]; then
   IFS='|' read -r file name <<< "$AGAIN"
   for turn in $(seq "$TURNS"); do
