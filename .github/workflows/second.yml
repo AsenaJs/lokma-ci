@@ -11,7 +11,7 @@ on:
         required: true
       system:
         type: choice
-        options: [ubuntu-24.04-arm, macos-15]
+        options: [ubuntu-24.04-arm, macos-15, macos-latest]
         default: ubuntu-24.04-arm
         required: true
       parts:
@@ -116,7 +116,7 @@ jobs:
       PART: ${{ matrix.part }}
       COMMIT: ${{ inputs.commit }}
       BUILT_FROM: ${{ inputs.built_from || inputs.commit }}
-      SYSTEM: ${{ fromJSON('{"ubuntu-24.04-arm":"linux-arm64","macos-15":"macos-arm64"}')[inputs.system] }}
+      SYSTEM: ${{ fromJSON('{"ubuntu-24.04-arm":"linux-arm64","macos-15":"macos-arm64","macos-latest":"macos-arm64"}')[inputs.system] }}
     steps:
       - name: This repository
         run: |
