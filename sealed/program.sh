@@ -2,7 +2,7 @@
 set -euo pipefail
 kept=$1 system=$2 out=$3
 mkdir -p "$out"
-packed=$(find "$kept" -name "*lokma-$system-*.tgz" | head -1)
+packed=$(find "$kept" -name "*lokma-${system/macos/darwin}-*.tgz" | head -1)
 if [ -n "$packed" ]; then
   tar -xzf "$packed" -C "$out"
   program=$out/package/bin/lokma
