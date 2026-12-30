@@ -1,0 +1,237 @@
+=== err-uncaught
+--- main.ts
+import { boom } from "./lib";
+boom(1);
+--- lib.ts
+export function boom(n: number) {
+  const x: number = n;
+  if (x) throw new TypeError("boom " + x);
+}
+=== err-uncaught-custom
+--- main.ts
+class MyError extends Error { code = "E_MY"; detail = { a: 1 }; constructor() { super("custom", { cause: new Error("root") }) } }
+function f() { throw new MyError(); }
+f();
+=== err-uncaught-nonerror
+--- main.ts
+console.log("before");
+throw { plain: 1, deep: { a: [1, 2] } };
+=== err-uncaught-string
+--- main.js
+throw "a string";
+=== err-rejection
+--- main.ts
+async function f() { await 1; throw new Error("async boom"); }
+f();
+setTimeout(() => console.log("not"), 50);
+=== err-in-timer
+--- main.ts
+setTimeout(function later() {
+  null!.foo;
+}, 1);
+=== err-stack-own
+--- main.ts
+import { make } from "./lib";
+const short = (s: string) => s.replace(/-\w{8}\./g, ".").split("\n").slice(0, 4).join("\n");
+console.log(short(make().stack!));
+class A { m() { return new Error("in m").stack! } static s() { return new A().m() } }
+console.log(short(A.s()));
+const arrow = () => new Error("arrow").stack!;
+console.log(short(arrow()));
+console.log(short([1].map(function cb() { return new Error("cb").stack! })[0]));
+--- lib.ts
+export function make() {
+  const unused = 1;
+  return new Error("made");
+}
+=== err-stack-async
+--- main.ts
+async function a() { await b(); }
+async function b() { await 0; throw new Error("deep async"); }
+try { await a() } catch (e: any) { console.log(e.stack.replace(/-\w{8}\./g, ".")) }
+=== err-line-column
+--- main.ts
+const show = (e: any) => console.log(e.line, e.column, e.sourceURL?.replace(/.*\//, ""), e.lineNumber, e.fileName);
+show(new Error("a"));
+function f() {
+      return new RangeError("b");
+}
+show(f());
+try { JSON.parse("{") } catch (e: any) { console.log(e.name, e.message); show(e) }
+try { new Array(-1) } catch (e) { show(e) }
+try { (undefined as any).x } catch (e: any) { console.log(e.message); show(e) }
+=== err-capture
+--- main.ts
+const clean = (s: any) => String(s).replace(/-\w{8}\./g, ".").split("\n").slice(0, 3).join(" | ");
+function outer() { inner(); }
+function inner() { const o: any = { name: "N", message: "msg" }; Error.captureStackTrace(o, inner); console.log(clean(o.stack)); }
+outer();
+const o2: any = {}; Error.captureStackTrace(o2); console.log(clean(o2.stack), o2.line, o2.column, Object.keys(o2));
+const e = new Error("x"); Error.captureStackTrace(e, Error); console.log(clean(e.stack));
+const e2 = new Error("y"); e2.stack; Error.captureStackTrace(e2); console.log(clean(e2.stack));
+const fr = Object.freeze(new Error("frozen")); try { Error.captureStackTrace(fr); console.log("ok") } catch (e: any) { console.log(e.name) }
+class H extends Error { constructor(m: string) { super(m); this.name = "H"; Error.captureStackTrace(this, this.constructor) } }
+function th() { throw new H("h") } try { th() } catch (e: any) { console.log(clean(e.stack), e.line > 0, typeof e.column) }
+Error.stackTraceLimit = 0; console.log(clean(new Error("none").stack)); Error.stackTraceLimit = 2; (function z() { (function y() { console.log(new Error("two").stack!.split("\n").length) })() })();
+=== err-capture-uncaught
+--- main.ts
+function f() { const e = new Error("cap"); Error.captureStackTrace(e, f); throw e; }
+function g() { f(); }
+g();
+=== err-prepare
+--- main.ts
+Error.prepareStackTrace = (e, sites) => sites.slice(0, 3).map(s => [s.getFunctionName(), s.getFileName()?.replace(/.*\//, "").replace(/-\w{8}\./, "."), s.getLineNumber(), s.getColumnNumber(), s.isNative(), s.isEval(), s.getTypeName(), s.getMethodName(), s.isToplevel(), s.isConstructor()].join(":")).join("\n");
+function f() { return new Error("p").stack }
+console.log(f());
+class K { m() { const o: any = {}; Error.captureStackTrace(o); return o.stack } }
+console.log(new K().m());
+console.log(Object.freeze(new Error("fz")).stack);
+const e = new Error("late"); Error.captureStackTrace(e); console.log(e.stack);
+Error.prepareStackTrace = () => { throw new Error("in prepare") };
+try { console.log(typeof new Error("q").stack) } catch (x: any) { console.log("threw", x.message) }
+Error.prepareStackTrace = undefined; console.log(new Error("r").stack!.split("\n")[0]);
+=== err-frozen
+--- main.ts
+function make() { const e = new Error("frozen one"); return Object.freeze(e); }
+const e: any = make();
+console.log(e.stack.split("\n")[0], e.line, e.column, Object.isFrozen(e));
+console.log(Bun.inspect(e).replace(/-\w{8}\./g, "."));
+const s = Object.seal(new TypeError("sealed")); console.log(s.stack!.split("\n")[0]);
+const p = Object.preventExtensions(new Error("np")); console.log(p.stack!.split("\n")[0]);
+throw make();
+=== err-inspect
+--- main.ts
+const e: any = new Error("shown");
+e.extra = [1, 2];
+console.log(e);
+console.error(new AggregateError([new Error("one"), new TypeError("two")], "agg"));
+console.log(Bun.inspect(new Error("c", { cause: { why: 1 } })));
+=== err-source-preview
+--- main.ts
+const a = 1;
+const b = 2;
+// a line with ünicode 𝄞 before
+const c = "x"; function f() { throw new Error("preview " + c + a + b) }
+f();
+=== err-source-preview-module
+--- main.ts
+import { g } from "./deep/m";
+try { g() } catch (e) { console.log(e) }
+g();
+--- deep/m.ts
+export function g() {
+  const q = { r: undefined as any };
+  return q.r.s;
+}
+=== err-sourceurl
+--- main.js
+const clean = s => s.split("\n").slice(0, 2).join(" | ").replace(/-\w{8}\./g, ".");
+console.log(clean(eval("new Error('ev').stack\n//# sourceURL=my-eval.js")));
+console.log(clean(new Function("return new Error('fn').stack\n//# sourceURL=fn://x/y.js")()));
+console.log(clean(eval("new Error('noname').stack")));
+const vm = require("node:vm");
+console.log(clean(vm.runInThisContext("new Error('vm').stack", { filename: "vmfile.js", lineOffset: 3 })));
+console.log(clean(vm.runInNewContext("\n\n  new Error('vm2').stack\n//# sourceURL=second.js")));
+try { vm.runInThisContext("throw new Error('thrown')", "th.js") } catch (e) { console.log(clean(e.stack)) }
+try { eval("\n  foo(\n//# sourceURL=bad.js") } catch (e) { console.log(e.name, e.message) }
+eval("throw new Error('uncaught in eval')\n//# sourceURL=last.js");
+=== err-line-terminators
+--- main.js
+const a = "x y z"; /*   */ const show = e => console.log(e.line, e.column, e.stack.split("\n")[1]?.replace(/-\w{8}\./g, ".").trim());
+show(new Error(a.length));
+const t = `a b`; show(new Error(t));
+=== err-sourcemap-comment
+--- main.js
+function f() { return new Error("m").stack.split("\n")[1].trim().replace(/-\w{8}\./g, ".") }
+console.log(f());
+//# sourceMappingURL=data:application/json;base64,e30=
+=== err-sql
+--- main.ts
+import { Database, SQLiteError } from "bun:sqlite";
+const db = new Database(":memory:");
+const t = (f: () => void) => { try { f() } catch (e: any) { console.log(e.name, e.message, e.code, e.errno, e.byteOffset, e instanceof SQLiteError, e.stack.split("\n")[0]) } };
+t(() => db.query("select * from _nothing"));
+t(() => db.run("selec 1"));
+db.run("create table u(a unique)"); db.run("insert into u values (1)");
+t(() => db.run("insert into u values (1)"));
+t(() => db.prepare("select ?").all(1, 2));
+db.run("select * from _boom");
+=== err-sql-client
+--- main.ts
+const db = new Bun.SQL("sqlite://:memory:");
+try { await db`select * from _nothing` } catch (e: any) { console.log(e.name, e.message, e.code, e.constructor.name) }
+await db`create table t(a unique)`; await db`insert into t ${db([{ a: 1 }, { a: 2 }])}`;
+console.log(await db`select * from t order by a`);
+try { await db.begin(async tx => { await tx`insert into t values (3)`; throw new Error("rollback") }) } catch (e: any) { console.log(e.message) }
+console.log((await db`select count(*) c from t`)[0].c);
+await db`insert into t values (1)`;
+=== err-exit-codes
+--- main.ts
+process.on("uncaughtException", (e, o) => { console.log("caught", e.message, o); process.exitCode = 7 });
+process.on("unhandledRejection", (r: any) => console.log("rej", r.message));
+Promise.reject(new Error("r1"));
+setTimeout(() => { throw new Error("u1") }, 1);
+process.on("beforeExit", c => console.log("before", c));
+process.on("exit", c => console.log("exit", c));
+=== err-report
+--- main.ts
+reportError(new Error("reported"));
+reportError("str");
+console.log("after");
+=== err-getter-stack
+--- main.ts
+const e = new Error("g");
+console.log(Object.getOwnPropertyNames(e).sort(), typeof Object.getOwnPropertyDescriptor(e, "stack"));
+e.message = "changed"; console.log(e.stack!.split("\n")[0]);
+e.stack = "mine"; console.log(e.stack);
+const d = new DOMException("dm", "AbortError"); console.log(d.name, d.code, typeof d.stack, d instanceof Error);
+const ab = AbortSignal.abort(); try { ab.throwIfAborted() } catch (x: any) { console.log(x.name, x.message) }
+console.log(Error.isError(d), Error.isError({ __proto__: Error.prototype }));
+=== err-recursion
+--- main.ts
+let depth = 0; function f(): void { depth++; f(); }
+for (let i = 0; i < 3; i++) { depth = 0; try { f() } catch (e: any) { console.log(e.name, e.message, depth > 1000) } }
+const g = (n: number): number => { try { return g(n + 1) } catch { return n } }; console.log(g(0) > 1000);
+const a: any = []; let c = a; for (let i = 0; i < 1e6; i++) c = c[0] = [];
+for (const h of [() => JSON.stringify(a), () => String(a), () => a.flat(Infinity), () => structuredClone(a), () => Bun.inspect(a).length, () => Bun.deepEquals(a, a)]) { try { const r = h(); console.log("ok", typeof r) } catch (e: any) { console.log(e.name) } }
+console.log("alive");
+=== err-recursion-report
+--- main.ts
+const f = () => { try { f() } catch { reportError(1) } };
+try { f() } catch (e: any) { console.log(e.name) }
+console.log("alive");
+=== err-recursion-kinds
+--- main.ts
+const t = (f: () => any) => { try { f(); console.log("ok") } catch (e: any) { console.log(e.name, e.message.slice(0, 40)) } };
+const p: any = new Proxy(function () {}, { apply: (t, th, a) => p() });
+t(p);
+const o: any = { get x() { return this.x } }; t(() => o.x);
+const s: any = { toString() { return "" + this } }; t(() => "" + s);
+t(() => JSON.parse("[".repeat(1e6)));
+t(() => eval("(".repeat(1e5) + ")".repeat(1e5)));
+t(() => new RegExp("(".repeat(1e5) + ")".repeat(1e5)));
+t(() => { const q: any = {}; q.then = (r: any) => r(q); return 1 });
+async function r(): Promise<void> { await r() } r().catch(e => console.log("async", e.name));
+=== err-position-set
+--- main.ts
+const e: any = new Error("set"); e.line = 7; e.column = 8; e.sourceURL = "x.js"; e.stack; console.log(e.line, e.column, e.sourceURL);
+Error.captureStackTrace(e); console.log(e.line, e.column, e.sourceURL);
+const f: any = new Error("twice"); Error.captureStackTrace(f); const a = [f.line, f.column]; Error.captureStackTrace(f); console.log(a, f.line, f.column);
+const g: any = Object.assign(new Error("assigned"), { line: 1, column: 2 }); console.log(g.line, g.column, JSON.stringify(g));
+throw g;
+=== err-native-born
+--- main.ts
+import { readFileSync } from "node:fs";
+const show = (e: any) => console.log(e.code, e.line > 0, e.column > 0, e.stack?.split("\n")[0].replace(/-\w{8}\./g, "."));
+try { readFileSync("/_nowhere") } catch (e: any) { show(e); Error.captureStackTrace(e); show(e) }
+try { await Bun.file("/_nowhere").text() } catch (e: any) { show(e); Error.captureStackTrace(e); show(e) }
+try { new URL("::") } catch (e: any) { show(e) }
+try { Buffer.alloc(-1) } catch (e: any) { show(e) }
+readFileSync("/_nowhere");
+=== err-namespace-capture
+--- main.mjs
+import * as ns from "./m.mjs";
+try { Error.captureStackTrace(ns) } catch (e) { console.log(e.name) }
+console.log(ns.stack, Object.keys(ns));
+--- m.mjs
+export const stack = "exported"; export const line = 3;

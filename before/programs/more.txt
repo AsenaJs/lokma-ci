@@ -1,0 +1,104 @@
+=== io-stdout-pipe
+--- main.ts
+process.stdout.write("a"); process.stdout.write("b\n"); console.write("c\n"); await Bun.write(Bun.stdout, "d\n"); process.stderr.write("e\n");
+const w = Bun.stdout.writer(); w.write("f\n"); await w.flush(); console.log("%c%s %d %i %f %j %o", "color:red", "s", 1.5, 2.7, "3.5", { a: 1 }, [1]); console.table([{ a: 1, b: 2 }]); console.group("g"); console.log({ n: { m: { l: { k: {} } } } }); console.groupEnd(); console.count(); console.count(); console.dir({ d: 1 }, { depth: 0 }); console.trace === undefined || console.log(typeof console.trace);
+=== io-stdin
+--- main.ts
+if (process.argv[2] === "c") { let n = ""; for await (const l of console) n += "[" + l + "]"; console.log(n) }
+else { const self = import.meta.path.startsWith("/$bunfs") ? [process.execPath] : [process.execPath, import.meta.path];
+  for (const mode of ["c"]) { const p = Bun.spawn([...self, mode], { stdin: "pipe", stdout: "pipe" }); p.stdin.write("x\ny\n"); p.stdin.end(); console.log(await new Response(p.stdout).text(), await p.exited) } }
+=== io-stdin-text
+--- main.ts
+if (process.argv[2] === "c") { console.log(JSON.stringify(await Bun.stdin.text())) }
+else { const self = import.meta.path.startsWith("/$bunfs") ? [process.execPath] : [process.execPath, import.meta.path];
+  const r = Bun.spawnSync([...self, "c"], { stdin: Buffer.from("piped ü") }); console.log(r.stdout.toString(), r.exitCode) }
+=== io-files
+--- main.ts
+import { mkdtempSync, writeFileSync, readFileSync, renameSync, rmSync, readdirSync, watch, createWriteStream, promises as fsp } from "node:fs";
+import { tmpdir } from "node:os"; import { join } from "node:path";
+const d = mkdtempSync(join(tmpdir(), "_br")); writeFileSync(join(d, "a"), "1"); await Bun.write(join(d, "b"), "22"); await fsp.appendFile(join(d, "b"), "3"); renameSync(join(d, "a"), join(d, "c"));
+console.log(readdirSync(d).sort(), readFileSync(join(d, "b"), "utf8"), await Bun.file(join(d, "c")).text());
+const s = createWriteStream(join(d, "s")); s.write("x"); s.end("y", async () => { console.log(readFileSync(join(d, "s"), "utf8"), (await fsp.stat(join(d, "s"))).size); for await (const e of new Bun.Glob("*").scan(d)) console.log(e.length); rmSync(d, { recursive: true }) });
+=== signals
+--- main.ts
+process.on("SIGINT", s => { console.log("got", s); process.exit(0) });
+process.on("SIGTERM", () => console.log("no"));
+setTimeout(() => process.kill(process.pid, "SIGINT"), 5); setTimeout(() => console.log("timeout"), 2000);
+=== shell
+--- main.ts
+import { $ } from "bun";
+console.log(await $`printf 'a\nb\n' | grep b`.text(), (await $`false`.nothrow()).exitCode, await $`echo ${"$HOME ;x"}`.text());
+try { await $`ls /_nowhere`.quiet() } catch (e: any) { console.log(e.name, e.exitCode, e.stderr.toString().includes("_nowhere")) }
+for await (const l of $`printf '1\n2\n'`.lines()) if (l) console.log(l);
+=== timers
+--- main.ts
+let n = 0; const i = setInterval(() => { if (++n === 3) { clearInterval(i); console.log("n", n) } }, 2);
+const t = setTimeout(() => console.log("never"), 5); clearTimeout(t[Symbol.toPrimitive]()); console.log(typeof t.ref, t.hasRef(), typeof setImmediate(() => console.log("imm")));
+setTimeout((a, b) => console.log(a, b), 1, "x", "y"); setTimeout(() => {}, 100000).unref();
+=== exit-in-module
+--- main.ts
+import "./a"; console.log("no");
+--- a.ts
+console.log("a"); process.on("exit", c => console.log("exit", c)); process.exit(4);
+=== exit-code-pending-tla
+--- main.ts
+console.log("start"); await new Promise(() => {}); console.log("never");
+=== inspect-classes
+--- main.ts
+class A { #p = 1; x = [1, , 3]; static s = 2; get g() { return 1 } [Symbol.for("k")] = new Map([[{ a: 1 }, new Set([1n])]]) }
+console.log(new A(), A, [null, undefined, -0, NaN], Object.create(null), new Proxy({ a: 1 }, {}), Promise.resolve(3), new WeakMap(), function named() {}, async () => {}, function* () {}, new Date(0), /r/g, Symbol("s"), new Uint8Array(3), new ArrayBuffer(2), new Number(1), globalThis.process?.versions?.bun ? "y" : "n");
+const c: any = { a: 1 }; c.self = c; console.log(c, Bun.inspect(c, { depth: 0 }), require("util").inspect(c));
+=== module-namespace-inspect
+--- main.ts
+import * as ns from "./m"; import * as fs from "node:path";
+console.log(ns, Object.prototype.toString.call(ns), Object.isExtensible(ns), JSON.stringify(ns), Object.keys(fs).length > 5, Object.getOwnPropertyDescriptor(ns, "a"));
+try { (ns as any).a = 2 } catch (e: any) { console.log(e.name) }
+--- m.ts
+export const a = 1; export function b() {} export default class C {}
+=== live-bindings
+--- main.ts
+import { n, inc } from "./m"; import * as ns from "./m"; const before = n; inc(); inc(); console.log(before, n, ns.n);
+const d = await import("./m"); inc(); console.log(d.n);
+--- m.ts
+export let n = 0; export const inc = () => { n++ };
+=== getter-order-cjs-esm
+--- main.mjs
+import * as a from "./g.cjs";
+console.log(a.one, a.default.one, globalThis.count);
+--- g.cjs
+globalThis.count = 0; Object.defineProperty(exports, "one", { enumerable: true, get() { return ++globalThis.count } });
+=== text-encodings
+--- main.ts
+for (const e of ["utf-8", "utf-16le", "latin1", "windows-1252", "ascii"]) { try { console.log(e, new TextDecoder(e).decode(new Uint8Array([72, 0, 233, 128]))) } catch (x: any) { console.log(e, x.name) } }
+console.log(Buffer.from("héllo𝄞").toString("base64"), Buffer.from("ff00", "hex"), btoa("a"), atob("YQ=="), new Uint8Array([1,2]).toHex(), Uint8Array.fromHex("abcd"), escape("ü "), encodeURIComponent("ü "));
+=== date-parse
+--- main.ts
+for (const s of ["2024-01-02", "2024-01-02T03:04:05", "Tue, 02 Jan 2024 03:04:05 GMT", "01/02/2024", "2024-1-2", "January 2, 2024", "+275760-09-13T00:00:00Z", "junk", "2024-01-02 03:04:05.123456+05:30"]) console.log(s, Date.parse(s));
+--- x
+=== number-format-edges
+--- main.ts
+const v = [1e21, 1e-7, -0, 123.456e5, 2 ** -1074, 0.1 + 0.2, 1234567890123456789]; console.log(v.map(String), v.map(x => x.toFixed(2)), v.map(x => x.toPrecision(3)), v.map(x => x.toString(36)), v.map(x => x.toExponential(4)), (-7n ** 21n).toString(16), BigInt.asIntN(64, 2n ** 63n));
+=== heapstats-namespaces
+--- main.mjs
+import * as a from "./a.mjs"; import * as fs from "node:fs"; import { heapStats } from "bun:jsc";
+const t = heapStats().objectTypeCounts; console.log(a.x, typeof fs, t.ModuleNamespaceObject > 0, "Object" in t || "FinalObject" in t);
+--- a.mjs
+export const x = 1;
+=== using-in-compiled-loop
+--- main.ts
+let open = 0, max = 0;
+function acquire() { open++; max = Math.max(max, open); return { [Symbol.dispose]() { open-- } } }
+for (let i = 0; i < 10000; i++) { using r = acquire(); { using s = acquire(); if (i % 3 === 0) continue; } }
+console.log(open, max);
+async function f() { for (let i = 0; i < 100; i++) { await using a = { async [Symbol.asyncDispose]() { open-- } }; open++; } return open }
+console.log(await f());
+=== server-many-requests
+--- main.ts
+let n = 0; const s = Bun.serve({ port: 0, fetch: async r => { n++; return Response.json({ n: new URL(r.url).searchParams.get("i"), h: r.headers.get("x") }) } });
+let sum = 0; for (let j = 0; j < 20; j++) { const all = await Promise.all(Array.from({ length: 50 }, (_, i) => fetch(`${s.url}?i=${i}`, { headers: { x: "v" + i } }).then(r => r.json()))); sum += all.reduce((a, b: any) => a + +b.n, 0) }
+console.log(n, sum, s.pendingRequests, typeof process.memoryUsage().external); s.stop(true);
+=== sql-postgres-refused
+--- main.ts
+const db = new Bun.SQL("postgres://u:p@127.0.0.1:9/x", { connectionTimeout: 2, max: 1 });
+try { await db`select 1` } catch (e: any) { console.log(e.name, e.code) }
+process.exit(0);

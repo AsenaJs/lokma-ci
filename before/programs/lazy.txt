@@ -1,0 +1,162 @@
+=== lazy-spread
+--- main.mjs
+import * as fs from "node:fs";
+const a = { ...require("fs") }, b = Object.assign({}, require("path")), c = { ...fs };
+console.log(Object.keys(a).length > 80, Object.values(a).filter(v => v === undefined).length, typeof b.join, Object.keys(c).length > 80, Object.values(c).filter(v => v === undefined).length);
+for (const n of ["fs", "stream", "util", "events", "crypto", "http", "os", "zlib", "net", "buffer"]) { const m = require("node:" + n); let k = 0, u = []; for (const x in m) { k++; if (m[x] === undefined) u.push(x) } console.log(n, k > 3, u.join()) }
+=== lazy-destructure-late
+--- main.mjs
+import fs from "node:fs";
+setTimeout(async () => { const { Dir, Dirent, Stats, createReadStream, ReadStream, promises, constants } = fs; console.log(typeof Dir, typeof Dirent, typeof Stats, typeof createReadStream, typeof ReadStream, typeof promises.open, constants.O_RDONLY, new ReadStream(__filename || "/dev/null").readable); process.exit(0) }, 1);
+--- x.txt
+x
+=== lazy-define-delete
+--- main.js
+const fs = require("fs"), util = require("util"), stream = require("stream");
+Object.defineProperty(fs, "ReadStream", { value: 1, configurable: true }); console.log(fs.ReadStream);
+delete fs.WriteStream; console.log(fs.WriteStream, "WriteStream" in fs);
+fs.createReadStream = () => "mine"; console.log(fs.createReadStream());
+console.log(Object.getOwnPropertyDescriptor(util, "TextEncoder")?.enumerable, typeof util.types.isDate, typeof stream.promises.pipeline, typeof stream.Readable.from, stream.Stream === stream, typeof require("events").once);
+Object.freeze(util); console.log(Object.isFrozen(util), typeof util.inherits, typeof util.TextDecoder, util.format(1));
+Object.seal(stream); console.log(typeof stream.Duplex, typeof stream.compose);
+=== lazy-promisify
+--- main.js
+const fs = require("fs"), util = require("util"), cp = require("child_process"), timers = require("timers");
+(async () => {
+  console.log(await util.promisify(fs.exists)("/"), (await util.promisify(fs.stat)("/")).isDirectory(), await util.promisify(timers.setTimeout)(1, "t"), typeof util.promisify(cp.exec), typeof util.promisify(require("dns").lookup), util.callbackify(async () => 1).name);
+})();
+=== lazy-monkeypatch-before-import
+--- main.mjs
+import "./patch.cjs";
+const m = await import("node:fs/promises"); const d = await import("node:dns"); const t = await import("node:timers");
+console.log(m.readFile.name, d.lookup.name, t.setTimeout.name);
+--- patch.cjs
+require("fs/promises").readFile = function patched() {}; require("dns").lookup = function patched2() {}; require("timers").setTimeout = function patched3() {};
+=== lazy-globals
+--- main.ts
+console.log([typeof Buffer, typeof process, typeof URL, typeof crypto.subtle, typeof fetch, typeof Worker, typeof BroadcastChannel, typeof TextEncoderStream, typeof CompressionStream, typeof performance.now, typeof navigator.userAgent, typeof structuredClone, typeof queueMicrotask, typeof reportError, typeof alert, typeof WebSocket, typeof EventSource, typeof FormData, typeof Blob, typeof File, typeof Response, typeof HTMLRewriter, typeof ShadowRealm, typeof Loader, typeof WebAssembly, typeof Temporal, typeof DisposableStack, typeof Iterator, typeof Set.prototype.union, typeof Array.fromAsync, typeof Math.sumPrecise, typeof Promise.try, typeof Uint8Array.fromBase64, typeof Map.prototype.getOrInsert, typeof Error.isError, typeof RegExp.escape, typeof Float16Array, typeof Iterator.concat, typeof Atomics.pause].join(" "));
+=== computed-bun-features
+--- main.ts
+const n = (s: string) => (Bun as any)[s.split("").reverse().join("")];
+const t = (f: () => any) => { try { console.log(f()) } catch (e: any) { console.log(e.name, e.message.slice(0, 80)) } };
+t(() => n("LMAY").parse("a: 1")); t(() => n("LMOT").parse("a=1")); t(() => n("5NOSJ").parse("{a:1}")); t(() => n("CNOSJ").parse("{/**/}"));
+t(() => new (n("bolG"))("*.a").match("b.a")); t(() => n("revmes").order("1.0.0", "2.0.0")); t(() => n("htdiWgnirts")("ab")); t(() => n("LMTHepacse")("<"));
+t(() => typeof n("nwaps")); t(() => n("hcihw")("sh") !== null); t(() => n("cnySpizg")("x").length > 0);
+console.log(await n("drowssap").hash("p").then((h: string) => h.slice(0, 7)));
+=== computed-node-modules
+--- main.ts
+for (const s of ["sf", "ssecorp_dlihc", "ptth", "ten", "bilz", "mv", "sdaerht_rekrow", "retsulc", "2ptth", "sld", "smargd", "eniltaer", "lper", "rotcepsni"]) {
+  const n = "node:" + s.split("").reverse().join("");
+  try { console.log(n, Object.keys(require(n)).length > 0, Object.keys(await import(n)).length > 1) } catch (e: any) { console.log(n, e.code, e.message.slice(0, 80)) }
+}
+=== computed-ffi-sqlite
+--- main.ts
+const s = "bun:" + "etilqs".split("").reverse().join("");
+const { Database } = require(s); console.log(new Database(":memory:").query("select 1 a").get());
+const j = await import("bun:" + "csj".split("").reverse().join("")); console.log(typeof j.heapStats, typeof j.serialize);
+=== eval-runtime
+--- main.ts
+console.log(eval("1 + (() => 2)()"), new Function("a", "b", "return a ** b")(2, 10), (0, eval)("typeof require + typeof module + typeof __filename"), eval("typeof require + typeof __filename"));
+const AsyncF = (async () => {}).constructor as any; console.log(await AsyncF("return await 5")());
+const m = await import("data:text/javascript,export default 41+1"); console.log(m.default);
+try { console.log(require("data:text/javascript,module.exports=1")) } catch (e: any) { console.log(e.name, e.message.slice(0, 60)) }
+const vm = require("node:vm"); console.log(vm.runInNewContext("x + Object.keys(this).length", { x: 1 }), new vm.Script("this").runInThisContext() === globalThis);
+=== vm-module
+--- main.mjs
+import vm from "node:vm";
+const ctx = vm.createContext({ v: 2 });
+const m = new vm.SourceTextModule("import y from 'dep'; export default v * y;", { context: ctx });
+await m.link(async () => { const s = new vm.SyntheticModule(["default"], function () { this.setExport("default", 21) }, { context: ctx }); return s; });
+await m.evaluate(); console.log(m.namespace.default, m.status);
+=== cjs-star-barrel
+--- main.mjs
+import * as b from "./barrel.mjs";
+import { a, b as bee, c, d } from "./barrel.mjs";
+console.log(Object.keys(b).sort(), a, bee, c, d);
+--- barrel.mjs
+export * from "./one.cjs";
+export * from "./two.cjs";
+export * from "./three.mjs";
+--- one.cjs
+exports.a = 1; exports.shared = 1;
+--- two.cjs
+Object.defineProperty(exports, "__esModule", { value: true }); exports.b = 2; exports.c = 3;
+--- three.mjs
+export const d = 4;
+=== cjs-named-from-esm
+--- main.mjs
+import d, { x, y } from "./m.cjs";
+import * as ns from "./m.cjs";
+import e, * as es from "./es.cjs";
+console.log(d, x, y, Object.keys(ns).sort(), e, Object.keys(es).sort(), require("./m.cjs") === d);
+const r = require("./esm.mjs"); console.log(r, Object.keys(r), r.__esModule);
+--- m.cjs
+module.exports = { x: 1, get y() { return 2 } };
+--- es.cjs
+exports.__esModule = true; exports.default = "D"; exports.k = 1;
+--- esm.mjs
+export default 1; export const z = 2;
+=== cjs-errors-repeat
+--- main.js
+for (let i = 0; i < 3; i++) { try { require("./bad.js") } catch (e) { console.log(e.message, Object.keys(require.cache).filter(k => k.includes("bad")).length) } }
+for (let i = 0; i < 2; i++) { try { require("./syn.json") } catch (e) { console.log(e.name) } }
+(async () => { for (let i = 0; i < 2; i++) { try { await import("./bad.mjs") } catch (e) { console.log(e.message) } } })();
+--- bad.js
+console.log("running bad"); throw new Error("bad");
+--- bad.mjs
+console.log("running bad esm"); throw new Error("bad esm");
+--- syn.json
+{,}
+=== cjs-cache-delete
+--- main.js
+let a = require("./c.js"); const k = require.resolve("./c.js"); console.log(Object.keys(require.cache).some(x => x === k)); delete require.cache[k]; console.log(require("./c.js") === a, require("./c.js").n);
+--- c.js
+globalThis.n = (globalThis.n || 0) + 1; exports.n = globalThis.n;
+=== dynamic-import-many
+--- main.ts
+const all = await Promise.all([import("./a"), import("./b"), import("./a"), import("node:path"), import("./c.json"), import("bun")]);
+console.log(all[0] === all[2], all[0].x, all[1].x, typeof all[3].join, all[4].default, typeof all[5].serve);
+--- a.ts
+console.log("load a"); export const x = "a";
+--- b.ts
+console.log("load b"); export const x = "b";
+--- c.json
+[1]
+=== npm-like-packages
+--- main.ts
+import a from "_pkg_a";
+import { b } from "_pkg_b/sub";
+const c = require("_pkg_c");
+import d from "@_s/d";
+console.log(a, b, c, d, require("_pkg_c/package.json").name);
+--- node_modules/_pkg_a/package.json
+{"name":"_pkg_a","type":"module","exports":{".":{"bun":"./bun.js","default":"./no.js"}}}
+--- node_modules/_pkg_a/bun.js
+export default import.meta.file + " a";
+--- node_modules/_pkg_a/no.js
+export default "no";
+--- node_modules/_pkg_b/package.json
+{"name":"_pkg_b","exports":{"./*":"./lib/*.js"}}
+--- node_modules/_pkg_b/lib/sub.js
+exports.b = require("path").basename(__dirname);
+--- node_modules/_pkg_c/package.json
+{"name":"_pkg_c","main":"m"}
+--- node_modules/_pkg_c/m.js
+module.exports = [this === module.exports, typeof process.env.NODE_ENV];
+--- node_modules/@_s/d/index.js
+module.exports = "d";
+=== tsconfig-paths
+--- main.ts
+import { v } from "@lib/v";
+console.log(v);
+--- tsconfig.json
+{"compilerOptions":{"baseUrl":".","paths":{"@lib/*":["./src/lib/*"]}}}
+--- src/lib/v.ts
+export const v = "mapped";
+=== jsx-runtime
+--- main.tsx
+/** @jsxRuntime classic */
+/** @jsx h */
+const h = (t: any, p: any, ...c: any[]) => ({ t, p, c });
+const F = (p: any) => null;
+console.log(<div a="1">x<F b /></div>);

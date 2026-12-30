@@ -1,0 +1,288 @@
+=== napi-embed copy=addon.node
+--- main.ts
+import addon from "./addon.node";
+console.log(addon.answer(), Object.keys(addon));
+try { addon.fail() } catch (e: any) { console.log(e.code, e.message, e instanceof Error) }
+=== napi-require copy=addon.node
+--- main.js
+const a = require("./addon.node");
+console.log(a.answer(), require("./addon.node") === a, module.require("./addon.node") === a);
+=== napi-file-dlopen copy=addon.node
+--- main.ts
+import p from "./addon.node" with { type: "file" };
+const m: any = { exports: {} };
+try { process.dlopen(m, p); console.log(m.exports.answer()) } catch (e: any) { console.log(e.code, e.message.replace(/-\w{8}\./g, ".")) }
+try { console.log(require(p).answer()) } catch (e: any) { console.log(e.code, e.message.replace(/-\w{8}\./g, ".")) }
+=== napi-createrequire copy=addon.node
+--- main.mjs
+import { createRequire } from "node:module";
+const require2 = createRequire(import.meta.url);
+console.log(require2("./addon.node").answer());
+console.log((await import("./addon.node")).default.answer());
+=== napi-from-module copy=addon.node
+--- main.ts
+import { run } from "./lib/use";
+console.log(run());
+--- lib/use.ts
+const a = require("../addon.node");
+export const run = () => a.answer();
+=== byfile-types
+--- main.ts
+import j from "./j.json" with { type: "file" };
+import t from "./t.txt" with { type: "file" };
+import y from "./y.yaml" with { type: "file" };
+import o from "./o.toml" with { type: "file" };
+import h from "./h.html" with { type: "file" };
+import css from "./s.css" with { type: "file" };
+import db from "./x.db" with { type: "file" };
+const show = async (p: string, type: string) => {
+  try { const m = await import(p, { with: { type } }); const d = m.default; console.log(type, typeof d === "object" && d?.query ? d.query("select 1 x").values() : JSON.stringify(d)?.replace(/-\w{8}\./g, ".")) }
+  catch (e: any) { console.log(type, "!", e.name, e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+};
+await show(j, "json"); await show(t, "text"); await show(y, "yaml"); await show(o, "toml"); await show(h, "text"); await show(css, "text"); await show(j, "text"); await show(t, "file"); await show(db, "sqlite");
+--- j.json
+{"j":1}
+--- t.txt
+tee
+--- y.yaml
+y: 1
+--- o.toml
+o = 1
+--- h.html
+<p>h</p>
+--- s.css
+a{}
+--- x.db sqlite
+create table t(a); insert into t values (1);
+=== byfile-from-another-module
+--- main.ts
+import { go } from "./deep/er";
+await go();
+--- deep/er.ts
+import j from "./j.json" with { type: "file" };
+export const go = async () => {
+  for (const type of ["json", "text", "file"]) { try { console.log(type, JSON.stringify((await import(j, { with: { type } })).default).replace(/-\w{8}\./g, ".")) } catch (e: any) { console.log(type, e.name, String(e.message).replace(/-\w{8}\./g, ".")) } }
+};
+--- deep/j.json
+{"deep":true}
+=== worker-embedded entries=w.ts
+--- main.ts
+const w = new Worker("./w.ts");
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+w.onerror = e => { console.log("err", e.message); process.exit(3) };
+w.postMessage({ hi: 1 });
+--- w.ts
+import t from "./t.txt";
+self.onmessage = (e: any) => postMessage([e.data, t, import.meta.path, import.meta.main, Bun.isMainThread]);
+--- t.txt
+in worker
+=== worker-url-forms entries=w.ts
+--- main.ts
+const tries = ["./w.ts", "./w.js", "./w", new URL("./w.ts", import.meta.url).href, new URL("w.js", import.meta.url), import.meta.dir + "/w.js"];
+for (const u of tries) {
+  await new Promise<void>(res => {
+    try {
+      const w = new Worker(u as any);
+      w.onmessage = e => { console.log(e.data); w.terminate(); res(); };
+      w.onerror = e => { console.log("err", String(e.message).replace(/-\w{8}\./g, ".")); res(); };
+    } catch (e: any) { console.log(e.name, e.message); res(); }
+  });
+}
+--- w.ts
+postMessage("ran " + import.meta.path);
+=== worker-threads entries=w.ts
+--- main.ts
+import { Worker, isMainThread, MessageChannel, receiveMessageOnPort, workerData } from "node:worker_threads";
+const { port1, port2 } = new MessageChannel();
+const w = new Worker("./w.ts", { workerData: { n: 5, port: port2 }, transferList: [port2], env: { A: "1" }, argv: ["x", "y"] });
+port1.on("message", m => { console.log("port", m); port1.close(); });
+w.on("message", m => console.log("msg", m));
+w.on("exit", c => console.log("exit", c));
+--- w.ts
+import { parentPort, workerData, isMainThread, threadId } from "node:worker_threads";
+workerData.port.postMessage(workerData.n * 2);
+parentPort!.postMessage([isMainThread, threadId > 0, process.env.A, process.argv.slice(2), require("node:path").sep]);
+=== worker-file-embed
+--- main.ts
+import p from "./w.js" with { type: "file" };
+const w = new Worker(p);
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+w.onerror = e => { console.log("err", String(e.message).replace(/-\w{8}\./g, ".")); process.exit(0) };
+--- w.js
+postMessage("file worker");
+=== worker-blob
+--- main.ts
+const u = URL.createObjectURL(new File([`import p from "node:path"; postMessage([p.sep, typeof require, import.meta.url.slice(0,5)])`], "w.ts"));
+const w = new Worker(u);
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+=== worker-eval
+--- main.js
+const { Worker } = require("node:worker_threads");
+const w = new Worker("require('worker_threads').parentPort.postMessage(require('os').EOL.length + [typeof __filename, typeof module])", { eval: true });
+w.on("message", m => console.log(m));
+=== worker-disk disk=1
+--- main.ts
+const w = new Worker(process.cwd() + "/w.ts");
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+w.onerror = e => { console.log("err", e.message); process.exit(3) };
+--- w.ts
+import h from "./h";
+import t from "./t.txt";
+postMessage([h, t, import.meta.file]);
+--- h.ts
+export default "helper";
+--- t.txt
+disk text
+=== worker-disk-relative disk=1
+--- main.ts
+const n = "./w" + ".js";
+const w = new Worker(n);
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+w.onerror = e => { console.log("err", String(e.message).replace(/-\w{8}\./g, ".")); process.exit(0) };
+--- w.js
+postMessage("disk w");
+=== worker-many entries=w.ts
+--- main.ts
+const all = Array.from({ length: 8 }, (_, i) => new Promise(res => { const w = new Worker("./w.ts"); w.onmessage = e => { w.terminate(); res(e.data) }; w.postMessage(i) }));
+console.log(await Promise.all(all));
+--- w.ts
+import { sq } from "./lib";
+self.onmessage = e => postMessage(sq(e.data));
+--- lib.ts
+export const sq = (n: number) => n * n;
+=== worker-sqlite entries=w.ts
+--- main.ts
+const w = new Worker("./w.ts");
+w.onmessage = e => { console.log(e.data); w.terminate(); };
+w.onerror = e => { console.log("err", String(e.message).replace(/-\w{8}\./g, ".")); process.exit(0) };
+--- w.ts
+import { Database } from "bun:sqlite";
+import f from "./f.bin" with { type: "file" };
+const db = new Database(":memory:");
+db.run("create table t(a)"); db.run("insert into t values (7)");
+postMessage([db.query("select * from t").values(), await Bun.file(f).text()]);
+--- f.bin
+F
+=== process-argv args=one,two,--flag
+--- main.ts
+console.log(process.argv.slice(2), process.argv.length, Bun.argv.length, process.execArgv, process.argv0.split("/").pop() === process.argv[0].split("/").pop());
+console.log(process.argv[0].split("/").pop(), process.argv[1].replace(/.*\//, ""), process.execPath.split("/").pop(), typeof process.title);
+console.log(process.cwd().split("/").pop(), Bun.main.replace(/.*\//, ""), require.main?.filename.replace(/.*\//, ""), process.mainModule?.filename.replace(/.*\//, ""));
+=== process-util-parseargs args=-a,1,--bee=2,x
+--- main.ts
+import { parseArgs } from "node:util";
+console.log(parseArgs({ options: { a: { type: "string", short: "a" }, bee: { type: "string" } }, allowPositionals: true }));
+=== dirname-modules
+--- main.ts
+import { d } from "./sub/x";
+const c = require("./sub/c.cjs");
+console.log(__dirname, __filename, d, c);
+--- sub/x.ts
+export const d = [__dirname, __filename];
+--- sub/c.cjs
+module.exports = [__dirname, __filename];
+=== dirname-join-read
+--- main.ts
+import _ from "./data.txt" with { type: "file" };
+import { join } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+try { console.log(readFileSync(join(__dirname, "data.txt"), "utf8")) } catch (e: any) { console.log(e.code) }
+try { console.log(readFileSync(new URL("./data.txt", import.meta.url), "utf8")) } catch (e: any) { console.log(e.code) }
+try { console.log(await Bun.file(new URL("./data.txt", import.meta.url)).text()) } catch (e: any) { console.log(e.code) }
+--- data.txt
+D
+=== plugin-virtual
+--- main.ts
+Bun.plugin({ name: "v", setup(b) {
+  b.module("virt:a", () => ({ exports: { default: "A", n: 1 }, loader: "object" }));
+  b.onResolve({ filter: /^my:/ }, a => ({ path: a.path.slice(3), namespace: "my" }));
+  b.onLoad({ filter: /.*/, namespace: "my" }, a => ({ contents: `export default ${JSON.stringify(a.path)}; export const t: number = 2;`, loader: "ts" }));
+} });
+console.log(await import("virt:a"), require("virt:a").n, (await import("my:thing")).default, require("my:other").t);
+=== plugin-onload-disk disk=1
+--- main.ts
+Bun.plugin({ name: "v", setup(b) {
+  b.onLoad({ filter: /\.zed$/ }, async a => ({ contents: "export default " + JSON.stringify((await Bun.file(a.path).text()).trim()), loader: "js" }));
+} });
+const p = process.cwd() + "/a.zed";
+console.log((await import(p)).default, require(p).default);
+--- a.zed
+zed
+=== plugin-order disk=1
+--- main.ts
+Bun.plugin({ name: "v", setup(b) { b.module("virt", () => { console.log("virt"); return { exports: { default: 1 }, loader: "object" } }) } });
+await import(process.cwd() + "/d.mjs");
+--- d.mjs
+import "./a.mjs";
+import "virt";
+import "./c.cjs";
+import "./b.mjs";
+console.log("disk");
+--- a.mjs
+console.log("a");
+--- b.mjs
+console.log("b");
+--- c.cjs
+console.log("c");
+=== plugin-cjs-throws disk=1
+--- main.ts
+Bun.plugin({ name: "v", setup(b) { b.onLoad({ filter: /\.boom$/ }, () => ({ contents: "console.log('run'); module.exports = 1; throw new Error('boom')", loader: "js" })) } });
+for (let i = 0; i < 2; i++) { try { require(process.cwd() + "/a.boom") } catch (e: any) { console.log(e.message) } }
+--- a.boom
+x
+=== bundler-inside
+--- main.ts
+const dir = require("node:fs").mkdtempSync(require("node:os").tmpdir() + "/_b");
+await Bun.write(dir + "/in.ts", "import t from './t.txt'; export const x: string = t + 'y';");
+await Bun.write(dir + "/t.txt", "tt");
+const r = await Bun.build({ entrypoints: [dir + "/in.ts"], plugins: [{ name: "p", setup(b) { b.onLoad({ filter: /t\.txt$/ }, () => ({ contents: "PLUG", loader: "text" })) } }] });
+console.log(r.success, (await r.outputs[0].text()).replace(/\/\/ .*\n/g, ""));
+require("node:fs").rmSync(dir, { recursive: true });
+=== transpiler-inside
+--- main.ts
+const t = new Bun.Transpiler({ loader: "tsx" });
+console.log(t.transformSync("const a: number = 1; export default <a b={a}/>"), t.scanImports("import x from 'y'; require('z')"));
+=== macro
+--- main.ts
+import { m, obj } from "./m" with { type: "macro" };
+console.log(m(20), obj());
+--- m.ts
+export const m = (n: number) => n + 22;
+export const obj = () => ({ a: [1, "two"], at: import.meta.file });
+=== define-env build=--define,BUILD_V="1.2" forms=c,cm,cb,cs,ce
+--- main.ts
+declare const BUILD_V: string;
+console.log(BUILD_V, process.env.NODE_ENV, typeof Bun.env.HOME);
+=== env-dotenv disk=1
+--- main.ts
+console.log(process.env.FOO, Bun.env.BAR, import.meta.env.FOO);
+--- .env
+FOO=from-env
+BAR="b ${FOO}"
+=== bunfig-preload disk=1 forms=run
+--- main.ts
+console.log("main", (globalThis as any).pre);
+--- bunfig.toml
+preload = ["./pre.ts"]
+--- pre.ts
+(globalThis as any).pre = "pre";
+=== compile-exec-argv build=--compile-exec-argv=--smol forms=c,cm,cb,cs,ce
+--- main.ts
+console.log(process.execArgv, process.argv.length);
+=== bun-options env=BUN_OPTIONS:--smol
+--- main.ts
+console.log(process.execArgv, process.argv.length);
+=== embedded-list entries=w.ts
+--- main.ts
+import a from "./a.bin" with { type: "file" };
+import t from "./t.txt";
+import j from "./j.json";
+console.log(Bun.embeddedFiles.map(f => [f.name.replace(/-\w{8}\./, "."), f.size, f.type]).sort(), process.versions.bun ? 1 : 0);
+--- a.bin
+abc
+--- t.txt
+T
+--- j.json
+{}
+--- w.ts
+export {};

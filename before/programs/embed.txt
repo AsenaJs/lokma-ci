@@ -1,0 +1,327 @@
+=== _planted forms=run,c
+--- main.js
+console.log(process.revision.startsWith("73780190") || !process.versions.quickjs && process.version && Bun.version === "1.5.0" ? "same" : process.revision.slice(0, 11));
+=== embed-text
+--- main.ts
+import a from "./a.txt" with { type: "text" };
+console.log(JSON.stringify(a), a.length);
+--- a.txt
+héllo wörld ✓ 𝄞
+line two
+=== embed-text-empty-and-big
+--- main.ts
+import a from "./empty.txt" with { type: "text" };
+import b from "./b.txt" with { type: "text" };
+console.log(a.length, b.length, b.slice(-30), Bun.hash(b));
+--- empty.txt
+--- b.txt
+The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. end ü
+=== embed-json
+--- main.ts
+import a from "./a.json";
+import b, { name } from "./b.json" with { type: "json" };
+console.log(a, b, name, Object.keys(a), a.__proto__ === Object.prototype, JSON.stringify(a));
+--- a.json
+{"__proto__": {"x": 1}, "a": [1,2,{"b":null}], "n": 1e400, "s": "ü\u2028", "default": 4}
+--- b.json
+{"name":"bee","v":[true,false]}
+=== embed-json-named
+--- main.ts
+import * as ns from "./a.json";
+import { one, two } from "./a.json";
+const r = require("./a.json");
+const d = await import("./a.json");
+console.log(ns, one, two, r, d.default, r === d.default, Object.keys(d));
+--- a.json
+{"one":1,"two":[2]}
+=== embed-toml
+--- main.ts
+import a from "./a.toml";
+import b from "./cfg" with { type: "toml" };
+console.log(a, b);
+const r = require("./a.toml"); console.log(r.server.port, Bun.TOML.parse("x=1979-05-27T07:32:00Z\ny=[1,[2]]"));
+--- a.toml
+title = "T"
+[server]
+port = 80
+hosts = ["a","b"]
+--- cfg
+k = 1.5
+=== embed-yaml
+--- main.ts
+import a from "./a.yaml";
+import b from "./b.yml";
+console.log(a, b);
+console.log(Bun.YAML.parse("- a: &x 1\n  b: *x\n"));
+--- a.yaml
+list:
+  - 1
+  - two
+m: {k: v}
+--- b.yml
+a: 2001-01-01
+b: ~
+=== embed-jsonc
+--- main.ts
+import a from "./a.jsonc";
+import t from "./tsconfig.json";
+console.log(a, t);
+--- a.jsonc
+{
+  "x": 1, /* c */
+  "y": [1,2,],
+}
+--- tsconfig.json
+{ "compilerOptions": { "strict": true, }, }
+=== embed-json5
+--- main.ts
+import a from "./a.json5";
+console.log(a, Bun.JSON5.parse("{a:+Infinity,b:'x',c:0x10,}"));
+--- a.json5
+{unquoted: 'yes', trailing: [1,],}
+=== embed-file
+--- main.ts
+import p from "./data.bin" with { type: "file" };
+import { readFileSync, statSync, existsSync, createReadStream } from "node:fs";
+import { readFile } from "node:fs/promises";
+console.log(p.replace(/.*\//, ""), p.startsWith("/$bunfs/"));
+console.log(readFileSync(p, "utf8"), statSync(p).size, existsSync(p), statSync(p).isFile());
+console.log(await readFile(p, "latin1"));
+const f = Bun.file(p);
+console.log(f.size, await f.text(), await f.exists(), f.type, (await f.arrayBuffer()).byteLength, await f.slice(2, 5).text());
+let s = ""; for await (const c of createReadStream(p)) s += c; console.log(s);
+for await (const c of f.stream()) console.log(c);
+--- data.bin
+0123456789
+=== embed-file-names
+--- main.ts
+import a from "./sub/a.txt" with { type: "file" };
+import b from "./sub2/a.txt" with { type: "file" };
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+console.log(readFileSync(a, "utf8"), readFileSync(b, "utf8"), a === b, Bun.embeddedFiles.length, Bun.embeddedFiles.map(f => f.name.replace(/-\w+\./, ".") + ":" + f.size).sort());
+--- sub/a.txt
+one
+--- sub2/a.txt
+two two
+=== embed-file-serve
+--- main.ts
+import page from "./p.css" with { type: "file" };
+const s = Bun.serve({ port: 0, fetch: () => new Response(Bun.file(page)), static: { "/s": new Response(await Bun.file(page).bytes()) } });
+for (const p of ["/", "/s"]) { const r = await fetch(s.url + p.slice(1)); console.log(r.status, r.headers.get("content-type"), await r.text()); }
+s.stop(true);
+--- p.css
+body { color: red }
+=== embed-asset-loader-option build=--loader,.svg:file,--loader,.md:text
+forms=run
+--- main.ts
+import s from "./a.svg";
+import m from "./a.md";
+console.log(typeof s, m);
+--- a.svg
+<svg/>
+--- a.md
+# hi
+=== embed-loader-flag build=--loader,.dat:text,--loader,.svg:file forms=c,cm,cb,ce,cs
+--- main.ts
+import s from "./a.svg";
+import m from "./a.dat";
+console.log(await Bun.file(s).text(), m);
+--- a.svg
+<svg/>
+--- a.dat
+# hi
+=== embed-asset-naming build=--asset-naming,[name].[ext]
+--- main.ts
+import s from "./a.bin" with { type: "file" };
+console.log(s.replace(/.*\//, ""), await Bun.file(s).text(), Bun.embeddedFiles.map(f=>f.name));
+--- a.bin
+abc
+=== embed-require-file
+--- main.ts
+const p = require("./a.bin");
+const q = require("./t.txt");
+console.log(typeof p, p.default?.slice(-4), typeof p === "string" ? p.slice(-4) : "", q);
+--- a.bin
+abc
+--- t.txt
+txt
+=== embed-dynamic-import-types
+--- main.ts
+const t = await import("./t.txt", { with: { type: "text" } });
+const j = await import("./j.json", { with: { type: "json" } });
+const f = await import("./f.bin", { with: { type: "file" } });
+const y = await import("./y.yaml");
+const o = await import("./o.toml");
+console.log(t, j, await Bun.file(f.default).text(), y, o);
+--- t.txt
+T
+--- j.json
+{"j":1}
+--- f.bin
+F
+--- y.yaml
+y: 1
+--- o.toml
+o = 1
+=== embed-sqlite-embed
+--- main.ts
+import db from "./x.db" with { type: "sqlite", embed: "true" };
+console.log(db.query("select * from t order by a").all(), db.filename.replace(/.*\//, "").replace(/-\w+\./,"."));
+db.run("insert into t values (3,'c')");
+console.log(db.query("select count(*) c from t").get());
+--- x.db sqlite
+create table t(a integer, b text); insert into t values (1,'a'),(2,'b');
+=== embed-sqlite-noembed disk=1
+--- main.ts
+import db from "./x.db" with { type: "sqlite" };
+console.log(db.query("select * from t order by a").all());
+--- x.db sqlite
+create table t(a integer, b text); insert into t values (1,'a'),(2,'b');
+=== embed-sqlite-as-file
+--- main.ts
+import p from "./x.db" with { type: "file" };
+import { Database } from "bun:sqlite";
+const db = Database.deserialize(await Bun.file(p).bytes());
+console.log(db.query("select sum(a) s from t").get(), db.serialize().length);
+--- x.db sqlite
+create table t(a integer); insert into t values (1),(2);
+=== embed-sqlite-open-path
+--- main.ts
+import p from "./x.db" with { type: "file" };
+import { Database } from "bun:sqlite";
+try { const db = new Database(p, { readonly: true }); console.log(db.query("select sum(a) s from t").get()); } catch (e) { console.log(e.name, e.message); }
+--- x.db sqlite
+create table t(a integer); insert into t values (1),(2);
+=== embed-sqlite-dynamic
+--- main.ts
+const m = await import("./x.db", { with: { type: "sqlite", embed: "true" } });
+console.log(m.default.query("select * from t").values(), m.db === m.default);
+--- x.db sqlite
+create table t(a); insert into t values (5);
+=== embed-sqlite-from-module
+--- main.ts
+import { rows } from "./lib/store";
+console.log(rows());
+--- lib/store.ts
+import db from "./x.db" with { type: "sqlite", embed: "true" };
+export const rows = () => db.query("select * from t").all();
+--- lib/x.db sqlite
+create table t(a); insert into t values (5);
+=== embed-wasm-file
+--- main.ts
+import p from "./add.wasm" with { type: "file" };
+const bytes = await Bun.file(p).arrayBuffer();
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log((instance.exports as any).add(2, 40), WebAssembly.validate(bytes), WebAssembly.Module.exports(new WebAssembly.Module(bytes)));
+--- add.wasm base64
+AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags=
+=== embed-wasm-import
+--- main.ts
+import * as w from "./add.wasm";
+import d from "./add.wasm";
+console.log(Object.keys(w), typeof d, (w as any).add?.(1, 2), typeof d === "string" ? d.replace(/.*\//, "").replace(/-\w+\./,".") : d);
+--- add.wasm base64
+AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags=
+=== embed-wasm-fs
+--- main.ts
+import { readFileSync } from "fs";
+import p from "./add.wasm" with { type: "file" };
+const m = new WebAssembly.Module(readFileSync(p));
+console.log(new WebAssembly.Instance(m).exports.add(3, 4));
+console.log(await WebAssembly.compileStreaming(new Response(Bun.file(p), { headers: { "content-type": "application/wasm" } })).then(m => m.constructor.name, e => e.message));
+--- add.wasm base64
+AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags=
+=== embed-html-serve
+--- main.ts
+import index from "./index.html";
+const s = Bun.serve({ port: 0, routes: { "/": index }, fetch: () => new Response("no", { status: 404 }) });
+const r = await fetch(s.url);
+const html = await r.text();
+console.log(r.status, r.headers.get("content-type"), html.replace(/-\w{8}\./g, "-H.").replace(/[?&]v=\w+/g,""));
+for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  const a = await fetch(new URL(m[1], s.url));
+  const body = await a.text();
+  console.log(a.status, a.headers.get("content-type"), body.includes("hello from app"), body.includes("color"));
+}
+s.stop(true);
+--- index.html
+<!doctype html>
+<html><head><title>t</title><link rel="stylesheet" href="./s.css"></head>
+<body><script type="module" src="./app.ts"></script></body></html>
+--- s.css
+.a { color: rgb(1, 2, 3); .b { margin: 0 } }
+--- app.ts
+console.log("hello from app");
+=== embed-html-text
+--- main.ts
+import h from "./a.html" with { type: "text" };
+import f from "./b.html" with { type: "file" };
+console.log(h, await Bun.file(f).text());
+--- a.html
+<p>a</p>
+--- b.html
+<p>b</p>
+=== embed-css-file
+--- main.ts
+import p from "./s.css" with { type: "file" };
+import t from "./s.css" with { type: "text" };
+console.log(t, await Bun.file(p).text());
+--- s.css
+a{b:c}
+=== embed-css-import
+--- main.ts
+import s from "./s.css";
+import m from "./m.module.css";
+console.log(s, m);
+--- s.css
+a { color: red }
+--- m.module.css
+.x { color: red }
+.y { composes: x }
+=== embed-glob-fs
+--- main.ts
+import a from "./d/a.txt" with { type: "file" };
+import b from "./d/b.txt" with { type: "file" };
+import * as fs from "node:fs";
+import * as path from "node:path";
+const dir = path.dirname(a);
+console.log(fs.readdirSync(dir).map(n => n.replace(/-\w+\./, ".")).sort().filter(n => n.endsWith("txt")));
+console.log(fs.existsSync(dir), fs.statSync(dir).isDirectory(), fs.accessSync(b) , fs.realpathSync(a) === a, fs.lstatSync(a).size);
+const fd = fs.openSync(a, "r"); const buf = Buffer.alloc(10); console.log(fs.readSync(fd, buf, 0, 10, 0), buf); fs.closeSync(fd);
+try { fs.writeFileSync(a, "x") } catch (e) { console.log(e.code) }
+try { fs.readFileSync(dir + "/_nothing") } catch (e) { console.log(e.code, e.message) }
+--- d/a.txt
+AA
+--- d/b.txt
+BB
+=== embed-text-unicode-source
+--- main.ts
+import a from "./a.txt" with { type: "text" };
+const s = "ünï€ôdé 𝄞 \u0000 z";
+console.log(a, a.codePointAt(0), s, s.length, [...s].length, Buffer.from(a).toString("hex"));
+--- a.txt
+𝄞ß
+=== embed-bytes
+--- main.ts
+import b from "./a.bin" with { type: "bytes" };
+console.log(b?.constructor?.name, b);
+--- a.bin
+xyz
+=== embed-text-many-modules
+--- main.ts
+import { a } from "./m1";
+import { b } from "./m2";
+import t from "./m1.txt" with { type: "text" };
+console.log(a, b, t);
+--- m1.ts
+import t from "./m1.txt" with { type: "text" };
+import j from "./m.json";
+export const a = t + j.n;
+--- m2.ts
+import t from "./m1.txt" with { type: "text" };
+export const b = require("./m.json").n + t;
+--- m1.txt
+one
+--- m.json
+{"n": 7}

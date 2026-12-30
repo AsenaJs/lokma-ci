@@ -1,0 +1,451 @@
+=== meta-each-module
+--- main.ts
+import { info as a } from "./a";
+import { info as b } from "./sub/b";
+const show = (i: any) => console.log(JSON.stringify(i));
+show([import.meta.path, import.meta.dir, import.meta.file, import.meta.url, import.meta.filename, import.meta.dirname, import.meta.main]);
+show(a()); show(b());
+--- a.ts
+export const info = () => [import.meta.path, import.meta.dir, import.meta.file, import.meta.url, import.meta.filename, import.meta.dirname, import.meta.main];
+--- sub/b.ts
+export const info = () => [import.meta.path, import.meta.dir, import.meta.file, import.meta.url, import.meta.filename, import.meta.dirname, import.meta.main];
+=== meta-cjs-dirname
+--- main.js
+const a = require("./sub/a.js");
+console.log(__filename, __dirname, a, require.main === module, module.id, module.filename, module.paths?.length > 0);
+--- sub/a.js
+module.exports = [__filename, __dirname, require.main === module, module.id, module.filename];
+=== meta-resolve
+--- main.ts
+import "./a";
+const t = (f: () => any) => { try { console.log(f()) } catch (e: any) { console.log(e.code, e.name, String(e.message).replace(/-\w{8}\./g, ".")) } };
+t(() => import.meta.resolve("./a"));
+t(() => import.meta.resolve("./a.ts"));
+t(() => import.meta.resolveSync?.("node:fs"));
+t(() => import.meta.require("node:path").sep);
+t(() => Bun.resolveSync("./a", import.meta.dir));
+t(() => require.resolve("./a"));
+t(() => require.resolve("fs"));
+t(() => import.meta.resolve("./_nowhere"));
+t(() => require.resolve("_nowhere"));
+--- a.ts
+export default 1;
+=== createrequire
+--- main.ts
+import { createRequire } from "node:module";
+import p from "./d.txt" with { type: "file" };
+const r = createRequire(import.meta.url);
+const r2 = createRequire(__filename);
+console.log(r("node:path").basename("/a/b"), r2("path").extname("x.js"), r === require, typeof r.resolve, typeof r.cache);
+for (const n of ["./c.cjs", "./j.json", p]) { try { console.log(r(n)) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) } }
+--- c.cjs
+module.exports = { c: __filename };
+--- j.json
+{"j":2}
+--- d.txt
+d
+=== createrequire-disk disk=1
+--- main.ts
+import { createRequire } from "node:module";
+const r = createRequire(process.cwd() + "/x.js");
+console.log(r("./c.cjs"), r("./j.json"), r("./t.txt"), r("./y.yaml"), r.resolve("./c.cjs"));
+--- c.cjs
+module.exports = { c: require("./j.json"), f: __filename };
+--- j.json
+{"j":2}
+--- t.txt
+TT
+--- y.yaml
+y: 1
+=== require-computed
+--- main.js
+const names = ["./a.js", "./b.js"];
+for (const n of names) { try { console.log(require(n + "")) } catch (e) { console.log(e.code, e.message.replace(/-\w{8}\./g, ".")) } }
+require("./a.js"); require("./b.js");
+for (const n of names) { try { console.log(require(n), require.resolve(n)) } catch (e) { console.log(e.code, e.message.replace(/-\w{8}\./g, ".")) } }
+--- a.js
+module.exports = "a " + __filename;
+--- b.js
+module.exports = "b";
+=== import-computed
+--- main.ts
+import "./a"; import "./b";
+for (const n of ["./a", "./b", "./a.ts", "./a.js", import.meta.dir + "/a.js"]) {
+  try { console.log((await import(n + "")).default) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+}
+--- a.ts
+export default "a " + import.meta.path;
+--- b.ts
+export default "b";
+=== import-written
+--- main.ts
+const a = await import("./a");
+const b = await import("./sub/b");
+console.log(a, b, a === await import("./a"), await b.back());
+--- a.ts
+export const n = import.meta.path; export default 1;
+--- sub/b.ts
+export const n = import.meta.path; export const back = async () => (await import("../a")).n;
+=== import-computed-disk disk=1
+--- main.ts
+const n = "./dis" + "k.js";
+const m = await import(process.cwd() + "/disk.js");
+console.log(m.default, m.n.replace(process.cwd(), "CWD"), require(process.cwd() + "/c.cjs"));
+--- disk.js
+import x from "./other.js";
+export default x; export const n = import.meta.path;
+--- other.js
+export default ["other", import.meta.file, import.meta.dir === process.cwd()];
+--- c.cjs
+module.exports = [require("./t.txt"), __dirname === process.cwd()];
+--- t.txt
+tt
+=== import-relative-from-disk disk=1
+--- main.ts
+const n = "./disk.mjs";
+try { console.log((await import(n)).default) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+try { console.log(require(n).default) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+--- disk.mjs
+export default "disk";
+=== entries-import-each entries=b.ts,c/d.ts
+--- main.ts
+console.log("main", import.meta.path, import.meta.main);
+const n = ["./b.ts", "./c/d.ts", "./b.js", "./c/d.js", "./b", "/$bunfs/root/b.js"];
+for (const s of n) {
+  try { console.log((await import(s)).who) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+}
+--- b.ts
+export const who = ["b", import.meta.path, import.meta.main];
+--- c/d.ts
+export const who = ["d", import.meta.path, import.meta.main];
+=== entries-require entries=b.ts
+--- main.ts
+for (const s of ["./b.ts", "./b.js", "./b"]) {
+  try { console.log(require(s + "").who) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+}
+console.log(Bun.embeddedFiles.length);
+--- b.ts
+export const who = ["b", __filename, __dirname];
+=== bunfs-absolute entries=b.ts
+--- main.ts
+import f from "./t.txt" with { type: "file" };
+const t = async (n: string) => { try { const m = await import(n); console.log(Object.keys(m).sort(), m.default?.replace?.(/-\w{8}\./, ".") ?? m.default) } catch (e: any) { console.log(e.code, String(e.message).replace(/-\w{8}\./g, ".")) } };
+await t(f);
+await t(import.meta.dir + "/b.js");
+await t(import.meta.dir + "/b.ts");
+await t("file://" + import.meta.dir + "/b.js");
+--- b.ts
+export default "bee " + import.meta.path;
+--- t.txt
+tee
+=== bunfs-types-by-path
+--- main.ts
+import j from "./j.json" with { type: "file" };
+import t from "./t.txt" with { type: "file" };
+import c from "./c.cjs" with { type: "file" };
+import y from "./y.yaml" with { type: "file" };
+import o from "./o.toml" with { type: "file" };
+for (const p of [j, t, c, y, o]) {
+  try { const m = require(p); console.log(typeof m, JSON.stringify(m).replace(/-\w{8}\./g, ".")) } catch (e: any) { console.log("R", e.name, e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+  try { const m = await import(p); console.log(JSON.stringify(m.default)?.replace(/-\w{8}\./g, ".")) } catch (e: any) { console.log("I", e.name, e.code, String(e.message).replace(/-\w{8}\./g, ".")) }
+}
+--- j.json
+{"j":1}
+--- t.txt
+tee
+--- c.cjs
+module.exports = 5;
+--- y.yaml
+y: 1
+--- o.toml
+o = 1
+=== bunfs-wasm-import-by-path
+--- main.ts
+import w from "./add.wasm" with { type: "file" };
+try { const m = await import(w); console.log(Object.keys(m), m.add?.(1, 2), typeof m.default) } catch (e: any) { console.log(e.name, String(e.message).replace(/-\w{8}\./g, ".")) }
+try { const m = require(w); console.log(Object.keys(m), m.add?.(1, 2)) } catch (e: any) { console.log(e.name, String(e.message).replace(/-\w{8}\./g, ".")) }
+--- add.wasm base64
+AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags=
+=== sqlite-two-embedded
+--- main.ts
+import a from "./a.db" with { type: "sqlite", embed: "true" };
+import b from "./b.db" with { type: "sqlite", embed: "true" };
+import j from "./c.json";
+console.log(a.query("select * from t").values(), b.query("select * from t").values(), a === b, j);
+--- a.db sqlite
+create table t(a); insert into t values ('A');
+--- b.db sqlite
+create table t(a); insert into t values ('B');
+--- c.json
+{"c":1}
+=== order-esm-cjs
+--- main.ts
+import "./a.mjs";
+import b from "./b.cjs";
+import "./c.mjs";
+const d = require("./d.cjs");
+import e from "./e.cjs";
+console.log("main", b, d, e);
+--- a.mjs
+console.log("a");
+import "./a2.cjs";
+import "./a3.mjs";
+console.log("a end");
+--- a2.cjs
+console.log("a2");
+--- a3.mjs
+console.log("a3");
+--- b.cjs
+console.log("b"); require("./b2.cjs"); console.log("b end"); module.exports = 2;
+--- b2.cjs
+console.log("b2");
+--- c.mjs
+console.log("c");
+--- d.cjs
+console.log("d"); module.exports = 4;
+--- e.cjs
+console.log("e"); module.exports = 5;
+=== order-tla
+--- main.ts
+import "./a";
+import "./b";
+import c from "./c.cjs";
+console.log("main", c);
+await import("./d");
+queueMicrotask(() => console.log("micro"));
+process.nextTick(() => console.log("tick"));
+await 0; console.log("after");
+--- a.ts
+console.log("a1"); await new Promise(r => setTimeout(r, 5)); console.log("a2");
+--- b.ts
+console.log("b");
+--- c.cjs
+console.log("c"); module.exports = 3;
+--- d.ts
+console.log("d1"); await 0; console.log("d2");
+=== order-cycle
+--- main.ts
+import { a } from "./a";
+import { b } from "./b";
+console.log(a(), b());
+--- a.ts
+import { b, v } from "./b";
+console.log("eval a", typeof b);
+try { console.log(v) } catch (e: any) { console.log(e.name, e.message) }
+export function a() { return "a" + b.name }
+export const w = 1;
+--- b.ts
+import { a, w } from "./a";
+console.log("eval b", typeof a);
+export function b() { return "b" + a.name }
+export const v = 2;
+=== order-cycle-cjs
+--- main.js
+console.log(require("./a.js"), require("./b.js"));
+--- a.js
+exports.x = 1; const b = require("./b.js"); exports.seen = b.seen; exports.y = 2;
+--- b.js
+const a = require("./a.js"); exports.seen = JSON.stringify(a);
+=== order-requests
+--- main.ts
+import z from "./z.cjs";
+import "./m.mjs";
+import "node:fs";
+import y from "./y.cjs";
+import { sep } from "node:path";
+import "./z.cjs";
+console.log("main", z, y, sep);
+--- z.cjs
+console.log("z"); module.exports = "z";
+--- m.mjs
+console.log("m"); import "./y.cjs";
+--- y.cjs
+console.log("y"); module.exports = "y";
+=== barrel-star
+--- main.ts
+import * as all from "./barrel";
+import { x1, y2, z3, dup, ns, renamed, def } from "./barrel";
+console.log(Object.keys(all).sort(), x1, y2, z3, dup, ns, renamed, def);
+--- barrel.ts
+export * from "./x";
+export * from "./y";
+export * from "./z";
+export * as ns from "./x";
+export { x1 as renamed, default as def } from "./x";
+--- x.ts
+export const x1 = 1, x2 = 2; export const dup = "x"; export default "dx";
+--- y.ts
+export let y1 = 1, y2 = 2; export * from "./z"; export const dup = "y";
+--- z.ts
+export const z3 = 3;
+=== barrel-ambiguous forms=run
+--- main.mjs
+import { dup } from "./barrel.mjs";
+console.log(dup);
+--- barrel.mjs
+export * from "./x.mjs";
+export * from "./y.mjs";
+--- x.mjs
+export const dup = 1;
+--- y.mjs
+export const dup = 2;
+=== barrel-builtins
+--- main.mjs
+import * as b from "./barrel.mjs";
+import { readFileSync, join, EventEmitter, promisify, createHash } from "./barrel.mjs";
+console.log(typeof readFileSync, typeof join, typeof EventEmitter, typeof promisify, typeof createHash, Object.keys(b).length > 100, typeof b.default);
+--- barrel.mjs
+export * from "node:fs";
+export * from "node:path";
+export * from "node:events";
+export { promisify, inspect as default } from "node:util";
+export * from "node:crypto";
+=== builtins-lazy-named
+--- main.mjs
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { Readable, Writable, Transform, pipeline, PassThrough } from "node:stream";
+import { createHash, randomUUID, randomBytes, createHmac, pbkdf2Sync, scryptSync, generateKeyPairSync, createCipheriv } from "node:crypto";
+import os, { EOL, homedir, cpus } from "node:os";
+import { gzipSync, gunzipSync, brotliCompressSync, brotliDecompressSync, deflateSync, inflateSync } from "node:zlib";
+import http, { createServer, STATUS_CODES, METHODS } from "node:http";
+import { setTimeout as sleep, setImmediate as imm, setInterval } from "node:timers/promises";
+import * as util from "node:util";
+import * as vm from "node:vm";
+import * as url from "node:url";
+import * as qs from "node:querystring";
+import * as dns from "node:dns";
+import * as net from "node:net";
+import * as cp from "node:child_process";
+import * as sd from "node:string_decoder";
+import * as rl from "node:readline";
+import * as assert from "node:assert";
+import * as buf from "node:buffer";
+import * as als from "node:async_hooks";
+import * as wt from "node:worker_threads";
+console.log(typeof readFile, typeof writeFile, typeof Readable, typeof pipeline, createHash("sha256").update("x").digest("hex"), randomUUID().length, createHmac("sha1", "k").update("d").digest("base64"));
+console.log(pbkdf2Sync("a","b",2,8,"sha256").toString("hex"), scryptSync("a","b",8).toString("hex"), EOL === "\n", typeof homedir(), cpus().length > 0);
+console.log(gunzipSync(gzipSync("hi")).toString(), brotliDecompressSync(brotliCompressSync("yo")).toString(), inflateSync(deflateSync("z")).toString());
+console.log(STATUS_CODES[404], METHODS.length, await sleep(1, "s"), util.format("%s %o", [1], {a:1}), vm.runInNewContext("a+1", {a:1}), url.parse("http://u@h:1/p?q=1").query, qs.stringify({a:[1,2]}));
+console.log([util, vm, url, qs, dns, net, cp, sd, rl, assert, buf, als, wt].map(m => Object.keys(m).length));
+=== builtins-namespace-enumerate
+--- main.mjs
+for (const n of ["fs","path","os","util","events","stream","buffer","process","url","crypto","zlib","module","timers","assert","string_decoder","querystring","readline","vm","worker_threads","child_process","http","https","net","tls","dns","dgram","cluster","perf_hooks","async_hooks","tty","v8","constants","punycode","console","inspector","trace_events","repl","wasi","http2","diagnostics_channel","test"]) {
+  try {
+    const m = await import("node:" + n);
+    const keys = Object.keys(m).sort();
+    const desc = {}; for (const k of keys) desc[typeof m[k]] = (desc[typeof m[k]] ?? 0) + 1;
+    console.log(n, keys.length, JSON.stringify(desc), Object.keys(require("node:" + n)).length);
+  } catch (e) { console.log(n, e.code, e.message.slice(0, 80)) }
+}
+=== builtins-mutate
+--- main.mjs
+import fs, { readFileSync, existsSync } from "node:fs";
+import { syncBuiltinESMExports, builtinModules, isBuiltin } from "node:module";
+const orig = fs.existsSync;
+fs.existsSync = () => "patched";
+console.log(existsSync("/"), require("fs").existsSync("/"));
+syncBuiltinESMExports();
+console.log(existsSync("/"));
+fs.existsSync = orig; syncBuiltinESMExports();
+console.log(existsSync("/"), typeof readFileSync, builtinModules.length, isBuiltin("node:fs"), isBuiltin("bun:sqlite"));
+delete require("path").join; console.log(typeof require("node:path").join, typeof (await import("node:path")).join);
+=== bun-module-imports
+--- main.ts
+import { $, serve, file, write, spawn, spawnSync, sleep, hash, password, Glob, semver, deepEquals, escapeHTML, stringWidth, peek, inspect, nanoseconds, which, gzipSync, CryptoHasher, randomUUIDv7, TOML, color, sql, SQL, redis, s3, readableStreamToText, deepMatch, pathToFileURL, fileURLToPath, Transpiler, FileSystemRouter, ArrayBufferSink, Cookie, CookieMap, fetch as bf, build, plugin, embeddedFiles, main, version, stdin, stdout, argv, env, cwd, origin, enableANSIColors } from "bun";
+console.log([$, serve, file, write, spawn, spawnSync, sleep, hash, password, Glob, semver, deepEquals, escapeHTML, stringWidth, peek, inspect, nanoseconds, which, gzipSync, CryptoHasher, randomUUIDv7, TOML, color, sql, SQL, redis, s3, readableStreamToText, deepMatch, pathToFileURL, fileURLToPath, Transpiler, FileSystemRouter, ArrayBufferSink, Cookie, CookieMap, bf, build, plugin, embeddedFiles, main, version, stdin, stdout, argv, env, cwd, origin, enableANSIColors].map(x => typeof x).join());
+import { Database } from "bun:sqlite";
+import * as jsc from "bun:jsc";
+import { dlopen, FFIType, suffix, ptr, toArrayBuffer, CString, JSCallback } from "bun:ffi";
+console.log(typeof Database, Object.keys(jsc).length > 5, typeof dlopen, FFIType.int, suffix, typeof ptr(new Uint8Array(4)));
+console.log((await $`echo shell ${"a b"}`.text()).trim(), hash("x"), semver.satisfies("1.2.3", "^1"), new Glob("*.ts").match("a.ts"));
+=== using-dispose
+--- main.ts
+const log: string[] = [];
+const d = (n: string) => ({ [Symbol.dispose]() { log.push("d" + n) } });
+const ad = (n: string) => ({ async [Symbol.asyncDispose]() { await 0; log.push("ad" + n) } });
+{ using a = d("1"), b = d("2"); log.push("in"); }
+log.push("out");
+for (using x of [d("3"), d("4")]) log.push("body");
+for (let i = 0; i < 2; i++) { using y = d("l" + i); if (i) break; continue; }
+function f() { using r = d("r"); return log.push("ret") } f();
+try { using e = { [Symbol.dispose]() { throw new Error("in dispose") } }; throw new Error("body") } catch (e: any) { log.push(e.name, e.message ?? "", e.error?.message, e.suppressed?.message) }
+{ await using z = ad("5"); log.push("in5"); }
+log.push("out5");
+for await (await using w of [ad("6"), ad("7")]) log.push("b");
+using top = d("top");
+switch (1) { case 1: using s = d("sw"); log.push("case"); }
+log.push("end");
+console.log(log.join(" "));
+process.on("exit", () => console.log(log.slice(-2).join()));
+--- other.ts
+export {};
+=== using-module-scope
+--- main.ts
+import { x } from "./a";
+console.log("main", x);
+using m = { [Symbol.dispose]() { console.log("disposed main") } };
+console.log("main end");
+--- a.ts
+using a = { v: 1, [Symbol.dispose]() { console.log("disposed a") } };
+export const x = a.v;
+console.log("a end");
+=== using-generator
+--- main.js
+const log = [];
+function* g() { using a = { [Symbol.dispose]() { log.push("A") } }; { using b = { [Symbol.dispose]() { log.push("B") } }; yield 1; } log.push("mid"); yield 2; }
+for (const v of g()) log.push(v);
+const it = g(); it.next(); it.return();
+const ds = new DisposableStack(); ds.defer(() => log.push("defer")); ds.adopt(5, v => log.push("adopt" + v)); ds.dispose();
+const as = new AsyncDisposableStack(); as.defer(async () => log.push("adefer")); await as.disposeAsync();
+console.log(log.join(), ds.disposed, as.disposed);
+try { using n = 5 } catch (e) { console.log(e.name) }
+=== decorators
+--- main.ts
+function reg(t: any, k?: any, d?: any) { seen.push([typeof t, k ?? t.name]); }
+const seen: any[] = [];
+@reg class A { @reg m(@reg x?: number) {} @reg p: string = "x"; }
+console.log(seen, new A().p);
+=== enum-namespace
+--- main.ts
+import { E, N } from "./t";
+const enum C { a = 1 }
+console.log(E, N.f(), C.a, E[E.B]);
+--- t.ts
+export enum E { A, B = "b".length }
+export namespace N { export const f = () => import.meta.file; }
+=== splitting build=--splitting,--format=esm forms=run,c,cm,cb,cs,ce
+--- main.ts
+import { shared } from "./s";
+const a = await import("./a");
+const b = await import("./b");
+console.log(shared, a.default, b.default, a.who, b.who, a.s === b.s);
+--- s.ts
+export const shared = { n: import.meta.path };
+--- a.ts
+import { shared } from "./s"; export default "a"; export const who = import.meta.path; export const s = shared;
+--- b.ts
+import { shared } from "./s"; export default "b"; export const who = import.meta.path; export const s = shared;
+=== splitting-sqlite build=--splitting,--format=esm forms=c,cm,cs,ce
+--- main.ts
+const a = await import("./a");
+console.log(a.rows(), await (await import("./b")).read());
+--- a.ts
+import db from "./x.db" with { type: "sqlite", embed: "true" };
+export const rows = () => db.query("select * from t").values();
+--- b.ts
+import f from "./f.bin" with { type: "file" };
+export const read = () => Bun.file(f).text();
+--- x.db sqlite
+create table t(a); insert into t values (1);
+--- f.bin
+F
+=== format-cjs build=--format=cjs forms=c,cm,cb,cs
+--- main.ts
+import f from "./f.bin" with { type: "file" };
+import t from "./t.txt";
+console.log(__filename, __dirname, await0(), t, require(f + "") !== null);
+function await0() { return 1 }
+--- f.bin
+F
+--- t.txt
+T

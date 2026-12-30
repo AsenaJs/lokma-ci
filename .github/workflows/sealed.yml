@@ -1,6 +1,6 @@
 name: Sealed programs
 
-run-name: sealed, ${{ inputs.system }}, program of run ${{ inputs.run }}, ${{ inputs.programs }}${{ inputs.plant && format(', planted {0}', inputs.plant) || '' }}
+run-name: sealed before release, ${{ inputs.system }}, program of run ${{ inputs.run }}, ${{ inputs.programs }}${{ inputs.plant && format(', planted {0}', inputs.plant) || '' }}
 
 on:
   workflow_dispatch:
@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sealed-${{ inputs.system }}
+  group: sealed-before-${{ inputs.system }}
   cancel-in-progress: false
 
 jobs:
@@ -92,14 +92,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - name: Both programs of each
+      - name: The programs of before-release, sealed against whole and against the stock Bun
         run: |
-          mkdir -p hub/tools home tmp out
-          cp ci/sealed/limited hub/tools/limited
-          chmod 755 hub/tools/limited
-          env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PATH="$BUN_FOLDER:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-            LOKMA="$PWD/hub" SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
-            python3 ci/sealed/compare.py lokma/src/lokma/cut/programs program/lokma out --programs "$PROGRAMS" --plant "$PLANT"
+          mkdir -p home out ci/before/tools
+          cp ci/sealed/limited ci/before/tools/limited
+          chmod 755 ci/before/tools/limited
+          run() {
+            env -i HOME="$PWD/home" PATH="$BUN_FOLDER:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+              BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
+              python3 ci/before/programs/run.py --old program/lokma --new program/lokma -j 4 --forms s,sm,so "$@"
+          }
+          run --out out/before.tsv --details out/before.details | tee out/summary.md
+          run --out out/planted.tsv --details out/planted.details '_planted.*' | tee -a out/summary.md
       - name: Table
         if: ${{ always() }}
         run: '[ ! -f out/summary.md ] || head -c 1000000 out/summary.md >> "$GITHUB_STEP_SUMMARY"'

@@ -1,0 +1,215 @@
+=== jit-changing-numbers
+--- main.js
+function f(a, b) { return a + b * 2 }
+const vals = [1, 2, 3, 0.5, -0, 0, 2 ** 31 - 1, -(2 ** 31), 2 ** 53, NaN, Infinity, -Infinity, 1e-300, 4294967296, -1, 7.25];
+let h = [];
+for (let r = 0; r < 3000; r++) { const a = vals[r % vals.length], b = vals[(r * 7 + 3) % vals.length]; const v = f(a, b); if (r < 40 || r % 371 === 0) h.push(Object.is(v, -0) ? "-0" : v) }
+console.log(h.join());
+function g(x) { return Math.abs(x) + Math.floor(x) + Math.max(x, 0) + Math.min(x, -0) + (x | 0) + (x >>> 0) + x % 3 + -x + x / 0 + 1 / x }
+for (let r = 0; r < 20000; r++) g(vals[r % vals.length]);
+console.log(vals.map(g).map(v => Object.is(v, -0) ? "-0" : v).join());
+=== jit-pure-calls
+--- main.js
+function sq(x) { return x * x }
+function cat(a, b) { return a + ":" + b }
+function pick(o) { return o.v + 1 }
+let out = [];
+const o = { v: 1 };
+for (let i = 0; i < 100000; i++) { const k = i % 5; const r = sq(k) + pick(o); if (i % 9999 === 0) out.push(r, cat(k, 1.5), cat(-0, k), cat(k * 0.1, 3)); if (i === 50000) o.v = 10; }
+console.log(out.join());
+let s = 0; for (let i = 0; i < 1e6; i++) s += sq(i % 1000) % 7; console.log(s);
+=== jit-fractions
+--- main.js
+function half(x) { return x / 2 }
+let acc = 0; for (let i = 0; i < 2e5; i++) acc += half(i * 0.001) - half(1 / (i + 1));
+console.log(acc, half(-0), Object.is(half(-0), -0), half(2 ** 60), half(2 ** 60 + 2 ** 10));
+function id(x) { return String(x) + typeof x }
+for (const v of [1.5, 1.5000000000000002, -1.5, 9007199254740993, 1n, "1.5", 5e-324, 1.7976931348623157e308]) { for (let i = 0; i < 2000; i++) id(v); console.log(id(v)) }
+=== jit-deopt-shapes
+--- main.ts
+class P { x = 1; get y() { return this.x + 1 } }
+const read = (o: any) => o.x + (o.y ?? 0);
+let t = 0; const shapes: any[] = [new P(), { x: 2 }, { y: 3, x: 4 }, Object.create({ x: 5 }), new Proxy({ x: 6 }, {}), [1], "s"];
+for (let i = 0; i < 70000; i++) { const v = read(shapes[i % shapes.length]); if (typeof v === "number" && !Number.isNaN(v)) t += v }
+console.log(t, shapes.map(read));
+Object.defineProperty(P.prototype, "y", { value: 100 }); console.log(read(shapes[0]));
+=== memory-usage
+--- main.ts
+const a = process.memoryUsage(); console.log(Object.keys(a).sort(), Object.values(a).every(v => typeof v === "number" && v >= 0), process.memoryUsage.rss() > 0);
+const big = Array.from({ length: 2e5 }, (_, i) => ({ i })); const b = process.memoryUsage(); console.log(b.heapUsed > a.heapUsed, big.length);
+console.log(typeof process.resourceUsage().maxRSS, typeof process.cpuUsage().user, process.availableMemory?.() > 0, process.constrainedMemory?.() >= 0);
+=== memory-heapstats
+--- main.ts
+import { heapStats, memoryUsage, gcAndSweep } from "bun:jsc";
+import * as fs from "node:fs";
+import * as m from "./m";
+const s = heapStats(); console.log(typeof s.heapSize, typeof s.objectCount, typeof s.heapCapacity, typeof s.extraMemorySize, s.heapSize > 0, typeof s.objectTypeCounts.Function, "ModuleNamespaceObject" in s.objectTypeCounts);
+Bun.gc(true); gcAndSweep(); console.log(typeof Bun.generateHeapSnapshot, typeof memoryUsage(), m.a, typeof fs);
+console.log(require("node:v8").getHeapStatistics().used_heap_size > 0, Object.keys(require("node:v8").getHeapStatistics()).length);
+--- m.ts
+export const a = 1;
+=== memory-weakref
+--- main.ts
+let dead = 0; const fr = new FinalizationRegistry(() => dead++);
+let refs: WeakRef<object>[] = [];
+(() => { for (let i = 0; i < 1000; i++) { const o = { i }; refs.push(new WeakRef(o)); fr.register(o, i) } })();
+await Bun.sleep(1); Bun.gc(true); await Bun.sleep(5);
+console.log(refs.filter(r => r.deref()).length < 1000, dead > 0);
+const w = new WeakRef({}); const wr = new WeakRef(w); const ws = new WeakSet([w]); Bun.gc(true); console.log(typeof wr.deref(), ws.has(w));
+let self: any = {}; self.r = new WeakRef(self); self = null; Bun.gc(true); await 0; Bun.gc(true); console.log("ok");
+=== sqlite-many-statements
+--- main.ts
+import { Database } from "bun:sqlite";
+const db = new Database(":memory:");
+db.run("create table t(a integer, b text)");
+for (let i = 0; i < 3000; i++) db.query(`insert into t values (${i}, 'x${i}')`).run();
+let s = 0; for (let i = 0; i < 3000; i++) s += (db.prepare(`select a from t where a = ${i}`).get() as any).a;
+console.log(s, db.query("select count(*) c from t").get());
+const q = db.query("select * from t where a < ?"); for (let i = 0; i < 2000; i++) q.all(3); console.log(q.all(3), q.columnNames, q.paramsCount, q.values(2), q.toString());
+class R { get up() { return (this as any).b.toUpperCase() } }
+console.log(db.query("select * from t limit 1").as(R).get()!.up);
+for (const row of db.query("select a from t limit 3").iterate()) console.log(row);
+db.transaction(() => { for (let i = 0; i < 100; i++) db.run("insert into t values (?, ?)", [i, "y"]) })();
+console.log(db.query("select count(*) c from t").get(), db.run("delete from t where b='y'"));
+using st = db.prepare("select 1"); console.log(st.get()); db.close(); try { q.all(1) } catch (e: any) { console.log(e.message) }
+=== sqlite-types
+--- main.ts
+import { Database } from "bun:sqlite";
+const db = new Database(":memory:", { safeIntegers: false, strict: true });
+db.run("create table t(i, r, s, b, n)");
+db.query("insert into t values ($i, $r, $s, $b, $n)").run({ i: 2 ** 53 + 2, r: 0.1, s: "ü\0z", b: new Uint8Array([0, 255]), n: null });
+console.log(db.query("select * from t").get(), db.query("select 9223372036854775807 v").get(), db.query("select ? v").get(123n));
+try { db.query("select $x").get({ y: 1 }) } catch (e: any) { console.log(e.message) }
+const big = new Database(":memory:", { safeIntegers: true }); console.log(big.query("select 9223372036854775807 v").get());
+console.log(db.query("select json_object('a', 1) j, sqlite_version() > '3' v").get(), db.filename, db.inTransaction);
+=== node-sqlite
+--- main.ts
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(":memory:");
+db.exec("create table t(a); insert into t values (1),(2)");
+console.log(db.prepare("select * from t").all(), db.prepare("select sum(a) s from t").get());
+try { db.exec("nope") } catch (e: any) { console.log(e.name, e.code, e.message, e.errcode, e.errstr) }
+db.function("dbl", (x: number) => x * 2); console.log(db.prepare("select dbl(a) d from t").all());
+=== timezone env=TZ:America/New_York
+--- main.ts
+const d = new Date(2024, 2, 10, 3, 30);
+console.log(d.toString(), d.getTimezoneOffset(), d.toLocaleString("en-US"), Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(0).toLocaleDateString("tr-TR", { weekday: "long", month: "long" }));
+process.env.TZ = "Asia/Kathmandu"; console.log(new Date(0).toString(), new Date(0).getTimezoneOffset(), Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(0).toLocaleTimeString("en-GB"));
+process.env.TZ = "Europe/Istanbul"; console.log(new Date(2000, 6, 1).toString(), Date.parse("2000-07-01T00:00"), new Date("1890-01-01T00:00").toString());
+console.log(new Date(0).toLocaleString("de-DE", { timeZone: "Australia/Lord_Howe", timeZoneName: "long" }));
+=== timezone-bad env=TZ:Not/AZone
+--- main.ts
+console.log(new Date(0).toString(), new Date(0).getHours(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+=== temporal
+--- main.ts
+try {
+  console.log(String(Temporal.PlainDate.from("2024-03-10").add({ days: 40 })), String(Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO("Europe/Istanbul")), typeof Temporal.Now.timeZoneId());
+} catch (e: any) { console.log(e.name, e.message) }
+=== intl
+--- main.ts
+console.log(new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(1234567.891), (1234.5).toLocaleString("tr-TR"), ["ä", "a", "z", "I", "i", "İ"].sort((a, b) => a.localeCompare(b, "tr")).join());
+console.log("iI".toLocaleUpperCase("tr"), new Intl.Segmenter("ja", { granularity: "word" }).segment("これはペンです")[Symbol.iterator]().next().value, new Intl.PluralRules("en", { type: "ordinal" }).select(3), new Intl.RelativeTimeFormat("fr").format(-2, "day"), new Intl.ListFormat("es").format(["a", "b", "c"]));
+console.log(Intl.supportedValuesOf("currency").length > 100, new Intl.Collator("de", { numeric: true }).compare("10", "9"), new Intl.DisplayNames("en", { type: "region" }).of("TR"), new Intl.Locale("zh-TW").maximize().toString(), (123456789n).toLocaleString("en-IN"), "Å".normalize("NFD").length);
+=== regexp
+--- main.ts
+console.log("2024-03-10".match(/(?<y>\d{4})-(?<m>\d\d)-(\d\d)/)!.groups, "aaa".replace(/a/g, "$&$&"), [..."a1b2".matchAll(/\d/g)].map(m => m.index));
+console.log(/(?<=a)b/u.exec("ab")?.index, /\p{Script=Greek}+/v.exec("x αβγ")?.[0], /[\q{abc}--[a]]/v.test("abc"), "xAbX".split(/(b)/i), /(?i:a)b/.test("Ab"));
+const r = /o/y; r.lastIndex = 1; console.log(r.test("foo"), r.lastIndex, RegExp.$1, /(f)(o)/.test("fo") && RegExp.$2, RegExp.escape("a.b*c"), /a/d.exec("xa")!.indices);
+console.log(/^(a|a)*$/.test("a".repeat(20) + "b"), "x".repeat(1e5).match(/(x)*/)![0].length, /(a)\1{2,}/.exec("baaaa")?.[0]);
+try { new RegExp("(") } catch (e: any) { console.log(e.name, e.message) }
+=== wasm-run
+--- main.ts
+const bytes = Uint8Array.from(atob("AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags="), c => c.charCodeAt(0));
+const { instance, module } = await WebAssembly.instantiate(bytes);
+let s = 0; for (let i = 0; i < 1e5; i++) s = (instance.exports.add as any)(s, i);
+console.log(s, module.constructor.name, String(instance.exports.add), Object.keys(WebAssembly).sort());
+const mem = new WebAssembly.Memory({ initial: 1, maximum: 4 }); const v = new Uint8Array(mem.buffer); mem.grow(1); console.log(mem.buffer.byteLength, v.byteLength);
+const tab = new WebAssembly.Table({ element: "anyfunc", initial: 1 }); tab.set(0, instance.exports.add as any); console.log(tab.get(0)!(1, 1), new WebAssembly.Global({ value: "i64", mutable: true }, 5n).value);
+try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 2, 0, 0, 0])) } catch (e: any) { console.log(e.name, e.constructor.name) }
+=== structured-clone
+--- main.ts
+const o: any = { d: new Date(0), m: new Map([[1, { s: new Set([2]) }]]), r: /x/g, b: 10n, u: new Uint8Array([1]), e: new RangeError("re"), nan: NaN, z: -0, blob: new Blob(["b"]) };
+o.self = o; const c = structuredClone(o); console.log(c, c.self === c, c.e instanceof RangeError, Object.is(c.z, -0));
+try { structuredClone(() => 1) } catch (x: any) { console.log(x.name, x.message) }
+const ch = new BroadcastChannel("c"); const rx = new BroadcastChannel("c"); rx.onmessage = e => { console.log("bc", e.data); ch.close(); rx.close() }; ch.postMessage([1, "two", 3n]);
+import { serialize, deserialize } from "bun:jsc"; console.log(deserialize(serialize({ a: [new Float64Array([NaN])] })));
+=== builtins-frozen-proto
+--- main.ts
+Object.freeze(Object.prototype); Object.freeze(Array.prototype); Object.freeze(Function.prototype);
+const fs = await import("node:fs"); const u = require("node:util"); const ev = require("node:events"); const s = require("node:stream");
+console.log(typeof fs.readFileSync, u.inspect([1]), new ev().on("x", () => 1).emit("x"), typeof new s.PassThrough().pipe, new URL("http://a/b").pathname, [...new URLSearchParams("a=1")]);
+=== builtins-polluted-proto
+--- main.ts
+(Object.prototype as any).get = 1; (Object.prototype as any).encoding = "hex"; (Object.prototype as any).then = undefined;
+const fs = require("node:fs"); const path = require("node:path"); const os = require("node:os"); const util = require("node:util");
+console.log(typeof fs.readFileSync, path.join("a", "b"), typeof os.cpus, util.isDeepStrictEqual({}, {}), typeof process.stdout.write, Buffer.from("a").toString());
+=== lazy-inspect-module
+--- main.mjs
+const fsp = await import("node:fs/promises"); const path = require("path"); const q = require("querystring"); const sd = require("string_decoder");
+console.log(fsp);
+console.log(path.posix === path, q, sd);
+console.log(Object.getOwnPropertyDescriptor(require("fs"), "readFile").value.name, "readFileSync" in require("fs"), JSON.stringify(Object.entries(require("querystring")).map(([k]) => k)));
+=== spawn-self
+--- main.ts
+if (process.argv[2] === "child") { console.log("child", process.argv.slice(2), import.meta.path.replace(/.*\//, "").replace(/\..*/, "")); process.exit(3) }
+const self = import.meta.path.startsWith("/$bunfs") ? [process.execPath] : [process.execPath, import.meta.path];
+const p = Bun.spawnSync([...self, "child", "a b"]); console.log(p.exitCode, p.stdout.toString(), p.stderr.toString());
+const cp = require("node:child_process"); console.log(cp.execFileSync(self[0], [...self.slice(1), "child", "2"], { stdio: "pipe" }).toString());
+=== fork-self
+--- main.ts
+const { fork } = require("node:child_process");
+if (process.send) { process.on("message", m => { process.send!(["got", m, process.argv.slice(2)]); process.disconnect() }) }
+else { const c = fork(__filename, ["z"]); c.on("message", m => console.log(m)); c.on("exit", n => console.log("exit", n)); c.send({ hi: 1 }) }
+=== cluster-self
+--- main.ts
+import cluster from "node:cluster";
+if (cluster.isPrimary) { const w = cluster.fork(); w.on("message", m => console.log(m)); w.on("exit", c => console.log("exit", c)) }
+else { process.send!("from worker", () => process.exit(0)) }
+=== serve-http
+--- main.ts
+const s = Bun.serve({ port: 0, routes: { "/u/:id": r => Response.json(r.params), "/x": { POST: async r => new Response(await r.text()) } }, fetch(r, srv) { if (srv.upgrade(r)) return; return new Response("f " + new URL(r.url).pathname) }, websocket: { message(w, m) { w.send("echo " + m) } }, error(e) { return new Response("E " + e.message, { status: 500 }) } });
+console.log(await (await fetch(s.url + "u/7")).json(), await (await fetch(s.url + "x", { method: "POST", body: "bb" })).text(), await (await fetch(s.url + "y")).text());
+const ws = new WebSocket(s.url.href.replace("http", "ws")); ws.onopen = () => ws.send("m"); ws.onmessage = e => { console.log(e.data); ws.close(); s.stop(true) };
+=== serve-error-handler
+--- main.ts
+const s = Bun.serve({ port: 0, development: false, fetch() { throw new Error("in fetch") } });
+const r = await fetch(s.url); console.log(r.status, await r.text()); s.stop(true);
+=== node-http
+--- main.ts
+import http from "node:http"; import { once } from "node:events";
+const s = http.createServer((q, r) => { r.setHeader("x-a", "1"); r.end(q.method + q.url) }).listen(0); await once(s, "listening");
+const r = await fetch(`http://127.0.0.1:${(s.address() as any).port}/p`); console.log(r.headers.get("x-a"), await r.text());
+http.get(`http://127.0.0.1:${(s.address() as any).port}/g`, x => { let b = ""; x.on("data", d => b += d); x.on("end", () => { console.log(x.statusCode, b); s.close() }) });
+=== streams-zlib-crypto
+--- main.ts
+import { pipeline } from "node:stream/promises"; import { Readable, Writable } from "node:stream"; import zlib from "node:zlib";
+let out: any[] = []; await pipeline(Readable.from(["a".repeat(1000), "b"]), zlib.createGzip(), zlib.createGunzip(), new Writable({ write(c, e, cb) { out.push(c); cb() } }));
+console.log(Buffer.concat(out).length, Bun.hash.crc32("x"), new Bun.CryptoHasher("sha512").update("q").digest("hex").slice(0, 32), await Bun.password.verify("p", await Bun.password.hash("p", { algorithm: "bcrypt", cost: 4 })));
+const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 128 }, true, ["encrypt", "decrypt"]); const iv = new Uint8Array(12); console.log(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, k, await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode("secret")))));
+console.log(await new Response(new Blob(["st"]).stream().pipeThrough(new CompressionStream("gzip")).pipeThrough(new DecompressionStream("gzip"))).text());
+=== json-strings
+--- main.ts
+const s = { a: "x\u2028\ud800é", b: ["\t\"\\", 1.5e21, -0, 1e-7], big: "é".repeat(100000) };
+const j = JSON.stringify(s); console.log(j.length, j.slice(0, 80), JSON.parse(j).big.length, Bun.hash(j));
+console.log(JSON.stringify(s, ["a"], 2), JSON.stringify({ d: new Date(0), u: undefined, t: { toJSON: () => [1] } }));
+=== long-string-slices
+--- main.ts
+const big = "0123456789abcdef".repeat(1 << 18); const parts: string[] = [];
+for (let i = 0; i < 2000; i++) parts.push(big.slice(i * 16, i * 16 + 3000));
+console.log(parts.length, parts[1999].length, parts[5].indexOf("abc"), big.substring(100, 120), parts[0] === big.slice(0, 3000), Buffer.from(parts[3]).length, parts[7].toUpperCase().slice(0, 20), big.split("f", 3));
+=== tick-order
+--- main.ts
+const log: string[] = [];
+setImmediate(() => log.push("imm")); setTimeout(() => log.push("to0"), 0); process.nextTick(() => log.push("tick")); Promise.resolve().then(() => log.push("then")); queueMicrotask(() => log.push("qm"));
+(async () => { log.push("sync"); await null; log.push("await"); await new Promise(r => process.nextTick(r)); log.push("aft-tick") })();
+setTimeout(() => console.log(log.join()), 20);
+=== async-context
+--- main.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+const a = new AsyncLocalStorage<number>();
+await a.run(1, async () => { await Bun.sleep(1); console.log(a.getStore()); setTimeout(() => console.log("t", a.getStore()), 1); });
+await Bun.sleep(5); console.log(a.getStore());
+=== atomics-wait
+--- main.ts
+const i = new Int32Array(new SharedArrayBuffer(8)); console.log(Atomics.wait(i, 0, 0, 5), Atomics.wait(i, 0, 1, 5), Atomics.notify(i, 0));
+Bun.sleepSync(2); const r = Atomics.waitAsync(i, 1, 0, 5); console.log(r.async, await r.value);
