@@ -72,6 +72,7 @@ def rank(text):
 
 
 FIRST = (
+    r"dliub|Bun as any|\bbuild\b|reactCompiler|[Pp]reload|new Worker",
     r"Bun\.serve|createServer|Bun\.listen|\bhono\b",
     r"ReadableStream|WritableStream|TransformStream|node:stream|pipeline\(",
     r"node:crypto|crypto\.subtle|CryptoHasher|Bun\.password",
