@@ -99,11 +99,13 @@ jobs:
           chmod 755 ci/before/tools/limited
           run() {
             env -i HOME="$PWD/home" PATH="$BUN_FOLDER:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-              BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
-              python3 ci/before/programs/run.py --old program/lokma --new program/lokma -j 4 --forms s,sm,so "$@"
+              SEALED_BUILDS="$PWD/builds.jsonl" BUN_CONFIG_REGISTRY=http://127.0.0.1:9/ \
+              python3 ci/before/programs/run.py --old program/lokma --new program/lokma -j 4 "$@"
           }
-          run --out out/before.tsv --details out/before.details | tee out/summary.md
-          run --out out/planted.tsv --details out/planted.details '_planted.*' | tee -a out/summary.md
+          run --forms s,sm,so --out out/before.tsv --details out/before.details | tee out/summary.md
+          run --forms run,c --out out/planted.tsv --details out/planted.details '_planted.*' | tee -a out/summary.md
+          echo "builds that ended well: $(wc -l < builds.jsonl)" | tee -a out/summary.md
+          grep -c 'build:' out/before.tsv | sed 's/^/cases in which a build failed: /' | tee -a out/summary.md || true
       - name: Table
         if: ${{ always() }}
         run: '[ ! -f out/summary.md ] || head -c 1000000 out/summary.md >> "$GITHUB_STEP_SUMMARY"'
